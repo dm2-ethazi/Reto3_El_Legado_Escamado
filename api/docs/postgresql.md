@@ -1,0 +1,238 @@
+# PostgreSQL en R3-04 — esquema, CASAS y GPS
+
+Documentación del esquema relacional y objeto-relacional que enlaza fichas,
+casas y ubicaciones. Cubre las tareas del issue R3-04: migraciones con UUID,
+`fuente_id` único, casa opcional con las cuatro casas iniciales, el tipo
+compuesto `TIPO_UBICACION` y la justificación frente a una tabla auxiliar 1:1.
+
+## 1. Migraciones
+
+Las migraciones viven en `api/migraciones/` y son inmutables: cada archivo se
+aplica una sola vez y se registra en `migraciones_aplicadas` con su suma SHA-256.
+Editar una migración ya aplicada se rechaza; los cambios se añaden en un archivo
+nuevo.
+
+| Versión | Archivo | Contenido |
+| --- | --- | --- |
+| 001 | `001_esquema_inicial.sql` | Tipo `tipo_ubicacion`, tablas `casas`, `personajes` y `nacionalidades_confirmadas`, restricciones, índices y disparadores |
+| 002 | `002_casas_iniciales.sql` | Las cuatro casas válidas con UUID fijos |
+
+Aplicación manual:
+
+```bash
+cd api && .venv/Scripts/python.exe -m app.db.migrador
+```
+
+En Docker la aplica el servicio de un solo uso `migraciones`; la API espera a que
+termine correctamente (`service_completed_successfully`) antes de arrancar.
+
+## 2. Tablas y restricciones
+
+### CASAS
+
+| Columna | Tipo | Restricción |
+| --- | --- | --- |
+| `id` | UUID | PK, `gen_random_uuid()` |
+| `nombre` | VARCHAR(30) | UNIQUE, no vacío y limitado a las cuatro casas |
+
+Solo admite `Gryffindor`, `Hufflepuff`, `Ravenclaw` y `Slytherin`. La casa del
+personaje es opcional (`casa_id` NULL).
+
+### PERSONAJES
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `id` | UUID | PK; identidad interna estable |
+| `fuente_id` | UUID | UNIQUE, NULL en personajes creados localmente |
+| `slug` | VARCHAR(160) | UNIQUE, `^[a-z0-9]+(?:-[a-z0-9]+)*$` |
+| `nombre` | VARCHAR(160) | NOT NULL, no vacío |
+| `casa_id` | UUID | FK a `casas`, `ON DELETE SET NULL` |
+| `rol` | VARCHAR(40) | `alumno`, `profesor`, … |
+| `descripcion` | TEXT | |
+| `fechanac_provisional` | TEXT | fecha tal cual llega de PotterDB |
+| `fechanac_confirmada` | DATE | fecha confirmada por el usuario |
+| `nacionalidad_provisional` | TEXT | nacionalidad tal cual llega de PotterDB |
+| `especie`, `genero` | VARCHAR | |
+| `imagen_url` | TEXT | |
+| `ubicacion_muggle` | `tipo_ubicacion` | compuesto GPS, NULL si no hay datos |
+| `creado_en`, `actualizado_en` | TIMESTAMPTZ | |
+| `version` | BIGINT | bloqueo optimista; el disparador la incrementa |
+
+Restricciones destacadas:
+
+- `personajes_ubicacion_valida`: si el compuesto no es NULL, exige los tres
+  subcampos, latitud en [-90, 90], longitud en [-180, 180] y nombre no vacío.
+- `personajes_fecha_exclusiva`: una fecha confirmada nunca convive con una
+  provisional.
+- `personajes_fuente_unica` y `personajes_slug_unico`: evitan duplicados de
+  importación y de URL.
+
+Índices: `personajes_casa_idx` (filtros por casa) y `personajes_ubicacion_idx`,
+índice de expresión sobre `((ubicacion_muggle).latitud)` y
+`((ubicacion_muggle).longitud)` para las cajas geográficas del cliente Android.
+
+### NACIONALIDADES_CONFIRMADAS
+
+| Columna | Tipo | Restricción |
+| --- | --- | --- |
+| `personaje_id` | UUID | FK a `personajes`, `ON DELETE CASCADE` |
+| `nacionalidad` | VARCHAR(60) | PK compuesta con el personaje, no vacía |
+| `confirmada_en` | TIMESTAMPTZ | |
+
+Es la parte confirmada de la nacionalidad: un personaje puede tener varias
+(selección múltiple del combo box). Un índice único sobre
+`(personaje_id, lower(btrim(nacionalidad)))` impide duplicados que solo cambian
+mayúsculas o espacios.
+
+## 3. Valores provisionales y confirmados
+
+Flujo acordado con el equipo:
+
+1. La importación de PotterDB escribe `fechanac_provisional` y
+   `nacionalidad_provisional` como texto, sin interpretar formatos ambiguos
+   (`c. 1980`, `31 de julio de 1980`).
+2. El usuario confirma. Al escribir `fechanac_confirmada`, el disparador
+   `personajes_fecha_confirmada` borra la provisional, también en la propia
+   inserción; la restricción `personajes_fecha_exclusiva` lo garantiza después.
+3. Al insertar una fila en `nacionalidades_confirmadas`, el disparador
+   `nacionalidades_limpiar_provisional` borra `nacionalidad_provisional`.
+4. `personajes_marcar_actualizacion` actualiza `actualizado_en` con
+   `clock_timestamp()` (no `now()`, que devuelve la hora de inicio de la
+   transacción) e incrementa `version`.
+
+## 4. Tipo compuesto GPS
+
+```sql
+CREATE TYPE tipo_ubicacion AS (
+    latitud NUMERIC(9, 6),
+    longitud NUMERIC(9, 6),
+    nombre_lugar VARCHAR(100)
+);
+```
+
+### Por qué un compuesto y no una tabla auxiliar 1:1
+
+La ubicación no es una entidad: no tiene identidad propia, no se comparte entre
+personajes y siempre se lee junto a la ficha. Una tabla `ubicaciones 1:1`
+obligaría a un `JOIN` en cada consulta, añadiría una FK y un riesgo de huérfanos
+que nadie necesita, y no aportaría atributos propios. El compuesto:
+
+- se guarda en la misma fila, así que leer la ficha no requiere `JOIN`;
+- expresa la semántica real: **o hay ubicación completa, o no hay ninguna**;
+- permite reemplazar la ubicación completa con un solo `UPDATE` atómico;
+- distingue `NULL` (sin ubicación) de un compuesto con subcampos nulos, algo que
+  tres columnas sueltas no distinguen.
+
+Limitaciones asumidas y documentadas: un tipo compuesto no admite `CHECK` en su
+definición, por eso las reglas viven en `personajes_ubicacion_valida`; y no se
+puede indexar un subcampo directamente, de ahí el índice de expresión.
+
+### Adaptación con psycopg
+
+`app/db/tipos.py` registra el tipo en cada conexión:
+
+```python
+informacion = CompositeInfo.fetch(conexion, "tipo_ubicacion")
+register_composite(
+    informacion,
+    conexion,
+    factory=Ubicacion,
+    make_object=lambda valores, _info: Ubicacion(*valores),
+    make_sequence=lambda ubicacion, _info: ubicacion.a_secuencia(),
+)
+```
+
+Con eso, `SELECT ubicacion_muggle` devuelve una instancia de `Ubicacion` y pasar
+una `Ubicacion` como parámetro la serializa como `(latitud, longitud,
+nombre_lugar)`, sin construir el `ROW` a mano. Si el tipo aún no existe (base sin
+migrar), `registrar_tipos` devuelve `False`.
+
+## 5. Consultas de prueba
+
+Inserción con GPS:
+
+```sql
+INSERT INTO personajes (slug, nombre, rol, ubicacion_muggle)
+VALUES ('harry-potter', 'Harry Potter', 'alumno',
+        ROW(51.507351, -0.127758, 'Londres')::tipo_ubicacion);
+```
+
+Lectura de subcampos:
+
+```sql
+SELECT (ubicacion_muggle).latitud, (ubicacion_muggle).longitud,
+       (ubicacion_muggle).nombre_lugar
+  FROM personajes WHERE slug = 'harry-potter';
+```
+
+Actualización de la ubicación completa:
+
+```sql
+UPDATE personajes
+   SET ubicacion_muggle = ROW(41.387397, 2.168568, 'Barcelona')::tipo_ubicacion
+ WHERE slug = 'harry-potter';
+```
+
+Filtrado por caja geográfica (punto A-11 del cliente Android):
+
+```sql
+SELECT nombre
+  FROM personajes
+ WHERE (ubicacion_muggle).latitud BETWEEN 35 AND 45
+   AND (ubicacion_muggle).longitud BETWEEN -5 AND 5;
+```
+
+Eliminación:
+
+```sql
+UPDATE personajes SET ubicacion_muggle = NULL WHERE slug = 'harry-potter';
+```
+
+Diferencia entre compuesto nulo y compuesto parcial:
+
+```sql
+SELECT ROW(NULL, NULL, NULL)::tipo_ubicacion IS NULL,  -- true
+       ROW(NULL, 1, 'Sitio')::tipo_ubicacion IS NULL;  -- false
+```
+
+Fechas y nacionalidades:
+
+```sql
+UPDATE personajes SET fechanac_provisional = 'c. 1980' WHERE slug = 'harry-potter';
+UPDATE personajes SET fechanac_confirmada = DATE '1980-07-31' WHERE slug = 'harry-potter';
+-- fechanac_provisional queda NULL
+
+INSERT INTO nacionalidades_confirmadas (personaje_id, nacionalidad)
+SELECT id, 'británica' FROM personajes WHERE slug = 'harry-potter';
+-- nacionalidad_provisional del personaje queda NULL
+```
+
+## 6. Verificación ejecutada
+
+Con PostgreSQL 16 en Docker y `POSTGRES_PUERTO=55432`:
+
+| Comprobación | Resultado |
+| --- | --- |
+| `python -m app.db.migrador` (instalación limpia) | aplica 001 y 002 |
+| Segunda ejecución del migrador | «La base de datos ya estaba al día» |
+| `pytest` | 31 pruebas en verde |
+| Ficha sin casa | aceptada, `casa_id = NULL` |
+| FK de casa inexistente | `ForeignKeyViolation` |
+| GPS insertar/leer/actualizar/filtrar/eliminar | correcto, subcampos y compuesto devueltos como `Ubicacion` |
+| Compuesto incompleto o fuera de rango | `CheckViolation` |
+| Fecha confirmada | borra la provisional, incluso al insertar |
+| Nacionalidades múltiples | se guardan y borran la provisional |
+| Duplicado con mayúsculas | `UniqueViolation` |
+| `docker restart` de PostgreSQL | datos, tipo y migraciones intactos |
+| Migrador dentro de la imagen | aplica ambas migraciones en una base vacía |
+
+Pendiente de ejecutar por el equipo: `docker compose up --build -d` completo
+(API + PostgreSQL + BaseX + migraciones). En este equipo hay un contenedor
+`anuario-postgres` detenido perteneciente a otra copia del repositorio
+(`Desktop/Reto3/api`) cuyo nombre choca con el de este proyecto.
+
+## 7. Fuera de alcance de este issue
+
+Las tablas `medios`, `lotes`, `sincronizaciones`, `control_campos` y
+`operaciones_pendientes` se crean en los issues de importación y multimedia
+(R3-15 y R3-17), que son quienes fijan sus columnas definitivas.

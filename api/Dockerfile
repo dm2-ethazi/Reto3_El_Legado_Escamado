@@ -10,6 +10,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+COPY migraciones ./migraciones
 
 RUN useradd --create-home --shell /usr/sbin/nologin anuario \
     && mkdir -p /app/storage \

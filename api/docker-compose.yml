@@ -27,6 +27,8 @@ services:
     volumes:
       - almacenamiento:/app/storage
     depends_on:
+      migraciones:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       basex:
@@ -43,6 +45,24 @@ services:
       timeout: 10s
       retries: 3
       start_period: 15s
+    networks:
+      - interna
+
+  migraciones:
+    build: .
+    container_name: anuario-migraciones
+    restart: "no"
+    command: ["python", "-m", "app.db.migrador"]
+    environment:
+      ENTORNO: docker
+      POSTGRES_HOST: postgres
+      POSTGRES_PUERTO: "5432"
+      POSTGRES_BD: ${POSTGRES_BD:-anuario}
+      POSTGRES_USUARIO: ${POSTGRES_USUARIO:-anuario}
+      POSTGRES_CONTRASENA: ${POSTGRES_CONTRASENA:-anuario}
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - interna
 
