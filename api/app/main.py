@@ -24,7 +24,22 @@ aplicaciones JavaFX, Android y Unity.
 Todas las rutas funcionales se publican bajo el prefijo `/api/v1`.
 Los errores usan un cuerpo homogéneo con `status`, `error`, `message` y
 `request_id`, y toda respuesta incluye la cabecera `X-Request-ID`.
+
+### Documentación interactiva
+
+- **Swagger UI** en `/docs`: permite probar cada endpoint desde el navegador.
+- **ReDoc** en `/redoc`: lectura del contrato completo en una sola página.
+- **Esquema OpenAPI** en `/openapi.json`: fuente que consumen ambas vistas.
 """
+
+PARAMETROS_SWAGGER_UI = {
+    "docExpansion": "list",
+    "defaultModelsExpandDepth": 1,
+    "displayRequestDuration": True,
+    "filter": True,
+    "persistAuthorization": True,
+    "tryItOutEnabled": True,
+}
 
 
 def crear_aplicacion(configuracion: Configuracion | None = None) -> FastAPI:
@@ -49,7 +64,9 @@ def crear_aplicacion(configuracion: Configuracion | None = None) -> FastAPI:
         description=DESCRIPCION,
         lifespan=ciclo_vida,
         docs_url="/docs",
+        redoc_url="/redoc",
         openapi_url="/openapi.json",
+        swagger_ui_parameters=PARAMETROS_SWAGGER_UI,
         openapi_tags=[
             {
                 "name": "Salud",

@@ -77,3 +77,20 @@ def test_documentacion_openapi_disponible(cliente: TestClient) -> None:
     assert "/api/v1/health" in esquema.json()["paths"]
     assert documentos.status_code == 200
     assert "text/html" in documentos.headers["content-type"]
+
+
+def test_swagger_ui_carga_con_sus_opciones(cliente: TestClient) -> None:
+    respuesta = cliente.get("/docs")
+
+    assert respuesta.status_code == 200
+    assert "swagger-ui" in respuesta.text
+    assert "persistAuthorization" in respuesta.text
+    assert "/openapi.json" in respuesta.text
+
+
+def test_redoc_disponible(cliente: TestClient) -> None:
+    respuesta = cliente.get("/redoc")
+
+    assert respuesta.status_code == 200
+    assert "redoc" in respuesta.text
+    assert "/openapi.json" in respuesta.text
