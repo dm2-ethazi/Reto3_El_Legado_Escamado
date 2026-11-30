@@ -1,0 +1,25 @@
+[project]
+name = "anuario-api"
+version = "0.1.0"
+description = "API REST del Anuario Digital de Hogwarts (Reto 03, El Legado Escamado)"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "C4"]
+
+[tool.ruff.lint.per-file-ignores]
+# El contrato fija el nombre AnuarioException para la clase base de errores.
+"app/core/exceptions.py" = ["N818"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
