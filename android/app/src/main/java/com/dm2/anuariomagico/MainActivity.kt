@@ -1,0 +1,110 @@
+package com.dm2.anuariomagico
+
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.view.View
+import android.widget.TextView
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var punto: View
+    private lateinit var lamina: View
+    private lateinit var rotulo: TextView
+    private lateinit var filete: View
+    private lateinit var texto: TextView
+    private var comprobando = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(getColor(R.color.magic_brown))
+        )
+        setContentView(R.layout.activity_main)
+
+        val header = findViewById<View>(R.id.headerContent)
+        val bottomNav = findViewById<View>(R.id.bottomNav)
+        val headerTop = resources.getDimensionPixelSize(R.dimen.hero_header_padding_top)
+
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            header.updatePadding(top = headerTop + bars.top)
+            bottomNav.updatePadding(bottom = bars.bottom)
+            insets
+        }
+
+        punto = findViewById(R.id.connectionDot)
+        lamina = findViewById(R.id.connectionPill)
+        rotulo = findViewById(R.id.connectionLabel)
+        filete = findViewById(R.id.connectionDivider)
+        texto = findViewById(R.id.connectionText)
+
+        findViewById<View>(R.id.connectionIndicator).setOnClickListener {
+            startActivity(Intent(this, ConexionActivity::class.java))
+        }
+        findViewById<View>(R.id.navAlumnado).setOnClickListener {
+            startActivity(Intent(this, AlumnadoActivity::class.java))
+        }
+        findViewById<View>(R.id.navConexion).setOnClickListener {
+            startActivity(Intent(this, ConexionActivity::class.java))
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        comprobar()
+    }
+
+    /** Refleja el estado real de la API en el indicador de la portada. */
+    private fun comprobar() {
+        if (comprobando) return
+        comprobando = true
+        pintar(R.color.magic_gold, getString(R.string.connection_checking))
+
+        Thread {
+            val correcta = runCatching { PersonajesApi.listado() }.isSuccess
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                comprobando = false
+                if (correcta) {
+                    pintar(R.color.magic_success, getString(R.string.connection_online))
+                } else {
+                    pintar(R.color.magic_error, getString(R.string.connection_offline))
+                }
+            }
+        }.start()
+    }
+
+    private fun pintar(colorRes: Int, etiqueta: String) {
+        val color = ContextCompat.getColor(this, colorRes)
+        val crema = ContextCompat.getColor(this, R.color.magic_parchment)
+        val marron = ContextCompat.getColor(this, R.color.magic_brown)
+
+        // Lámina crema teñida del color del estado, con filete del mismo tono.
+        lamina.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 1000f
+            setColor(ColorUtils.blendARGB(crema, color, 0.24f))
+            setStroke((1.4f * resources.displayMetrics.density).toInt(), color)
+        }
+
+        punto.backgroundTintList = ColorStateList.valueOf(color)
+        rotulo.setTextColor(marron)
+        rotulo.alpha = 0.75f
+        filete.backgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(marron, 90))
+        texto.text = etiqueta
+        // Sobre el crema dorado el verde/rojo no contrastan; el dorado va en marrón.
+        texto.setTextColor(if (colorRes == R.color.magic_gold) marron else color)
+    }
+}
