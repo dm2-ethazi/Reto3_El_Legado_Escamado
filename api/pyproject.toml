@@ -23,3 +23,6 @@ quote-style = "double"
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
+markers = [
+    "integracion: pruebas que necesitan PostgreSQL real (docker compose up -d postgres)",
+]
