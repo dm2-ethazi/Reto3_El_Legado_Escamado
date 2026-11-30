@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<personaje id="6b1f0d2a-0005-4a1e-9c3d-000000000011"
+          revision="1"
+          operacion="6b1f0d2a-9005-4a1e-9c3d-000000000011">
+    <patronus>Ciervo</patronus>
+    <historia>La historia va antes que las varitas.</historia>
+    <varitas>
+        <varita>Acebo y pluma de fénix</varita>
+    </varitas>
+</personaje>
