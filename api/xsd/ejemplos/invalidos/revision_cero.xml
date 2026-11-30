@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<personaje id="6b1f0d2a-0005-4a1e-9c3d-000000000010"
+          revision="0"
+          operacion="6b1f0d2a-9005-4a1e-9c3d-000000000010">
+    <patronus>Ciervo</patronus>
+    <varitas/>
+    <historia>La revisión debe ser un entero positivo.</historia>
+</personaje>

@@ -49,6 +49,14 @@ class PersonajeNoEncontradoException(AnuarioException):
     mensaje_por_defecto = "El personaje solicitado no existe."
 
 
+class ComplementoXMLNoEncontradoException(AnuarioException):
+    """El personaje no tiene complemento XML en BaseX (404)."""
+
+    codigo = "COMPLEMENTO_XML_NO_ENCONTRADO"
+    estado_http = 404
+    mensaje_por_defecto = "El complemento XML del personaje no existe."
+
+
 class ConflictoDatosException(AnuarioException):
     """Conflicto de versión o de estado de los datos (409)."""
 
@@ -87,6 +95,14 @@ class FormatoDatosException(AnuarioException):
     codigo = "FORMATO_DATOS_INVALIDO"
     estado_http = 422
     mensaje_por_defecto = "Los datos no tienen el formato esperado."
+
+
+class DocumentoXMLInvalidoException(AnuarioException):
+    """El documento XML no cumple el esquema XSD (422)."""
+
+    codigo = "DOCUMENTO_XML_INVALIDO"
+    estado_http = 422
+    mensaje_por_defecto = "El documento XML no cumple el esquema definido."
 
 
 class APIExternaException(AnuarioException):

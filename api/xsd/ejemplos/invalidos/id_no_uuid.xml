@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<personaje id="personaje-1"
+          revision="1"
+          operacion="6b1f0d2a-9005-4a1e-9c3d-000000000009">
+    <patronus>Ciervo</patronus>
+    <varitas/>
+    <historia>El identificador no es un UUID.</historia>
+</personaje>
