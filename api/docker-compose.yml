@@ -1,0 +1,92 @@
+name: anuario-api
+
+services:
+  api:
+    build: .
+    container_name: anuario-api
+    restart: unless-stopped
+    environment:
+      ENTORNO: docker
+      NIVEL_LOG: ${NIVEL_LOG:-INFO}
+      POSTGRES_HOST: postgres
+      POSTGRES_PUERTO: "5432"
+      POSTGRES_BD: ${POSTGRES_BD:-anuario}
+      POSTGRES_USUARIO: ${POSTGRES_USUARIO:-anuario}
+      POSTGRES_CONTRASENA: ${POSTGRES_CONTRASENA:-anuario}
+      BASEX_URL: http://basex:8080/rest
+      BASEX_USUARIO: admin
+      BASEX_CONTRASENA: ${BASEX_CONTRASENA:-admin}
+      BASEX_BD: ${BASEX_BD:-anuario}
+      BASEX_TIMEOUT: ${BASEX_TIMEOUT:-3}
+      POTTERDB_URL: ${POTTERDB_URL:-https://api.potterdb.com/v1/characters}
+      DIRECTORIO_ALMACENAMIENTO: /app/storage
+      MAXIMO_SUBIDA_BYTES: ${MAXIMO_SUBIDA_BYTES:-26214400}
+      CLAVE_HMAC: ${CLAVE_HMAC:-}
+    ports:
+      - "${API_PUERTO:-8000}:8000"
+    volumes:
+      - almacenamiento:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      basex:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=5)",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    networks:
+      - interna
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: anuario-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_BD:-anuario}
+      POSTGRES_USER: ${POSTGRES_USUARIO:-anuario}
+      POSTGRES_PASSWORD: ${POSTGRES_CONTRASENA:-anuario}
+    volumes:
+      - postgres_datos:/var/lib/postgresql/data
+    ports:
+      # Solo accesible desde el equipo anfitrión (psql, migraciones, depuración).
+      - "127.0.0.1:${POSTGRES_PUERTO_PUBLICADO:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USUARIO:-anuario} -d ${POSTGRES_BD:-anuario}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - interna
+
+  basex:
+    image: ghcr.io/basexdb/basex:13.0
+    container_name: anuario-basex
+    restart: unless-stopped
+    environment:
+      BASEX_ADMIN_PASSWORD: ${BASEX_CONTRASENA:-admin}
+    volumes:
+      - basex_datos:/opt/basex/data
+    ports:
+      # Solo accesible desde el equipo anfitrión (DBA y depuración).
+      - "127.0.0.1:${BASEX_PUERTO_PUBLICADO:-8080}:8080"
+    networks:
+      - interna
+
+volumes:
+  postgres_datos:
+  basex_datos:
+  almacenamiento:
+
+networks:
+  interna:
+    driver: bridge
