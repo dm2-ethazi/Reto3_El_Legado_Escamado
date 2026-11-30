@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Barra inferior compartida por las pantallas interiores. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/bottomNav"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/nav_height"
+    android:background="@drawable/bg_nav"
+    android:elevation="10dp"
+    android:orientation="horizontal"
+    tools:ignore="Overdraw">
+
+    <LinearLayout
+        android:id="@+id/navHome"
+        style="@style/Widget.Anuario.NavItem">
+
+        <ImageView
+            android:id="@+id/navHomeIcon"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_home"
+            android:tint="@color/magic_nav_label" />
+
+        <TextView
+            android:id="@+id/navHomeLabel"
+            style="@style/Widget.Anuario.NavLabel"
+            android:text="@string/nav_home"
+            android:textColor="@color/magic_nav_label" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/navAlumnado"
+        style="@style/Widget.Anuario.NavItem">
+
+        <ImageView
+            android:id="@+id/navAlumnadoIcon"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_people"
+            android:tint="@color/magic_nav_label" />
+
+        <TextView
+            android:id="@+id/navAlumnadoLabel"
+            style="@style/Widget.Anuario.NavLabel"
+            android:text="@string/nav_students"
+            android:textColor="@color/magic_nav_label" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/navConexion"
+        style="@style/Widget.Anuario.NavItem">
+
+        <ImageView
+            android:id="@+id/navConexionIcon"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_sync"
+            android:tint="@color/magic_nav_label" />
+
+        <TextView
+            android:id="@+id/navConexionLabel"
+            style="@style/Widget.Anuario.NavLabel"
+            android:text="@string/nav_connection"
+            android:textColor="@color/magic_nav_label" />
+    </LinearLayout>
+</LinearLayout>

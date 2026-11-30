@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <style name="Base.Theme.AnuarioMagico" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/magic_gold</item>
+        <item name="colorOnPrimary">@color/magic_carbon</item>
+        <item name="colorPrimaryContainer">@color/magic_brown</item>
+        <item name="colorOnPrimaryContainer">@color/magic_parchment</item>
+        <item name="colorSecondary">@color/magic_brown</item>
+        <item name="colorOnSecondary">@color/magic_parchment</item>
+        <item name="colorSurface">@color/magic_parchment</item>
+        <item name="colorOnSurface">@color/magic_carbon</item>
+        <item name="colorSurfaceVariant">@color/magic_sand</item>
+        <item name="colorOnSurfaceVariant">@color/magic_brown</item>
+        <item name="colorOutline">@color/magic_taupe</item>
+        <item name="colorOutlineVariant">@color/magic_taupe</item>
+        <item name="colorError">@color/magic_error</item>
+        <item name="android:colorAccent">@color/magic_gold</item>
+        <item name="android:colorControlHighlight">@color/gold_ripple</item>
+        <item name="android:windowBackground">@color/magic_parchment</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/magic_brown</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
+    </style>
+
+    <style name="Theme.AnuarioMagico" parent="Base.Theme.AnuarioMagico" />
+</resources>

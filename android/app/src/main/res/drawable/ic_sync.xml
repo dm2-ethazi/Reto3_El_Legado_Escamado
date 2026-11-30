@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Un solo arco con una única punta grande: hay un principio (arco abierto)
+     y un final (flecha) sin que las dos puntas se confundan a 22dp en la barra.
+     El extremo del arco es recto para que la flecha arranque limpia, sin bulto. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Arco de 295°, abierto en el cuadrante superior derecho -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M15.86,16.60A6,6 0 1,1 17.80,10.45"
+        android:strokeColor="@color/magic_carbon"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.0" />
+
+    <!-- Punta de flecha: cierra el arco y marca el sentido del giro -->
+    <path
+        android:fillColor="@color/magic_carbon"
+        android:pathData="M15.68,11.02L19.93,9.88L18.55,13.25Z" />
+</vector>

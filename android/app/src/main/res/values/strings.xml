@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Anuario Digital</string>
+
+    <!-- Cabecera -->
+    <string name="home_title">Anuario Digital</string>
+    <string name="home_subtitle">Academia de Magia</string>
+    <string name="home_book_desc">Libro abierto del anuario</string>
+
+    <!-- Acerca de -->
+    <string name="about_label">Acerca de</string>
+    <string name="about_text">Busca personajes, filtra por casa y consulta su ficha. Cambia la foto de perfil desde la cámara o la galería, añade imágenes y vídeos de hasta 60 segundos y guarda tu lugar favorito por GPS.</string>
+
+    <!-- Estado de conexión -->
+    <string name="connection_label">Conexión</string>
+    <string name="connection_status">Sin comprobar</string>
+    <string name="connection_checking">Comprobando…</string>
+    <string name="connection_online">Conectado</string>
+    <string name="connection_offline">Sin conexión</string>
+
+    <!-- Navegación inferior -->
+    <string name="nav_home">Inicio</string>
+    <string name="nav_students">Alumnado</string>
+    <string name="nav_connection">Conexión</string>
+
+    <!-- Listado de alumnado -->
+    <string name="alumnado_title">Alumnado</string>
+    <string name="alumnado_search_hint">Buscar por nombre o alias</string>
+    <string name="alumnado_all">Todos</string>
+    <string name="alumnado_no_house">Sin casa</string>
+    <string name="alumnado_loading">Consultando la API…</string>
+    <string name="alumnado_loading_body">GET /api/v1/personajes</string>
+    <string name="alumnado_empty_title">La API no devolvió alumnos</string>
+    <string name="alumnado_empty_body">La consulta respondió correctamente, pero el listado llegó vacío.</string>
+    <string name="alumnado_no_match_title">Ningún alumno coincide</string>
+    <string name="alumnado_no_match_body">Prueba con otro nombre o quita el filtro de casa.</string>
+    <string name="alumnado_error_title">No se pudo consultar la API</string>
+    <string name="alumnado_error_body">Comprueba que FastAPI responde en %1$s</string>
+    <string name="alumnado_retry">Reintentar</string>
+    <string name="back">Volver</string>
+
+    <!-- Conexión -->
+    <string name="conexion_title">Conexión</string>
+    <string name="conexion_endpoint">Endpoint</string>
+    <string name="conexion_response">Respuesta</string>
+    <string name="conexion_records">Registros</string>
+    <string name="conexion_latency">Latencia</string>
+    <string name="conexion_last">Última consulta</string>
+    <string name="conexion_state_unknown">Sin comprobar</string>
+    <string name="conexion_state_checking">Comprobando…</string>
+    <string name="conexion_state_ok">Conectado</string>
+    <string name="conexion_state_error">Error</string>
+    <string name="conexion_check">Comprobar ahora</string>
+    <string name="conexion_http_ok">HTTP 200</string>
+    <string name="conexion_ms">%1$d ms</string>
+    <string name="conexion_no_value">—</string>
+    <string name="conexion_note">Cada comprobación llama al listado real de la API. La app no guarda copias locales ni envía datos del dispositivo.</string>
+</resources>

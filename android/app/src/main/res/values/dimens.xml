@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="screen_margin">16dp</dimen>
+    <dimen name="hero_header_padding_top">18dp</dimen>
+    <dimen name="card_height">156dp</dimen>
+    <dimen name="card_radius">18dp</dimen>
+    <dimen name="card_gap">6dp</dimen>
+    <dimen name="cards_bottom_gap">18dp</dimen>
+    <dimen name="nav_height">74dp</dimen>
+    <dimen name="app_bar_height">56dp</dimen>
+    <dimen name="row_alumno_height">66dp</dimen>
+</resources>
