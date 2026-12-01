@@ -91,7 +91,6 @@ class Imagen(Multimedia):
     MIMES_ADMITIDOS: ClassVar[frozenset[str]] = frozenset({"image/jpeg", "image/png"})
 
     def _validar_especifico(self) -> None:
-        super()._validar_especifico()
         if self.tipo not in TIPOS_IMAGEN:
             raise ArchivoInvalidoException(
                 f"El tipo de imagen debe ser uno de: {', '.join(TIPOS_IMAGEN)}."
@@ -120,5 +119,4 @@ class Video(Multimedia):
             )
 
     def _validar_especifico(self) -> None:
-        super()._validar_especifico()
         self.comprobar_duracion()
