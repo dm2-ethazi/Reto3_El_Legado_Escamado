@@ -1,31 +1,18 @@
 """Adaptación del tipo compuesto `tipo_ubicacion` a objetos de Python.
 
-PostgreSQL devuelve el compuesto como una secuencia de tres campos. Registrando
-el tipo en la conexión, psycopg lo convierte a `Ubicacion` al leer y lo vuelve a
-serializar como `(latitud, longitud, nombre_lugar)` al escribir, sin necesidad de
-construir el ROW a mano en cada consulta.
+La entidad `Ubicacion` vive en `app.models` y expone `a_secuencia()`. Aquí solo
+se registra el tipo en la conexión para que psycopg lo convierta al leer y lo
+vuelva a serializar como `(latitud, longitud, nombre_lugar)` al escribir.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from decimal import Decimal
-
 import psycopg
 from psycopg.types.composite import CompositeInfo, register_composite
 
+from app.models.ubicacion import Ubicacion
 
-@dataclass(frozen=True, slots=True)
-class Ubicacion:
-    """Equivalente Python del tipo compuesto `tipo_ubicacion`."""
-
-    latitud: Decimal | None = None
-    longitud: Decimal | None = None
-    nombre_lugar: str | None = None
-
-    def a_secuencia(self) -> list[object]:
-        """Devuelve los campos en el orden en que los declara PostgreSQL."""
-        return [self.latitud, self.longitud, self.nombre_lugar]
+__all__ = ["Ubicacion", "registrar_tipos"]
 
 
 def registrar_tipos(conexion: psycopg.Connection) -> bool:

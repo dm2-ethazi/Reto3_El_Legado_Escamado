@@ -1,19 +1,23 @@
-"""Esquema Pydantic de la ubicación GPS de un personaje."""
+"""Esquema Pydantic de la ubicación GPS de un personaje.
+
+Replica en la capa HTTP las reglas de la entidad de dominio y de la restricción
+`personajes_ubicacion_valida`: rangos de coordenadas y nombre no vacío de hasta
+100 caracteres.
+"""
 
 from __future__ import annotations
 
 from decimal import Decimal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.models.ubicacion import Ubicacion as UbicacionDominio
 
 
-class Ubicacion(BaseModel):
-    """Ubicación validada antes de llegar a PostgreSQL.
+class UbicacionEsquema(BaseModel):
+    """Ubicación validada antes de llegar al dominio y a PostgreSQL."""
 
-    Replica en Pydantic las mismas reglas que impone la restricción CHECK
-    `personajes_ubicacion_valida`: rangos de coordenadas y nombre no vacío de
-    hasta 100 caracteres.
-    """
+    model_config = ConfigDict(extra="forbid")
 
     latitud: Decimal = Field(ge=-90, le=90, description="Latitud entre -90 y 90.")
     longitud: Decimal = Field(ge=-180, le=180, description="Longitud entre -180 y 180.")
@@ -28,3 +32,22 @@ class Ubicacion(BaseModel):
         if not limpio:
             raise ValueError("El nombre del lugar no puede estar vacío.")
         return limpio
+
+    def a_dominio(self) -> UbicacionDominio:
+        """Convierte el esquema en la entidad de dominio equivalente."""
+        return UbicacionDominio(
+            latitud=self.latitud,
+            longitud=self.longitud,
+            nombre_lugar=self.nombre_lugar,
+        )
+
+    @classmethod
+    def desde_dominio(cls, ubicacion: UbicacionDominio) -> UbicacionEsquema:
+        """Convierte una ubicación de dominio en su representación HTTP."""
+        if ubicacion.latitud is None or ubicacion.longitud is None:
+            raise ValueError("La ubicación debe estar completa para serializarse.")
+        return cls(
+            latitud=ubicacion.latitud,
+            longitud=ubicacion.longitud,
+            nombre_lugar=ubicacion.nombre_lugar or "",
+        )
