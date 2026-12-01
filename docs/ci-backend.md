@@ -94,3 +94,19 @@ Fecha: 01/12/2026.
 
 Pendiente de verificar mediante una Pull Request real
 y activar la protección de ramas.
+
+## Alcance del pipeline
+
+GitHub Actions ejecuta las tres comprobaciones del backend
+únicamente cuando una Pull Request modifica:
+
+- El directorio api/.
+- El workflow ci-backend.yml.
+- La configuración de pre-commit.
+- El script de instalación de hooks.
+
+Los cambios exclusivos de Android, JavaFX o Unity no
+ejecutan Ruff, pytest ni la comprobación de arranque de FastAPI.
+
+Los checks del backend no se exigen globalmente mediante
+el ruleset, para evitar bloquear las PR de otros módulos.

@@ -2,6 +2,11 @@ name: CI Backend
 
 on:
   pull_request:
+    paths:
+      - 'api/**'
+      - '.github/workflows/ci-backend.yml'
+      - '.pre-commit-config.yaml'
+      - 'scripts/instalar-hooks.sh'
   workflow_dispatch:
 
 permissions:
