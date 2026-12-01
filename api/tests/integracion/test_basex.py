@@ -19,6 +19,7 @@ from app.core.exceptions import (
     ConflictoDatosException,
     DatosInvalidosException,
     DocumentoXMLInvalidoException,
+    ServicioNoDisponibleException,
 )
 from app.db.basex import AdaptadorBaseX
 from app.xml.complemento import CambiosComplemento
@@ -185,7 +186,12 @@ def test_existe_devuelve_falso_si_la_base_no_existe(
     configuracion = configuracion_basex.model_copy(update={"basex_bd": "anuario_base_ausente"})
     adaptador = AdaptadorBaseX(configuracion)
 
-    assert ejecutar(adaptador.existe(uuid4())) is False
+    try:
+        existe = ejecutar(adaptador.existe(uuid4()))
+    except ServicioNoDisponibleException as exc:
+        pytest.skip(f"BaseX no disponible (docker compose up -d basex): {exc}")
+
+    assert existe is False
 
 
 def test_rechaza_un_documento_que_incumple_el_esquema_con_diagnostico(

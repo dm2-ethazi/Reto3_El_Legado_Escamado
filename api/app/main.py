@@ -12,8 +12,9 @@ from app.core.config import Configuracion, obtener_configuracion
 from app.core.handlers import registrar_manejadores_excepciones
 from app.core.logging import configurar_logging
 from app.middleware.request_id import MiddlewareIdentificadorPeticion
-from app.routers import health
+from app.routers import health, personajes
 from app.services.health import construir_servicio_salud
+from app.services.personajes import construir_servicio_personajes
 
 TITULO = "Anuario Digital de Hogwarts — API"
 VERSION = "0.1.0"
@@ -52,6 +53,7 @@ def crear_aplicacion(configuracion: Configuracion | None = None) -> FastAPI:
         configurar_logging(configuracion_actual.nivel_log)
         aplicacion.state.configuracion = configuracion_actual
         aplicacion.state.servicio_salud = construir_servicio_salud(configuracion_actual, VERSION)
+        aplicacion.state.servicio_personajes = construir_servicio_personajes(configuracion_actual)
         logger.info("API iniciada (entorno=%s, versión=%s)", configuracion_actual.entorno, VERSION)
         try:
             yield
@@ -71,12 +73,17 @@ def crear_aplicacion(configuracion: Configuracion | None = None) -> FastAPI:
             {
                 "name": "Salud",
                 "description": "Disponibilidad de la API y de los almacenes de datos.",
-            }
+            },
+            {
+                "name": "Personajes",
+                "description": "Fichas de personaje, ubicación GPS y complementos mágicos.",
+            },
         ],
     )
     aplicacion.add_middleware(MiddlewareIdentificadorPeticion)
     registrar_manejadores_excepciones(aplicacion)
     aplicacion.include_router(health.router, prefix="/api/v1")
+    aplicacion.include_router(personajes.router, prefix="/api/v1")
     return aplicacion
 
 

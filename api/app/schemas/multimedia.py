@@ -1,0 +1,74 @@
+"""Esquemas Pydantic de los metadatos multimedia.
+
+La tabla de medios y sus endpoints llegan con R3-17, pero el contrato de la
+ficha completa ya reserva el objeto `multimedia` con sus listas de imágenes y
+vídeos. Estos esquemas fijan esa forma y no exponen rutas internas.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from app.models.multimedia import Imagen, Video
+
+
+class MedioEsquema(BaseModel):
+    """Metadatos comunes de un archivo multimedia."""
+
+    id: UUID = Field(description="Identificador del archivo.")
+    mime: str = Field(description="Tipo MIME real detectado por el servidor.")
+    bytes: int = Field(description="Tamaño del archivo en bytes.")
+    fecha: datetime = Field(description="Instante de alta del archivo.")
+
+
+class ImagenEsquema(MedioEsquema):
+    """Imagen de perfil o de galería."""
+
+    tipo: Literal["perfil", "galeria"] = Field(description="Uso de la imagen.")
+    ancho: int | None = Field(default=None, description="Ancho en píxeles.")
+    alto: int | None = Field(default=None, description="Alto en píxeles.")
+
+    @classmethod
+    def desde_dominio(cls, imagen: Imagen) -> ImagenEsquema:
+        """Convierte la entidad de dominio en su representación HTTP."""
+        if imagen.id is None:
+            raise ValueError("La imagen debe tener identificador para serializarse.")
+        return cls(
+            id=imagen.id,
+            mime=imagen.mime,
+            bytes=imagen.bytes,
+            fecha=imagen.fecha,
+            tipo=imagen.tipo,
+            ancho=imagen.ancho,
+            alto=imagen.alto,
+        )
+
+
+class VideoEsquema(MedioEsquema):
+    """Vídeo de la galería, con su duración real."""
+
+    duracion_segundos: float = Field(description="Duración real en segundos.")
+
+    @classmethod
+    def desde_dominio(cls, video: Video) -> VideoEsquema:
+        """Convierte la entidad de dominio en su representación HTTP."""
+        if video.id is None:
+            raise ValueError("El vídeo debe tener identificador para serializarse.")
+        return cls(
+            id=video.id,
+            mime=video.mime,
+            bytes=video.bytes,
+            fecha=video.fecha,
+            duracion_segundos=video.duracion_segundos,
+        )
+
+
+class MultimediaEsquema(BaseModel):
+    """Colección multimedia de la ficha completa."""
+
+    imagenes: list[ImagenEsquema] = Field(default_factory=list)
+    videos: list[VideoEsquema] = Field(default_factory=list)
