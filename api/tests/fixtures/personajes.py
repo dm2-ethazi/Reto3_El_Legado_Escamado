@@ -25,6 +25,7 @@ def personaje_de_ejemplo() -> Personaje:
         descripcion="El niño que vivió.",
         nacimiento_provisional="31 de julio de 1980",
         nacionalidad=("británica",),
+        alias=("El niño que vivió",),
         especie="Humano",
         genero="Masculino",
         imagen_url="https://potterdb.example/harry.png",

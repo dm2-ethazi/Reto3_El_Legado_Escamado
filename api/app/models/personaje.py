@@ -26,6 +26,7 @@ MAXIMO_ROL = 40
 MAXIMO_ESPECIE = 60
 MAXIMO_GENERO = 40
 MAXIMO_NACIONALIDAD = 60
+MAXIMO_ALIAS = 160
 MAXIMO_IMAGEN_URL = 2048
 
 
@@ -47,14 +48,22 @@ def _texto_opcional(valor: str | None) -> str | None:
     return limpio or None
 
 
-def generar_slug(nombre: str) -> str:
-    """Genera un slug estable a partir del nombre, sin tildes ni signos."""
-    sin_tildes = "".join(
+def normalizar_texto(texto: str) -> str:
+    """Pasa el texto a minúsculas y le quita las tildes.
+
+    Es la misma regla que aplica PostgreSQL con `unaccent(lower(...))` en la
+    búsqueda del listado, así los dobles en memoria responden igual que la base.
+    """
+    return "".join(
         caracter
-        for caracter in unicodedata.normalize("NFKD", nombre)
+        for caracter in unicodedata.normalize("NFKD", texto.casefold())
         if not unicodedata.combining(caracter)
     )
-    slug = re.sub(r"[^a-z0-9]+", "-", sin_tildes.lower()).strip("-")
+
+
+def generar_slug(nombre: str) -> str:
+    """Genera un slug estable a partir del nombre, sin tildes ni signos."""
+    slug = re.sub(r"[^a-z0-9]+", "-", normalizar_texto(nombre)).strip("-")
     if not slug:
         raise DatosInvalidosException("El nombre no permite generar un slug válido.")
     return slug[:MAXIMO_SLUG].strip("-")
@@ -75,6 +84,7 @@ class Personaje:
     nacimiento_provisional: str | None = None
     nacionalidad: tuple[str, ...] = ()
     nacionalidad_provisional: str | None = None
+    alias: tuple[str, ...] = ()
     especie: str | None = None
     genero: str | None = None
     imagen_url: str | None = None
@@ -98,6 +108,9 @@ class Personaje:
         )
         object.__setattr__(
             self, "nacionalidad_provisional", _texto_opcional(self.nacionalidad_provisional)
+        )
+        object.__setattr__(
+            self, "alias", tuple(_texto_opcional(valor) or "" for valor in self.alias)
         )
         object.__setattr__(self, "especie", _texto_opcional(self.especie))
         object.__setattr__(self, "genero", _texto_opcional(self.genero))
@@ -123,6 +136,7 @@ class Personaje:
             raise DatosInvalidosException(
                 "Una fecha confirmada no puede convivir con la fecha provisional."
             )
+        self._validar_alias()
         self._validar_nacionalidades()
         self._validar_longitudes()
         if self.imagen_url is not None and not self.imagen_url.startswith(("http://", "https://")):
@@ -147,6 +161,16 @@ class Personaje:
             raise DatosInvalidosException(
                 f"La nacionalidad provisional no puede superar {MAXIMO_NACIONALIDAD} caracteres."
             )
+
+    def _validar_alias(self) -> None:
+        """Comprueba que los alias no estén vacíos, no se repitan y quepan."""
+        if any(not alias for alias in self.alias):
+            raise DatosInvalidosException("Los alias no pueden estar vacíos.")
+        if any(len(alias) > MAXIMO_ALIAS for alias in self.alias):
+            raise DatosInvalidosException(f"Cada alias no puede superar {MAXIMO_ALIAS} caracteres.")
+        normalizados = [normalizar_texto(alias) for alias in self.alias]
+        if len(set(normalizados)) != len(normalizados):
+            raise DatosInvalidosException("No se puede repetir el mismo alias.")
 
     def _validar_longitudes(self) -> None:
         limites = (
