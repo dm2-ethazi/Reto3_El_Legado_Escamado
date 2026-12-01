@@ -1,0 +1,62 @@
+# Carpetas que Unity regenera solo
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+
+# Archivos de solución y proyecto que se generan automáticamente
+ExportedObj/
+.consulo/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Metadatos generados de esos archivos
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+
+# Reportes de crash de Unity
+sysinfo.txt
+
+# Compilados
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# Addressables empaquetados
+/[Aa]ssets/[Aa]ddressable[Aa]ssets[Dd]ata/*/*.bin*
+/[Aa]ssets/[Ss]treamingAssets/aa/
+/[Aa]ssets/[Ss]treamingAssets/aa.meta
+/[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# Carpetas de editores e IDEs
+.vs/
+.idea/
+.vscode/
+.vscode/launch.json
+
+# Basura del sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Credenciales y claves de firma (no deben subirse nunca)
+*.keystore
+*.jks
