@@ -169,3 +169,31 @@ def test_eliminar_devuelve_si_existia(repositorio: RepositorioPersonajesPostgreS
 
     assert asyncio.run(repositorio.eliminar(creado.id)) is True
     assert asyncio.run(repositorio.eliminar(creado.id)) is False
+
+
+def test_alias_y_busqueda_sin_tildes(repositorio: RepositorioPersonajesPostgreSQL) -> None:
+    creado = asyncio.run(
+        repositorio.insertar(_personaje(nombre="Álvaro Núñez", alias=("El Niño", "Alvarito")))
+    )
+
+    try:
+        leido = asyncio.run(repositorio.obtener(creado.id))
+        assert leido is not None
+        assert leido.alias == ("Alvarito", "El Niño")
+
+        por_nombre, _ = asyncio.run(repositorio.listar(FiltrosPersonajes(q="alvaro nunez")))
+        assert [personaje.id for personaje in por_nombre] == [creado.id]
+
+        por_alias, _ = asyncio.run(repositorio.listar(FiltrosPersonajes(q="nino")))
+        assert [personaje.id for personaje in por_alias] == [creado.id]
+
+        filtrado, _ = asyncio.run(repositorio.listar(FiltrosPersonajes(alias="EL NINO")))
+        assert [personaje.id for personaje in filtrado] == [creado.id]
+
+        sin_coincidencias, _ = asyncio.run(repositorio.listar(FiltrosPersonajes(alias="Elegido")))
+        assert sin_coincidencias == []
+
+        actualizado = asyncio.run(repositorio.actualizar(replace(leido, alias=("El Elegido",)), 1))
+        assert actualizado.alias == ("El Elegido",)
+    finally:
+        _borrar(repositorio, creado.id)

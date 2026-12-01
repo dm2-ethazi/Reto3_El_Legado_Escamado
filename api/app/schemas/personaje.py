@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.models.casa import NombreCasa
 from app.models.personaje import (
+    MAXIMO_ALIAS,
     MAXIMO_GENERO,
     MAXIMO_IMAGEN_URL,
     MAXIMO_NACIONALIDAD,
@@ -23,6 +24,7 @@ from app.models.personaje import (
     MAXIMO_SLUG,
     PATRON_SLUG,
     Personaje,
+    normalizar_texto,
 )
 from app.schemas.complemento import ComplementoEsquema
 from app.schemas.multimedia import MultimediaEsquema
@@ -44,6 +46,7 @@ class PersonajeParche(BaseModel):
     nacimiento_provisional: str | None = Field(default=None, max_length=60)
     nacionalidad: list[str] = Field(default_factory=list)
     nacionalidad_provisional: str | None = Field(default=None, max_length=MAXIMO_NACIONALIDAD)
+    alias: list[str] = Field(default_factory=list)
     especie: str | None = Field(default=None, max_length=60)
     genero: str | None = Field(default=None, max_length=MAXIMO_GENERO)
     imagen_url: str | None = Field(default=None, max_length=MAXIMO_IMAGEN_URL)
@@ -79,6 +82,23 @@ class PersonajeParche(BaseModel):
                     f"Cada nacionalidad no puede superar {MAXIMO_NACIONALIDAD} caracteres."
                 )
             clave = limpia.casefold()
+            if clave not in vistas:
+                vistas.add(clave)
+                limpias.append(limpia)
+        return limpias
+
+    @field_validator("alias")
+    @classmethod
+    def _normalizar_alias(cls, valores: list[str]) -> list[str]:
+        limpias: list[str] = []
+        vistas: set[str] = set()
+        for valor in valores:
+            limpia = valor.strip()
+            if not limpia:
+                raise ValueError("Los alias no pueden estar vacíos.")
+            if len(limpia) > MAXIMO_ALIAS:
+                raise ValueError(f"Cada alias no puede superar {MAXIMO_ALIAS} caracteres.")
+            clave = normalizar_texto(limpia)
             if clave not in vistas:
                 vistas.add(clave)
                 limpias.append(limpia)
@@ -143,6 +163,7 @@ class PersonajeDetalle(PersonajeResumen):
     nacimiento_provisional: str | None = None
     nacionalidad: list[str] = Field(default_factory=list)
     nacionalidad_provisional: str | None = None
+    alias: list[str] = Field(default_factory=list)
     genero: str | None = None
     ubicacion_muggle: UbicacionEsquema | None = None
     magia: ComplementoEsquema | None = None
@@ -173,6 +194,7 @@ class PersonajeDetalle(PersonajeResumen):
             nacimiento_provisional=personaje.nacimiento_provisional,
             nacionalidad=list(personaje.nacionalidad),
             nacionalidad_provisional=personaje.nacionalidad_provisional,
+            alias=list(personaje.alias),
             genero=personaje.genero,
             ubicacion_muggle=(
                 UbicacionEsquema.desde_dominio(personaje.ubicacion_muggle)

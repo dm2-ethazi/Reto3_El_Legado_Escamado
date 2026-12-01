@@ -12,7 +12,7 @@ from app.core.exceptions import (
     ConflictoDatosException,
     PersonajeNoEncontradoException,
 )
-from app.models.personaje import Personaje
+from app.models.personaje import Personaje, normalizar_texto
 from app.repositories.personajes import FiltrosPersonajes
 from app.xml.complemento import CambiosComplemento, ComplementoXML
 
@@ -84,7 +84,14 @@ class RepositorioPersonajesMemoria:
 
     @staticmethod
     def _coincide(personaje: Personaje, filtros: FiltrosPersonajes) -> bool:
-        if filtros.q is not None and filtros.q.casefold() not in personaje.nombre.casefold():
+        if filtros.q is not None:
+            buscado = normalizar_texto(filtros.q)
+            textos = (personaje.nombre, *personaje.alias)
+            if not any(buscado in normalizar_texto(texto) for texto in textos):
+                return False
+        if filtros.alias is not None and not any(
+            normalizar_texto(filtros.alias) == normalizar_texto(valor) for valor in personaje.alias
+        ):
             return False
         if filtros.casa is not None and (
             personaje.casa is None or personaje.casa.nombre != filtros.casa

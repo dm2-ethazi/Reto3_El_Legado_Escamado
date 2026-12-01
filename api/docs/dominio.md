@@ -149,13 +149,39 @@ los routers se prueban sin arrancar PostgreSQL ni BaseX.
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| GET | `/api/v1/personajes` | Listado con `q`, `casa`, `rol`, `especie`, `page` y `size` |
+| GET | `/api/v1/personajes` | Listado con `q`, `casa`, `rol`, `especie`, `alias`, `page` y `size` |
 | GET | `/api/v1/personajes/{id}` | Ficha completa combinada con BaseX |
+| POST | `/api/v1/personajes` | Alta; 201 con `Location` y `ETag` |
+| PUT | `/api/v1/personajes/{id}` | Reemplazo completo de la ficha |
+| PATCH | `/api/v1/personajes/{id}` | Cambio de los campos enviados |
+| PUT | `/api/v1/personajes/{id}/ubicacion` | Reemplaza el GPS; cuerpo `null` lo elimina |
+| DELETE | `/api/v1/personajes/{id}` | Baja con 204 y sin cuerpo |
 
 `GET /api/v1/personajes/{id}` consulta el complemento con el mismo UUID de la
 ficha; si no existe, `magia` es `null`. La colección `multimedia` se devuelve
-vacía hasta R3-17. Las mutaciones HTTP, los alias y la búsqueda sin tildes
-pertenecen a R3-12; los endpoints XML, a R3-20.
+vacía hasta R3-17. Los endpoints XML pertenecen a R3-20.
+
+### Bloqueo optimista con `ETag` e `If-Match`
+
+La ficha devuelve la cabecera `ETag` con su versión entre comillas (`"3"`), y
+las escrituras aceptan `If-Match` con ese mismo valor, con o sin comillas y con
+el prefijo débil `W/`. Si la ficha ha cambiado desde entonces, el servicio lanza
+`ConflictoDatosException` (409); una cabecera que no es un entero positivo se
+rechaza con 400. `If-Match: *` y la ausencia de la cabecera desactivan la
+comprobación.
+
+### Alias y búsqueda sin tildes
+
+`alias` es la lista de apodos confirmados del personaje (`El niño que vivió`) y
+se escribe como una lista más, igual que `nacionalidad`: se recortan los
+espacios, se rechazan vacíos y duplicados que solo cambian mayúsculas o tildes.
+
+`q` busca coincidencia parcial en el nombre **y** en los alias sin distinguir
+tildes ni mayúsculas (`q=nino` encuentra `El niño que vivió`), y `alias` filtra
+por un alias concreto con la misma tolerancia. En PostgreSQL se resuelve con
+`unaccent(lower(...))`; el doble en memoria usa `normalizar_texto`, que aplica la
+misma regla, para que las pruebas de contrato y las de integración coincidan.
+Un personaje puede quedar localizable por cualquiera de sus alias.
 
 ## 6. Verificación
 
@@ -175,7 +201,6 @@ los servicios no están levantados.
 
 ## 7. Fuera de alcance
 
-- CRUD HTTP completo, filtros por alias y búsqueda sin tildes: R3-12.
 - Tabla y endpoints de multimedia: R3-17.
 - Endpoints de complementos XML y coordinación con PostgreSQL: R3-20 y R3-21.
 - Entidad `Sincronizacion`, `upsert_lote` y los repositorios de importación: R3-15.

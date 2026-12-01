@@ -21,7 +21,7 @@ from app.core.exceptions import (
     PersonajeNoEncontradoException,
 )
 from app.models.casa import Casa
-from app.models.personaje import Personaje
+from app.models.personaje import Personaje, normalizar_texto
 from app.models.ubicacion import Ubicacion
 from app.repositories.base import RepositorioPostgreSQL
 
@@ -53,7 +53,15 @@ SELECT p.id,
                 WHERE n.personaje_id = p.id
            ),
            ARRAY[]::varchar[]
-       ) AS nacionalidades
+       ) AS nacionalidades,
+       COALESCE(
+           (
+               SELECT array_agg(a.alias ORDER BY a.alias)
+                 FROM alias_personajes a
+                WHERE a.personaje_id = p.id
+           ),
+           ARRAY[]::varchar[]
+       ) AS alias
   FROM personajes p
   LEFT JOIN casas c ON c.id = p.casa_id
 """
@@ -73,6 +81,7 @@ class FiltrosPersonajes:
     casa: str | None = None
     rol: str | None = None
     especie: str | None = None
+    alias: str | None = None
     pagina: int = 1
     tamano: int = 20
 
@@ -83,7 +92,7 @@ class FiltrosPersonajes:
             raise DatosInvalidosException(
                 f"El tamaño de página debe estar entre 1 y {MAXIMO_TAMANO_PAGINA}."
             )
-        for campo in ("q", "casa", "rol", "especie"):
+        for campo in ("q", "casa", "rol", "especie", "alias"):
             valor = getattr(self, campo)
             if valor is not None:
                 object.__setattr__(self, campo, valor.strip() or None)
@@ -125,6 +134,7 @@ def _desde_fila(fila: Mapping[str, Any]) -> Personaje:
         nacimiento=fila["fechanac_confirmada"],
         nacimiento_provisional=fila["fechanac_provisional"],
         nacionalidad=tuple(fila["nacionalidades"] or ()),
+        alias=tuple(fila["alias"] or ()),
         nacionalidad_provisional=fila["nacionalidad_provisional"],
         especie=fila["especie"],
         genero=fila["genero"],
@@ -153,8 +163,13 @@ def _condiciones(filtros: FiltrosPersonajes) -> tuple[list[str], list[object]]:
     condiciones: list[str] = []
     parametros: list[object] = []
     if filtros.q is not None:
-        condiciones.append("p.nombre ILIKE %s")
-        parametros.append(f"%{filtros.q}%")
+        patron = f"%{normalizar_texto(filtros.q)}%"
+        condiciones.append(
+            "(unaccent(lower(p.nombre)) LIKE %s"
+            " OR EXISTS (SELECT 1 FROM alias_personajes ap"
+            " WHERE ap.personaje_id = p.id AND unaccent(lower(ap.alias)) LIKE %s))"
+        )
+        parametros.extend([patron, patron])
     if filtros.casa is not None:
         condiciones.append("c.nombre = %s")
         parametros.append(filtros.casa)
@@ -164,6 +179,12 @@ def _condiciones(filtros: FiltrosPersonajes) -> tuple[list[str], list[object]]:
     if filtros.especie is not None:
         condiciones.append("lower(p.especie) = lower(%s)")
         parametros.append(filtros.especie)
+    if filtros.alias is not None:
+        condiciones.append(
+            "EXISTS (SELECT 1 FROM alias_personajes ap WHERE ap.personaje_id = p.id"
+            " AND unaccent(lower(ap.alias)) = %s)"
+        )
+        parametros.append(normalizar_texto(filtros.alias))
     return condiciones, parametros
 
 
@@ -236,6 +257,7 @@ class RepositorioPersonajesPostgreSQL(RepositorioPostgreSQL):
                 raise PersistenciaException("No se pudo crear la ficha del personaje.")
             identificador = fila["id"]
             await self._guardar_nacionalidades(cursor, identificador, personaje.nacionalidad)
+            await self._guardar_alias(cursor, identificador, personaje.alias)
             creado = await self._obtener_en(cursor, identificador)
         if creado is None:
             raise PersistenciaException("No se pudo leer la ficha recién creada.")
@@ -296,6 +318,11 @@ class RepositorioPersonajesPostgreSQL(RepositorioPostgreSQL):
                 (personaje.id,),
             )
             await self._guardar_nacionalidades(cursor, personaje.id, personaje.nacionalidad)
+            await cursor.execute(
+                "DELETE FROM alias_personajes WHERE personaje_id = %s",
+                (personaje.id,),
+            )
+            await self._guardar_alias(cursor, personaje.id, personaje.alias)
             actualizado = await self._obtener_en(cursor, personaje.id)
         if actualizado is None:
             raise PersistenciaException("No se pudo leer la ficha actualizada.")
@@ -339,6 +366,19 @@ class RepositorioPersonajesPostgreSQL(RepositorioPostgreSQL):
                 VALUES (%s, %s)
                 """,
                 (identificador, nacionalidad),
+            )
+
+    async def _guardar_alias(
+        self, cursor: Any, identificador: UUID, alias: tuple[str, ...]
+    ) -> None:
+        """Inserta los alias confirmados de la ficha."""
+        for valor in alias:
+            await cursor.execute(
+                """
+                INSERT INTO alias_personajes (personaje_id, alias)
+                VALUES (%s, %s)
+                """,
+                (identificador, valor),
             )
 
     async def _comprobar_conflicto(
