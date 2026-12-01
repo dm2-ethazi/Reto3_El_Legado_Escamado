@@ -76,6 +76,7 @@ class ServicioPersonajes:
             nacimiento_provisional=datos.nacimiento_provisional,
             nacionalidad=tuple(datos.nacionalidad),
             nacionalidad_provisional=datos.nacionalidad_provisional,
+            alias=tuple(datos.alias),
             especie=datos.especie,
             genero=datos.genero,
             imagen_url=datos.imagen_url,
@@ -108,6 +109,7 @@ class ServicioPersonajes:
             nacimiento_provisional=datos.nacimiento_provisional,
             nacionalidad=tuple(datos.nacionalidad),
             nacionalidad_provisional=datos.nacionalidad_provisional,
+            alias=tuple(datos.alias),
             especie=datos.especie,
             genero=datos.genero,
             imagen_url=datos.imagen_url,
@@ -142,7 +144,7 @@ class ServicioPersonajes:
                 cambios[campo] = Casa(nombre=valor) if valor is not None else None
             elif campo == "ubicacion_muggle":
                 cambios[campo] = valor.a_dominio() if valor is not None else None
-            elif campo == "nacionalidad":
+            elif campo in {"nacionalidad", "alias"}:
                 cambios[campo] = tuple(valor)
             else:
                 cambios[campo] = valor

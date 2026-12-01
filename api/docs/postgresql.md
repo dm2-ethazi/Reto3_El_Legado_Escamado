@@ -16,6 +16,7 @@ nuevo.
 | --- | --- | --- |
 | 001 | `001_esquema_inicial.sql` | Tipo `tipo_ubicacion`, tablas `casas`, `personajes` y `nacionalidades_confirmadas`, restricciones, índices y disparadores |
 | 002 | `002_casas_iniciales.sql` | Las cuatro casas válidas con UUID fijos |
+| 003 | `003_alias_busqueda_sin_tildes.sql` | Extensión `unaccent` y tabla `alias_personajes` (R3-12) |
 
 Aplicación manual:
 
@@ -83,6 +84,26 @@ Es la parte confirmada de la nacionalidad: un personaje puede tener varias
 (selección múltiple del combo box). Un índice único sobre
 `(personaje_id, lower(btrim(nacionalidad)))` impide duplicados que solo cambian
 mayúsculas o espacios.
+
+### ALIAS_PERSONAJES
+
+| Columna | Tipo | Restricción |
+| --- | --- | --- |
+| `personaje_id` | UUID | FK a `personajes`, `ON DELETE CASCADE` |
+| `alias` | VARCHAR(160) | PK compuesta con el personaje, no vacía |
+| `registrado_en` | TIMESTAMPTZ | |
+
+Apodos confirmados del personaje («El niño que vivió»). Un alias se puede
+compartir entre personajes, así que la unicidad es por pareja personaje-alias,
+con un índice único sobre `(personaje_id, lower(btrim(alias)))` que impide
+duplicados que solo cambian mayúsculas o espacios.
+
+La migración 003 crea además la extensión `unaccent`, que es lo que permite que
+`q=nino` encuentre `El niño que vivió`. `unaccent` no es `IMMUTABLE`, así que no
+se usa en índices: el filtro aplica `unaccent(lower(...))` en la consulta y el
+volumen del anuario no justifica envolverla. El índice
+`alias_personajes_alias_idx` cubre el filtro exacto sin tildes cuando ya está
+normalizado el texto.
 
 ## 3. Valores provisionales y confirmados
 

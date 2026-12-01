@@ -13,6 +13,7 @@ from app.core.exceptions import (
     DatosInvalidosException,
     PersonajeNoEncontradoException,
 )
+from app.models.personaje import normalizar_texto
 from app.repositories.personajes import FiltrosPersonajes
 from app.schemas.personaje import PersonajeActualizacion, PersonajeAlta, PersonajeParche
 from app.schemas.ubicacion import UbicacionEsquema
@@ -154,3 +155,25 @@ def test_eliminar_ficha_existente(
     asyncio.run(servicio_personajes.eliminar(ID_PERSONAJE))
 
     assert asyncio.run(repositorio_personajes.obtener(ID_PERSONAJE)) is None
+
+
+def test_crear_normaliza_y_deduplica_alias(servicio_personajes: ServicioPersonajes) -> None:
+    creado = asyncio.run(
+        servicio_personajes.crear(
+            PersonajeAlta(nombre="Nymphadora Tonks", alias=["Tonks", " tonks ", "Dora"])
+        )
+    )
+
+    assert creado.alias == ("Tonks", "Dora")
+
+
+def test_parchear_reemplaza_los_alias(servicio_personajes: ServicioPersonajes) -> None:
+    actualizado = asyncio.run(
+        servicio_personajes.parchear(ID_PERSONAJE, PersonajeParche(alias=["El Elegido"]))
+    )
+
+    assert actualizado.alias == ("El Elegido",)
+
+
+def test_normalizar_texto_quita_tildes_y_mayusculas() -> None:
+    assert normalizar_texto("El Niño que VIVIÓ") == "el nino que vivio"
