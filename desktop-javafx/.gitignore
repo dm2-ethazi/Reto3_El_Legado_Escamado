@@ -1,0 +1,69 @@
+# ==========================================
+# IntelliJ IDEA
+# ==========================================
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# ==========================================
+# Maven y compilación Java
+# ==========================================
+target/
+*.class
+*.log
+
+# ==========================================
+# Datos locales de demostración
+# ==========================================
+datos-locales/
+
+# ==========================================
+# Documentación y referencias locales
+# ==========================================
+referencias/
+
+# ==========================================
+# Variables de entorno y configuración privada
+# ==========================================
+.env
+.env.*
+!.env.example
+*.local.properties
+
+# ==========================================
+# Archivos temporales y copias de seguridad
+# ==========================================
+*.tmp
+*.bak
+*.swp
+*.old
+
+# ==========================================
+# Sistema operativo
+# ==========================================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==========================================
+# Inteligencia artificial y asistentes
+# ==========================================
+.agents/
+.agent/
+.codex/
+.claude/
+.cursor/
+.windsurf/
+.continue/
+.aider*
+.github/copilot-instructions.md
+.github/instructions/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+SKILL.md
+.cursorrules
+.windsurfrules
+.mcp.json
