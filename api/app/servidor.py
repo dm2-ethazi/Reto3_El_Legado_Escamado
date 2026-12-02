@@ -6,8 +6,8 @@ módulo arranca `uvicorn.Server` sobre un `SelectorEventLoop` y toma `API_HOST` 
 `API_PUERTO` de `Configuracion`, de modo que abrir la API al resto de la red no
 exige tocar el código:
 
-    python -m app.servidor                      # solo este equipo
-    API_HOST=0.0.0.0 python -m app.servidor     # accesible en la red local
+    python -m app.servidor                      # accesible en la red local
+    API_HOST=127.0.0.1 python -m app.servidor   # solo este equipo
 """
 
 from __future__ import annotations

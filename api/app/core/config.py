@@ -31,9 +31,10 @@ class Configuracion(BaseSettings):
     entorno: str = "desarrollo"
     nivel_log: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
-    # Servidor: 127.0.0.1 deja la API solo en este equipo; 0.0.0.0 la abre al resto
-    # de la red local y expone /docs, /openapi.json y los endpoints /api/v1.
-    api_host: str = "127.0.0.1"
+    # Servidor: 0.0.0.0 atiende en todas las interfaces, de modo que la API se ve
+    # desde el resto de la red local (/docs, /openapi.json y /api/v1).
+    # Para dejar la API solo en este equipo, arrancar con API_HOST=127.0.0.1.
+    api_host: str = "0.0.0.0"
     api_puerto: int = Field(default=8000, ge=1, le=65535)
 
     # PostgreSQL

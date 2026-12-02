@@ -6,6 +6,8 @@ Henri Tejada). Es el núcleo común que consumen la aplicación de escritorio
 
 - **Estado:** versión 0.1.0, CRUD de personajes completo; importación PotterDB,
   multimedia y complementos XML pendientes (ver [estado](#8-estado-del-proyecto)).
+- **Integración continua:** `.github/workflows/ci-backend.yml` (Ruff, pytest con
+  cobertura mínima del 80 % y arranque de la API).
 - **Prefijo de las rutas funcionales:** `/api/v1`
 - **Documentación interactiva:** `/docs` (Swagger UI), `/redoc` (ReDoc) y
   `/openapi.json` (contrato OpenAPI 3).
@@ -39,7 +41,7 @@ python -m venv .venv
 
 cp .env.example .env          # ajusta host, puertos y credenciales
 .venv/Scripts/python.exe -m app.db.migrador   # aplica 001, 002 y 003 (idempotente)
-.venv/Scripts/python.exe -m app.servidor      # usa API_HOST y API_PUERTO del .env
+.venv/Scripts/python.exe -m app.servidor      # escucha en 0.0.0.0: visible en la red local
 ```
 
 Comprobación:
@@ -97,6 +99,19 @@ estén sanos antes de arrancar). Los datos viven en los volúmenes
 
 El listado devuelve `PersonajeResumen` (sin descripción ni alias); la ficha
 completa solo se entrega en el detalle.
+
+### Ubicación GPS
+
+El cuerpo usa exactamente `latitud`, `longitud` y `nombre_lugar`; cualquier otro
+campo se rechaza con `422`, igual que una latitud fuera de [-90, 90] o una
+longitud fuera de [-180, 180]:
+
+```json
+{ "latitud": 40.4168, "longitud": -3.7038, "nombre_lugar": "Madrid" }
+```
+
+Un cuerpo JSON `null` —no un cuerpo ausente— elimina las coordenadas y deja
+`ubicacion_muggle` en `null`.
 
 ### PUT frente a PATCH
 
@@ -192,6 +207,11 @@ el servicio `migraciones` de Compose) y registradas en `migraciones_aplicadas`:
 | 002 | `002_casas_iniciales.sql` | Las cuatro casas |
 | 003 | `003_alias_busqueda_sin_tildes.sql` | Extensión `unaccent` y tabla `alias_personajes` |
 
+La suma de control se calcula sobre el contenido con saltos de línea LF, de modo
+que el mismo fichero produce la misma huella en un clon Windows (CRLF) y en
+Linux (CI y Docker); una migración ya aplicada no se edita nunca y cualquier
+corrección va en un fichero nuevo.
+
 Detalles de tablas, restricciones y consultas en [postgresql.md](postgresql.md).
 
 ### BaseX
@@ -219,7 +239,7 @@ OpenAPI.
 | --- | --- | --- |
 | `ENTORNO` | `desarrollo` | Etiqueta del despliegue |
 | `NIVEL_LOG` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
-| `API_HOST` | `127.0.0.1` | `0.0.0.0` abre la API al resto de la red local |
+| `API_HOST` | `0.0.0.0` | Escucha en todas las interfaces; `127.0.0.1` la deja solo en este equipo |
 | `API_PUERTO` | `8000` | Puerto del servidor |
 | `POSTGRES_HOST` / `POSTGRES_PUERTO` | `localhost` / `5432` | Servidor de base de datos |
 | `POSTGRES_BD` / `POSTGRES_USUARIO` / `POSTGRES_CONTRASENA` | `anuario` | Credenciales |
@@ -237,7 +257,9 @@ OpenAPI.
 ```bash
 cd api
 
-.venv/Scripts/python.exe -m pytest        # 145 pruebas
+.venv/Scripts/python.exe -m pytest                        # 146 pruebas con PostgreSQL y BaseX levantados
+.venv/Scripts/python.exe -m pytest -m "not integracion"    # lo que valida el hook de pre-push
+.venv/Scripts/python.exe -m pytest --cov=app --cov-fail-under=80
 .venv/Scripts/ruff.exe check .
 .venv/Scripts/ruff.exe format --check .
 ```
@@ -250,8 +272,11 @@ cd api
 
 Las de integración necesitan los contenedores levantados y se omiten si no lo
 están; se ejecutan con `pytest -m integracion` o con la suite completa cuando
-los servicios están disponibles. En Windows, `app/servidor.py` arranca Uvicorn
-sobre un `SelectorEventLoop` porque psycopg no admite el `ProactorEventLoop`.
+los servicios están disponibles. El workflow `ci-backend.yml` exige cobertura
+mínima del 80 % y ninguna prueba fallida ni omitida, y los hooks locales de
+pre-commit y pre-push se instalan con `bash scripts/instalar-hooks.sh`. En
+Windows, `app/servidor.py` arranca Uvicorn sobre un `SelectorEventLoop` porque
+psycopg no admite el `ProactorEventLoop`.
 
 ## 8. Estado del proyecto
 
@@ -261,28 +286,148 @@ sobre un `SelectorEventLoop` porque psycopg no admite el `ProactorEventLoop`.
 | R3-04 | PostgreSQL, casas, UUID y GPS | Fusionado en `api` |
 | R3-05 | BaseX, XSD y adaptador XML | Fusionado en `api` |
 | R3-06 | Repositorios, modelos y respuestas API | Fusionado en `api` |
-| R3-03 | GitHub Actions con Ruff, pytest y validación de PR | Pendiente |
-| R3-12 | CRUD, filtros, alias y paginación | Implementado en `feature/crud-personajes-api` |
+| R3-03 | GitHub Actions con Ruff, pytest y validación de PR | Fusionado en `api` (PR #35) |
+| R3-12 | CRUD, filtros, alias y paginación | Fusionado en `api` (PR #36) |
 | R3-14 | Contrato HTTP completo y ampliación de CI/CD | Pendiente |
 | R3-15 | Importación PotterDB, CSV, BaseX, binario y PostgreSQL | Pendiente |
 | R3-17 | Subida y lectura de medios | Pendiente |
 | R3-20 / R3-21 | Endpoints XML y coordinación PostgreSQL–BaseX | Pendiente |
 
-## 9. Documentación relacionada
+## 9. Verificación ejecutada
+
+Última comprobación: **2 de diciembre de 2026**, sobre la rama `api` (`be636f9`),
+con PostgreSQL 16 en `127.0.0.1:5433`, BaseX 13 en `127.0.0.1:8081` y la API
+escuchando en `0.0.0.0:8000` mediante `python -m app.servidor`.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `python -m app.db.migrador` | 001, 002 y 003 registradas; después, «La base de datos ya estaba al día» |
+| `GET /api/v1/health` | `200`, con `postgresql` y `basex` en `disponible` |
+| `/docs`, `/redoc`, `/openapi.json` | `200` |
+| `GET /api/v1/personajes` | `200`; 3 fichas, `page=1`, `size=5`, `total_pages=1` |
+| `GET /api/v1/personajes/{id}` | `200` con `ETag: "1"`, `magia: null`, `multimedia` vacía y `X-Request-ID` |
+| `q=drac` y `q=DRAC` | `200` y 1 coincidencia en ambos casos |
+| `POST /api/v1/personajes` | `201` con `Location` y `ETag: "1"` |
+| `PATCH` con `If-Match` obsoleto / no numérico | `409 CONFLICTO_DATOS` / `400 DATOS_INVALIDOS` |
+| `PATCH` con `If-Match` correcto | `200` y `ETag` incrementado a `"2"` |
+| `PUT …/ubicacion` | `200` con el GPS; coordenadas fuera de rango `422`; cuerpo `null` deja `ubicacion_muggle` en `null`; sin cuerpo `422` |
+| `DELETE` y `GET` posterior | `204` y después `404 PERSONAJE_NO_ENCONTRADO` |
+| `pytest` | `146 passed`, incluidas las de integración |
+| `ruff check` / `ruff format --check` | sin errores / 65 ficheros correctos |
+
+Las fichas de prueba creadas durante la comprobación se borraron al terminar, así
+que la base vuelve a tener sus 3 personajes de ejemplo.
+
+## 10. Documentación relacionada
 
 | Documento | Contenido |
 | --- | --- |
 | [dominio.md](dominio.md) | Capas, entidades, esquemas, repositorios y contrato de los endpoints |
 | [postgresql.md](postgresql.md) | Migraciones, tablas, restricciones, tipo GPS y consultas de prueba |
 | [basex.md](basex.md) | Base, XSD, XQuery, adaptador y persistencia de los complementos |
+| [ci-backend.md](../../docs/ci-backend.md) | Workflow `ci-backend.yml`, hooks de pre-commit y pre-push, y validaciones del backend |
 
-## 10. Convenciones de trabajo
+## 11. Convenciones de trabajo
 
 - Ramas `feature/<nombre>-api`, una por issue, e integración por Pull Request
   contra `api`.
 - Commits en formato Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`).
-- Ruff con líneas de 100 caracteres, comillas dobles e `isort`; antes de cada
-  PR se ejecutan `ruff check`, `ruff format --check` y `pytest`, y esas mismas
-  comprobaciones se integrarán en GitHub Actions con R3-03.
+- Ruff con líneas de 100 caracteres, comillas dobles e `isort`; GitHub Actions
+  (`.github/workflows/ci-backend.yml`) ejecuta `ruff check`,
+  `ruff format --check`, `pytest` con cobertura mínima del 80 % y un arranque
+  de la API con migraciones, `/health` y OpenAPI.
 - Nada de ORM ni SQL dinámico: psycopg con parámetros `%s` y consultas
   preparadas.
+
+## 12. Acceso desde la red local
+
+La API escucha por defecto en `0.0.0.0`, así que nada más arrancarla ya atiende
+en todas las interfaces y la alcanzan los clientes JavaFX, Android y Unity de la
+red local. Lo único que hay que abrir una vez por equipo es el puerto en el
+firewall. Para dejarla otra vez solo en este equipo: `API_HOST=127.0.0.1`.
+
+### 1. Comprobar que escucha en todas las interfaces
+
+```bash
+cd api
+.venv/Scripts/python.exe -m app.servidor
+```
+
+El log debe decir `Uvicorn running on http://0.0.0.0:8000` y `netstat -ano |
+grep :8000` debe mostrar `0.0.0.0:8000` (no `127.0.0.1:8000`). Con Docker Compose
+el puerto ya se publica con `"${API_PUERTO}:8000"`; ahí solo hace falta el paso 2.
+Si `API_HOST` está fijado a `127.0.0.1` en el `.env`, cámbialo o bórralo para
+volver al valor por defecto.
+
+### 2. Abrir el puerto en el firewall de Windows
+
+En una consola **como administrador** (o con `request_elevation`), limitando el
+acceso a la subred local:
+
+```powershell
+netsh advfirewall firewall add rule name="Anuario API 8000" dir=in action=allow protocol=TCP localport=8000 remoteip=LocalSubnet
+```
+
+Comprobar, y retirar cuando ya no se necesite:
+
+```powershell
+netsh advfirewall firewall show rule name="Anuario API 8000"
+netsh advfirewall firewall delete rule name="Anuario API 8000"
+```
+
+La regla debe aparecer habilitada, en dirección «Dentro», perfiles Dominio,
+Privada y Pública, y acción Permitir.
+
+### 3. Comprobar la dirección
+
+```bash
+# IP de la LAN del equipo (ignorar las vEthernet de WSL/Hyper-V)
+powershell.exe -NoProfile -Command "Get-NetIPAddress -AddressFamily IPv4 | Where-Object {\$_.IPAddress -notlike '127.*'}"
+
+# desde el propio equipo, por la IP de la LAN
+curl -m 3 http://172.20.106.108:8000/api/v1/health
+```
+
+Desde otro equipo: `http://172.20.106.108:8000/docs`. Si por la IP de la LAN
+responde en este equipo pero no en el otro, el problema está en la red (wifi con
+aislamiento de clientes, VLAN distinta) y no en la API. La IP es dinámica: puede
+cambiar al reconectar.
+
+## 13. Problemas encontrados
+
+| Síntoma | Causa | Solución |
+| --- | --- | --- |
+| `404 RECURSO_NO_ENCONTRADO` al abrir `/health` | Todas las rutas funcionales llevan el prefijo `/api/v1`; `/health` en la raíz nunca ha existido | Usar `/api/v1/health` (Swagger en `/docs`) |
+| `La migración 00X cambió después de aplicarse` | El registro guarda la huella del fichero y la cambió el salto de línea CRLF/LF, o alguien editó un `.sql` ya aplicado | No editar migraciones aplicadas; un cambio de SQL va en un fichero nuevo. Si solo cambió el salto de línea, recalcular la huella (abajo) |
+| `422 ERROR_VALIDACION` en `PUT …/ubicacion` | Se envió `nombre` en vez de `nombre_lugar`, o no se envió cuerpo | Cuerpo exacto en la sección 3; `null` literal borra el GPS, un cuerpo ausente da `422` |
+| `503` en `/api/v1/health` | PostgreSQL o BaseX parados | `docker compose up -d postgres basex` y `python -m app.db.migrador` |
+| `psycopg` falla al arrancar en Windows | El `ProactorEventLoop` de Uvicorn no sirve para psycopg asíncrono | Arrancar con `python -m app.servidor`, que usa `SelectorEventLoop` |
+| Anda en `localhost` pero no desde otro equipo | Falta la regla de firewall, la red es Pública o alguien fijó `API_HOST=127.0.0.1` en el `.env` | Sección 12: comprobar `0.0.0.0:8000` en `netstat` y crear la regla de entrada |
+| `docker ps` no muestra nada | Los contenedores están parados | `docker compose up -d` o los contenedores aislados de pruebas |
+| La API deja de responder al cerrar la terminal | El proceso vive en esa sesión | Dejarla como servicio o levantar el servicio `api` de Compose |
+| `curl` pide una ruta de Windows | Git Bash convierte los argumentos que empiezan por `/` en rutas | Comillas en la URL y `MSYS2_ARG_CONV_EXCL='*'` delante |
+
+Recalcular la huella de una migración ya aplicada cuando solo cambió el salto de
+línea (nunca para ocultar un cambio de SQL):
+
+```bash
+cd api
+export POSTGRES_HOST=127.0.0.1 POSTGRES_PUERTO=5433 POSTGRES_BD=anuario POSTGRES_USUARIO=anuario POSTGRES_CONTRASENA=anuario
+.venv/Scripts/python.exe - <<'PY'
+from pathlib import Path
+
+import psycopg
+
+from app.core.config import obtener_configuracion
+from app.db.migrador import _suma_control
+
+with psycopg.connect(**obtener_configuracion().parametros_postgres) as conexion, conexion.cursor() as cursor:
+    for ruta in sorted(Path("migraciones").glob("*.sql")):
+        version = ruta.name.split("_", 1)[0]
+        cursor.execute(
+            "UPDATE migraciones_aplicadas SET suma_control = %s WHERE version = %s",
+            (_suma_control(ruta.read_bytes()), version),
+        )
+PY
+.venv/Scripts/python.exe -m app.db.migrador
+```
