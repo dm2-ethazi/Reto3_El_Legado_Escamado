@@ -20,6 +20,12 @@ object ApiClient {
 
     private const val TIEMPO_LIMITE_MS = 8_000
 
+    /**
+     * health responde 503 cuando uno de sus servicios dependientes está caído,
+     * pero el cuerpo sigue describiendo el estado: se acepta para mostrarlo.
+     */
+    private val ACEPTA_PARCIAL = setOf(503)
+
     /** URL completa de health, para mostrarla en pantalla. */
     fun urlSalud(contexto: Context): String = Ajustes.apiUrl(contexto) + RUTA_SALUD
 
@@ -30,7 +36,8 @@ object ApiClient {
     fun urlFicha(contexto: Context, id: String): String =
         urlPersonajes(contexto) + "/" + id
 
-    fun salud(contexto: Context): Salud = Salud.interpretar(get(urlSalud(contexto)))
+    fun salud(contexto: Context): Salud =
+        Salud.interpretar(get(urlSalud(contexto), codigosAceptados = ACEPTA_PARCIAL))
 
     fun listado(contexto: Context, pagina: Int = 1, tamano: Int = 100): List<Personaje> {
         val url = "${urlPersonajes(contexto)}?page=$pagina&page_size=$tamano"
@@ -41,7 +48,7 @@ object ApiClient {
     fun ficha(contexto: Context, id: String): DetallePersonaje =
         DetallePersonaje.interpretar(get(urlFicha(contexto, id)))
 
-    private fun get(url: String): String {
+    private fun get(url: String, codigosAceptados: Set<Int> = emptySet()): String {
         val conexion = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             setRequestProperty("Accept", "application/json")
@@ -54,7 +61,9 @@ object ApiClient {
             val codigo = conexion.responseCode
             val flujo = if (codigo in 200..299) conexion.inputStream else conexion.errorStream
             val cuerpo = flujo?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (codigo !in 200..299) throw IOException(mensajeError(codigo, cuerpo))
+            if (codigo !in 200..299 && codigo !in codigosAceptados) {
+                throw IOException(mensajeError(codigo, cuerpo))
+            }
             return cuerpo
         } finally {
             conexion.disconnect()

@@ -37,6 +37,7 @@
     <string name="alumnado_error_title">No se pudo consultar la API</string>
     <string name="alumnado_error_body">Comprueba que FastAPI responde en %1$s</string>
     <string name="alumnado_retry">Reintentar</string>
+    <string name="alumnado_refresh">Actualizar el listado</string>
     <string name="back">Volver</string>
 
     <!-- Conexión -->
@@ -57,7 +58,9 @@
     <string name="conexion_state_unknown">Sin comprobar</string>
     <string name="conexion_state_checking">Comprobando…</string>
     <string name="conexion_state_ok">Conectado</string>
+    <string name="conexion_state_partial">Parcial</string>
     <string name="conexion_state_error">Error</string>
+    <string name="conexion_services_down">Servicios sin respuesta: %1$s</string>
     <string name="conexion_check">Guardar y comprobar</string>
     <string name="conexion_ms">%1$d ms</string>
     <string name="conexion_no_value">—</string>

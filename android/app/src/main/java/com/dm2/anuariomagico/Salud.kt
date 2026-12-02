@@ -12,8 +12,20 @@ data class Salud(
     val disponible: Boolean
         get() = estado.lowercase() in ESTADOS_DISPONIBLES
 
+    /** La API sigue respondiendo, pero alguno de sus servicios dependientes no. */
+    val parcial: Boolean
+        get() = !disponible && (
+            estado.lowercase() in ESTADOS_PARCIALES ||
+                (servicios.any { it.disponible } && servicios.any { !it.disponible })
+            )
+
+    /** Nombres de los servicios que no responden en este momento. */
+    val caidos: List<String>
+        get() = servicios.filterNot { it.disponible }.map { it.nombre }
+
     companion object {
         private val ESTADOS_DISPONIBLES = setOf("disponible", "ok", "healthy", "up")
+        private val ESTADOS_PARCIALES = setOf("degradado", "degraded", "parcial", "partial")
 
         fun interpretar(cuerpo: String): Salud {
             val limpio = cuerpo.trim()

@@ -18,7 +18,7 @@ import java.util.Locale
  */
 class ConexionActivity : BaseScreen() {
 
-    private enum class Estado { SIN_COMPROBAR, COMPROBANDO, CONECTADO, SIN_RESPUESTA }
+    private enum class Estado { SIN_COMPROBAR, COMPROBANDO, CONECTADO, PARCIAL, SIN_RESPUESTA }
 
     private lateinit var campoUrl: EditText
     private lateinit var errorUrl: TextView
@@ -97,6 +97,7 @@ class ConexionActivity : BaseScreen() {
                     when {
                         salud == null -> Estado.SIN_RESPUESTA
                         salud.disponible -> Estado.CONECTADO
+                        salud.parcial -> Estado.PARCIAL
                         else -> Estado.SIN_RESPUESTA
                     },
                     milisegundos,
@@ -115,6 +116,7 @@ class ConexionActivity : BaseScreen() {
             Estado.SIN_COMPROBAR -> R.color.magic_taupe
             Estado.COMPROBANDO -> R.color.magic_gold
             Estado.CONECTADO -> R.color.magic_success
+            Estado.PARCIAL -> R.color.magic_partial
             Estado.SIN_RESPUESTA -> R.color.magic_error
         }
         val tinte = ContextCompat.getColor(this, color)
@@ -131,6 +133,7 @@ class ConexionActivity : BaseScreen() {
                 Estado.SIN_COMPROBAR -> R.string.conexion_state_unknown
                 Estado.COMPROBANDO -> R.string.conexion_state_checking
                 Estado.CONECTADO -> R.string.conexion_state_ok
+                Estado.PARCIAL -> R.string.conexion_state_partial
                 Estado.SIN_RESPUESTA -> R.string.conexion_state_error
             }
         )
@@ -170,7 +173,12 @@ class ConexionActivity : BaseScreen() {
                 detalle.visibility = View.GONE
             } else {
                 detalle.visibility = View.VISIBLE
-                detalle.text = getString(R.string.conexion_state_degraded, salud.estado)
+                // Con un servicio caído se dicen sus nombres y el resto sigue en pie.
+                detalle.text = if (salud.caidos.isEmpty()) {
+                    getString(R.string.conexion_state_degraded, salud.estado)
+                } else {
+                    getString(R.string.conexion_services_down, salud.caidos.joinToString(", "))
+                }
             }
         } else {
             version.text = getString(R.string.conexion_no_value)

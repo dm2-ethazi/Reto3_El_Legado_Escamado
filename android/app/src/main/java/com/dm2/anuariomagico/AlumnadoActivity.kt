@@ -6,6 +6,7 @@ import android.text.TextWatcher
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -29,6 +30,7 @@ class AlumnadoActivity : BaseScreen() {
     private lateinit var estadoTitulo: TextView
     private lateinit var estadoTexto: TextView
     private lateinit var reintentar: TextView
+    private lateinit var actualizar: ImageButton
 
     private val alumnos = ArrayList<Personaje>()
     private var casaSeleccionada: String? = null
@@ -55,6 +57,9 @@ class AlumnadoActivity : BaseScreen() {
         reintentar = findViewById(R.id.reintentar)
 
         reintentar.setOnClickListener { cargar() }
+        actualizar = findViewById(R.id.btnRefresh)
+        actualizar.visibility = View.VISIBLE
+        actualizar.setOnClickListener { cargar() }
 
         val busqueda = findViewById<EditText>(R.id.busqueda)
         busqueda.addTextChangedListener(object : TextWatcher {
@@ -151,6 +156,8 @@ class AlumnadoActivity : BaseScreen() {
         lista.visibility = if (conAviso) View.GONE else View.VISIBLE
         progreso.visibility = if (estado == Estado.CARGANDO) View.VISIBLE else View.GONE
         reintentar.visibility = if (estado == Estado.ERROR) View.VISIBLE else View.GONE
+        actualizar.isEnabled = estado != Estado.CARGANDO
+        actualizar.alpha = if (estado == Estado.CARGANDO) 0.55f else 1f
 
         when (estado) {
             Estado.CARGANDO -> {

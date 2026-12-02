@@ -10,6 +10,7 @@
     <!-- 9.4.2 Colores complementarios -->
     <color name="magic_success">#2F6A3F</color>    <!-- Verde éxito -->
     <color name="magic_error">#A24F41</color>      <!-- Rojo de error -->
+    <color name="magic_partial">#C77B34</color>    <!-- Naranja · servicio caído -->
     <color name="magic_carbon">#31261E</color>     <!-- Carbón · Texto principal -->
     <color name="magic_blue">#28526C</color>       <!-- Azul de apoyo -->
 
