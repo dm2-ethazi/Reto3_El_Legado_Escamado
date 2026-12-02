@@ -111,7 +111,6 @@ public class PlayerMovement : MonoBehaviour
         if (anim != null)
         {
             bool estaCaminando = moveInput.sqrMagnitude > 0.01f && controller.isGrounded;
-            Debug.Log("Anim encontrado. estaCaminando = " + estaCaminando + " | enSuelo = " + controller.isGrounded);
             anim.SetBool("estaCaminando", estaCaminando);
         }
 
