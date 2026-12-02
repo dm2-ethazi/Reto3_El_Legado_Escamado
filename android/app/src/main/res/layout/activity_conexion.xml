@@ -105,7 +105,8 @@
                     android:lineSpacingExtra="3dp"
                     android:textColor="@color/magic_carbon"
                     android:textIsSelectable="true"
-                    android:textSize="13sp" />
+                    android:textSize="13sp"
+                    android:text="@string/conexion_state_unknown"/>
 
                 <View
                     android:layout_width="match_parent"

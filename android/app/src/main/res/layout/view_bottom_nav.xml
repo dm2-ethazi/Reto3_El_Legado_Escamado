@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Barra inferior compartida por las pantallas interiores. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/bottomNav"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -21,7 +22,7 @@
             android:contentDescription="@null"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_home"
-            android:tint="@color/magic_nav_label" />
+            app:tint="@color/magic_nav_label" />
 
         <TextView
             android:id="@+id/navHomeLabel"
@@ -41,7 +42,7 @@
             android:contentDescription="@null"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_people"
-            android:tint="@color/magic_nav_label" />
+            app:tint="@color/magic_nav_label" />
 
         <TextView
             android:id="@+id/navAlumnadoLabel"
@@ -61,7 +62,7 @@
             android:contentDescription="@null"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_sync"
-            android:tint="@color/magic_nav_label" />
+            app:tint="@color/magic_nav_label" />
 
         <TextView
             android:id="@+id/navConexionLabel"

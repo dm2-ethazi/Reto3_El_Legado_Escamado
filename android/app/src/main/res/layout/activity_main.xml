@@ -274,7 +274,7 @@
                 android:contentDescription="@null"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_people"
-                android:tint="@color/magic_nav_label" />
+                app:tint="@color/magic_nav_label" />
 
             <TextView
                 style="@style/Widget.Anuario.NavLabel"
@@ -292,7 +292,7 @@
                 android:contentDescription="@null"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_sync"
-                android:tint="@color/magic_nav_label" />
+                app:tint="@color/magic_nav_label" />
 
             <TextView
                 style="@style/Widget.Anuario.NavLabel"
