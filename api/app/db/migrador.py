@@ -43,8 +43,13 @@ class MigracionError(RuntimeError):
 
 
 def _suma_control(contenido: bytes) -> str:
-    """Calcula la huella del archivo para detectar migraciones alteradas."""
-    return hashlib.sha256(contenido).hexdigest()
+    """Calcula la huella del archivo para detectar migraciones alteradas.
+
+    El contenido se normaliza a saltos de línea LF antes de resumirlo: el mismo
+    archivo en un clon Windows (CRLF) y en uno Linux (LF) debe producir la misma
+    huella, o la migración parecería editada al cambiar de plataforma.
+    """
+    return hashlib.sha256(contenido.replace(b"\r\n", b"\n")).hexdigest()
 
 
 def listar_migraciones(
