@@ -41,7 +41,7 @@ class AlumnadoActivity : BaseScreen() {
         setupScreen(R.id.navAlumnado)
         findViewById<TextView>(R.id.appBarTitle).text = getString(R.string.alumnado_title)
 
-        adapter = AlumnoAdapter()
+        adapter = AlumnoAdapter { abrirFicha(it) }
         lista = findViewById(R.id.lista)
         lista.layoutManager = LinearLayoutManager(this)
         lista.adapter = adapter
@@ -81,7 +81,7 @@ class AlumnadoActivity : BaseScreen() {
         mostrarEstado(Estado.CARGANDO)
 
         Thread {
-            val resultado = runCatching { PersonajesApi.listado() }
+            val resultado = runCatching { ApiClient.listado(this) }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 cargando = false
@@ -155,7 +155,7 @@ class AlumnadoActivity : BaseScreen() {
         when (estado) {
             Estado.CARGANDO -> {
                 estadoTitulo.text = getString(R.string.alumnado_loading)
-                estadoTexto.text = "${PersonajesApi.BASE_URL}${"/api/v1/personajes"}"
+                estadoTexto.text = ApiClient.urlPersonajes(this)
             }
             Estado.VACIO -> {
                 estadoTitulo.text = getString(R.string.alumnado_empty_title)
@@ -167,11 +167,14 @@ class AlumnadoActivity : BaseScreen() {
             }
             Estado.ERROR -> {
                 estadoTitulo.text = getString(R.string.alumnado_error_title)
-                estadoTexto.text = getString(R.string.alumnado_error_body, PersonajesApi.BASE_URL)
+                estadoTexto.text = getString(R.string.alumnado_error_body, Ajustes.apiUrl(this))
             }
             Estado.LISTA -> Unit
         }
     }
+
+    private fun abrirFicha(alumno: Personaje) =
+        startActivity(FichaActivity.intent(this, alumno))
 
     private fun dp(valor: Int): Int = (valor * resources.displayMetrics.density).toInt()
 }

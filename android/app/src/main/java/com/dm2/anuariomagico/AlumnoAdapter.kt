@@ -12,7 +12,9 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 
 /** Lista de alumnos: pinta tantas filas como personajes entregue la API. */
-class AlumnoAdapter : RecyclerView.Adapter<AlumnoAdapter.Fila>() {
+class AlumnoAdapter(
+    private val alSeleccionar: (Personaje) -> Unit = {}
+) : RecyclerView.Adapter<AlumnoAdapter.Fila>() {
 
     private val alumnos = ArrayList<Personaje>()
 
@@ -29,7 +31,8 @@ class AlumnoAdapter : RecyclerView.Adapter<AlumnoAdapter.Fila>() {
         return Fila(vista)
     }
 
-    override fun onBindViewHolder(holder: Fila, position: Int) = holder.bind(alumnos[position])
+    override fun onBindViewHolder(holder: Fila, position: Int) =
+        holder.bind(alumnos[position], alSeleccionar)
 
     class Fila(vista: View) : RecyclerView.ViewHolder(vista) {
         private val inicial: TextView = vista.findViewById(R.id.inicial)
@@ -37,11 +40,12 @@ class AlumnoAdapter : RecyclerView.Adapter<AlumnoAdapter.Fila>() {
         private val nombre: TextView = vista.findViewById(R.id.nombre)
         private val casa: TextView = vista.findViewById(R.id.casa)
 
-        fun bind(alumno: Personaje) {
+        fun bind(alumno: Personaje, alSeleccionar: (Personaje) -> Unit) {
             nombre.text = alumno.nombre
             inicial.text = alumno.nombre.trim().take(1).uppercase()
             Casas.pintarPildora(casa, alumno.casa)
             ImageCache.cargar(alumno.imagen, foto)
+            itemView.setOnClickListener { alSeleccionar(alumno) }
         }
     }
 }

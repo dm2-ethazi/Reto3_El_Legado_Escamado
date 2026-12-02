@@ -24,6 +24,7 @@
             android:paddingEnd="@dimen/screen_margin"
             android:paddingBottom="24dp">
 
+            <!-- Dirección editable del cliente HTTP -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -37,7 +38,59 @@
                     android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
                     android:letterSpacing="0.22"
-                    android:text="@string/conexion_endpoint"
+                    android:text="@string/conexion_server"
+                    android:textAllCaps="true"
+                    android:textColor="@color/magic_taupe"
+                    android:textSize="10sp" />
+
+                <EditText
+                    android:id="@+id/campoUrl"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_field"
+                    android:fontFamily="sans-serif"
+                    android:hint="@string/conexion_url_hint"
+                    android:imeOptions="actionDone"
+                    android:includeFontPadding="false"
+                    android:inputType="textUri"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:singleLine="true"
+                    android:textColor="@color/magic_carbon"
+                    android:textColorHint="@color/magic_taupe"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/errorUrl"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:lineSpacingExtra="3dp"
+                    android:text="@string/conexion_url_invalid"
+                    android:textColor="@color/magic_error"
+                    android:textSize="11.5sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- Salud real de la API -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.22"
+                    android:text="@string/conexion_health"
                     android:textAllCaps="true"
                     android:textColor="@color/magic_taupe"
                     android:textSize="10sp" />
@@ -86,6 +139,15 @@
                         android:textSize="13sp"
                         android:textStyle="bold" />
 
+                    <!-- Puntos en movimiento mientras se consulta la salud -->
+                    <com.dm2.anuariomagico.CargandoPuntos
+                        android:id="@+id/cargando"
+                        android:layout_width="38dp"
+                        android:layout_height="14dp"
+                        android:layout_marginStart="8dp"
+                        android:importantForAccessibility="no"
+                        android:visibility="gone" />
+
                     <TextView
                         android:id="@+id/momento"
                         android:layout_width="wrap_content"
@@ -127,12 +189,12 @@
                         android:layout_weight="1"
                         android:fontFamily="sans-serif"
                         android:includeFontPadding="false"
-                        android:text="@string/conexion_response"
+                        android:text="@string/conexion_version"
                         android:textColor="@color/magic_brown"
                         android:textSize="12.5sp" />
 
                     <TextView
-                        android:id="@+id/respuesta"
+                        android:id="@+id/version"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
@@ -154,12 +216,39 @@
                         android:layout_weight="1"
                         android:fontFamily="sans-serif"
                         android:includeFontPadding="false"
-                        android:text="@string/conexion_records"
+                        android:text="@string/conexion_environment"
                         android:textColor="@color/magic_brown"
                         android:textSize="12.5sp" />
 
                     <TextView
-                        android:id="@+id/registros"
+                        android:id="@+id/entorno"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:text="@string/conexion_no_value"
+                        android:textColor="@color/magic_carbon"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="30dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="sans-serif"
+                        android:includeFontPadding="false"
+                        android:text="@string/conexion_services"
+                        android:textColor="@color/magic_brown"
+                        android:textSize="12.5sp" />
+
+                    <TextView
+                        android:id="@+id/servicios"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
@@ -187,33 +276,6 @@
 
                     <TextView
                         android:id="@+id/latencia"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
-                        android:includeFontPadding="false"
-                        android:text="@string/conexion_no_value"
-                        android:textColor="@color/magic_carbon"
-                        android:textSize="13sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="30dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:fontFamily="sans-serif"
-                        android:includeFontPadding="false"
-                        android:text="@string/conexion_last"
-                        android:textColor="@color/magic_brown"
-                        android:textSize="12.5sp" />
-
-                    <TextView
-                        android:id="@+id/ultima"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"

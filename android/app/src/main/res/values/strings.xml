@@ -41,18 +41,39 @@
 
     <!-- Conexión -->
     <string name="conexion_title">Conexión</string>
+    <string name="conexion_server">Servidor</string>
+    <string name="conexion_server_label">Dirección de la API</string>
+    <string name="conexion_url_hint">http://172.20.106.108:8000</string>
+    <string name="conexion_url_invalid">Dirección no válida. Usa http://host:puerto, por ejemplo http://172.20.106.108:8000</string>
+    <string name="conexion_health">Salud de la API</string>
     <string name="conexion_endpoint">Endpoint</string>
-    <string name="conexion_response">Respuesta</string>
-    <string name="conexion_records">Registros</string>
+    <string name="conexion_version">Versión</string>
+    <string name="conexion_environment">Entorno</string>
+    <string name="conexion_services">Servicios</string>
+    <string name="conexion_services_value">%1$d de %2$d disponibles</string>
     <string name="conexion_latency">Latencia</string>
-    <string name="conexion_last">Última consulta</string>
+    <string name="conexion_state_degraded">La API respondió «%1$s»</string>
+    <string name="conexion_error_hint">Revisa la dirección y que FastAPI siga en marcha; puedes reintentar sin cerrar la app.</string>
     <string name="conexion_state_unknown">Sin comprobar</string>
     <string name="conexion_state_checking">Comprobando…</string>
     <string name="conexion_state_ok">Conectado</string>
     <string name="conexion_state_error">Error</string>
-    <string name="conexion_check">Comprobar ahora</string>
-    <string name="conexion_http_ok">HTTP 200</string>
+    <string name="conexion_check">Guardar y comprobar</string>
     <string name="conexion_ms">%1$d ms</string>
     <string name="conexion_no_value">—</string>
-    <string name="conexion_note">Cada comprobación llama al listado real de la API. La app no guarda copias locales ni envía datos del dispositivo.</string>
+    <string name="conexion_note">Cada comprobación llama a GET /api/v1/health en la dirección guardada. La app no guarda copias locales ni envía datos del dispositivo.</string>
+
+    <!-- Ficha -->
+    <string name="ficha_title">Ficha</string>
+    <string name="ficha_role">Rol</string>
+    <string name="ficha_species">Especie</string>
+    <string name="ficha_gender">Género</string>
+    <string name="ficha_birth">Nacimiento</string>
+    <string name="ficha_nationality">Nacionalidad</string>
+    <string name="ficha_alias">Alias</string>
+    <string name="ficha_description">Descripción</string>
+    <string name="ficha_loading">Cargando la ficha completa…</string>
+    <string name="ficha_error_body">No se pudo cargar la ficha. Comprueba que FastAPI responde en %1$s</string>
+    <string name="ficha_retry">Reintentar</string>
+    <string name="ficha_source">Ficha completa obtenida de GET /api/v1/personajes/{identificador}.</string>
 </resources>
