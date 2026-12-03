@@ -99,6 +99,8 @@ jobs:
           python -m pytest -v \
             --cov=app \
             --cov-report=term-missing \
+            --cov-report=xml:/tmp/coverage.xml \
+            --cov-report=html:/tmp/coverage-html \
             --cov-fail-under=80 \
             --junitxml=/tmp/pytest-resultados.xml
 
@@ -115,6 +117,90 @@ jobs:
               raise SystemExit(f"ERROR: {len(omitidas)} pruebas omitidas.")
 
           print("Todas las pruebas se han ejecutado.")
+          PY
+
+      - name: Publicar resultados de pytest
+        if: always() && matrix.comprobacion == 'pytest'
+        uses: actions/upload-artifact@v7
+        with:
+          name: resultados-pytest
+          path: /tmp/pytest-resultados.xml
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Publicar informes de cobertura
+        if: always() && matrix.comprobacion == 'pytest'
+        uses: actions/upload-artifact@v7
+        with:
+          name: cobertura-backend
+          path: |
+            /tmp/coverage.xml
+            /tmp/coverage-html/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Publicar resumen de pruebas
+        if: always() && matrix.comprobacion == 'pytest'
+        run: |
+          python - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          junit = Path("/tmp/pytest-resultados.xml")
+          cobertura = Path("/tmp/coverage.xml")
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as salida:
+              print("## Resultados del backend", file=salida)
+
+              if junit.exists():
+                  raiz = ET.parse(junit).getroot()
+                  casos = list(raiz.iter("testcase"))
+
+                  total = len(casos)
+                  fallos = sum(
+                      caso.find("failure") is not None
+                      for caso in casos
+                  )
+                  errores = sum(
+                      caso.find("error") is not None
+                      for caso in casos
+                  )
+                  omitidas = sum(
+                      caso.find("skipped") is not None
+                      for caso in casos
+                  )
+                  superadas = sum(
+                      all(
+                          caso.find(tipo) is None
+                          for tipo in ("failure", "error", "skipped")
+                      )
+                      for caso in casos
+                  )
+
+                  print("| Indicador | Resultado |", file=salida)
+                  print("|---|---:|", file=salida)
+                  print(f"| Pruebas totales | {total} |", file=salida)
+                  print(f"| Superadas | {superadas} |", file=salida)
+                  print(f"| Fallidas | {fallos} |", file=salida)
+                  print(f"| Errores | {errores} |", file=salida)
+                  print(f"| Omitidas | {omitidas} |", file=salida)
+              else:
+                  print("Informe de pytest no disponible.", file=salida)
+
+              if cobertura.exists():
+                  raiz = ET.parse(cobertura).getroot()
+                  porcentaje = float(raiz.attrib["line-rate"]) * 100
+
+                  print(f"\n**Cobertura: {porcentaje:.2f} %**", file=salida)
+                  print("Cobertura mínima exigida: 80 %.", file=salida)
+
+                  if porcentaje >= 80:
+                      print("Umbral de cobertura alcanzado.", file=salida)
+                  else:
+                      print("Umbral de cobertura no alcanzado.", file=salida)
+              else:
+                  print("\nInforme de cobertura no disponible.", file=salida)
           PY
 
       - name: Aplicar migraciones
