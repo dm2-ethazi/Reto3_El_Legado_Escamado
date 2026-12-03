@@ -8,11 +8,13 @@ import android.widget.ImageView
 import android.widget.TextView
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 /**
  * Ficha de un personaje. Pinta el resumen que ya trajo el listado y, nada más
  * abrir, consulta GET /api/v1/personajes/{identificador} para mostrar la ficha
- * completa. Si la consulta falla, se puede reintentar sin cerrar la pantalla.
+ * completa con sus datos y medios disponibles. Si la consulta falla, se puede
+ * reintentar sin cerrar la pantalla.
  */
 class FichaActivity : BaseScreen() {
 
@@ -43,11 +45,15 @@ class FichaActivity : BaseScreen() {
     private lateinit var fichaRol: TextView
     private lateinit var fichaEspecie: TextView
     private lateinit var fichaGenero: TextView
+    private lateinit var etiquetaNacimiento: TextView
     private lateinit var fichaNacimiento: TextView
+    private lateinit var etiquetaNacionalidad: TextView
     private lateinit var fichaNacionalidad: TextView
     private lateinit var fichaAlias: TextView
     private lateinit var bloqueDescripcion: View
     private lateinit var fichaDescripcion: TextView
+    private lateinit var bloqueMedios: View
+    private lateinit var fichaMedios: TextView
     private lateinit var cargando: View
     private lateinit var puntos: View
     private lateinit var fichaError: TextView
@@ -71,11 +77,15 @@ class FichaActivity : BaseScreen() {
         fichaRol = findViewById(R.id.fichaRol)
         fichaEspecie = findViewById(R.id.fichaEspecie)
         fichaGenero = findViewById(R.id.fichaGenero)
+        etiquetaNacimiento = findViewById(R.id.etiquetaNacimiento)
         fichaNacimiento = findViewById(R.id.fichaNacimiento)
+        etiquetaNacionalidad = findViewById(R.id.etiquetaNacionalidad)
         fichaNacionalidad = findViewById(R.id.fichaNacionalidad)
         fichaAlias = findViewById(R.id.fichaAlias)
         bloqueDescripcion = findViewById(R.id.bloqueDescripcion)
         fichaDescripcion = findViewById(R.id.fichaDescripcion)
+        bloqueMedios = findViewById(R.id.bloqueMedios)
+        fichaMedios = findViewById(R.id.fichaMedios)
         cargando = findViewById(R.id.cargando)
         puntos = findViewById(R.id.puntos)
         fichaError = findViewById(R.id.fichaError)
@@ -95,12 +105,15 @@ class FichaActivity : BaseScreen() {
         pintarEncabezado()
 
         fichaRol.text = valor(intent.getStringExtra(EXTRA_ROL))
-        fichaNacimiento.text = valor(intent.getStringExtra(EXTRA_NACIMIENTO))
+        etiquetaNacimiento.text = getString(R.string.ficha_birth)
+        fichaNacimiento.text = valor(intent.getStringExtra(EXTRA_NACIMIENTO)?.let { fecha(it) })
+        etiquetaNacionalidad.text = getString(R.string.ficha_nationality)
         fichaEspecie.text = valor(null)
         fichaGenero.text = valor(null)
         fichaNacionalidad.text = valor(null)
         fichaAlias.text = valor(null)
         bloqueDescripcion.visibility = View.GONE
+        bloqueMedios.visibility = View.GONE
     }
 
     private fun cargar() {
@@ -144,8 +157,25 @@ class FichaActivity : BaseScreen() {
         fichaRol.text = valor(detalle.rol)
         fichaEspecie.text = valor(detalle.especie)
         fichaGenero.text = valor(detalle.genero)
-        fichaNacimiento.text = valor(fecha(detalle.nacimiento))
-        fichaNacionalidad.text = valor(detalle.nacionalidad.joinToString(", "))
+
+        // Si el dato real falta, se muestra la aproximación y se avisa en la etiqueta.
+        val nacimiento = detalle.nacimiento?.let { fecha(it) }
+        val nacimientoAproximado =
+            nacimiento.isNullOrBlank() && !detalle.nacimientoProvisional.isNullOrBlank()
+        etiquetaNacimiento.text = getString(
+            if (nacimientoAproximado) R.string.ficha_birth_provisional else R.string.ficha_birth
+        )
+        fichaNacimiento.text = valor(nacimiento ?: detalle.nacimientoProvisional)
+
+        val nacionalidad = detalle.nacionalidad.ifEmpty {
+            listOfNotNull(detalle.nacionalidadProvisional)
+        }
+        val nacionalidadAproximada =
+            detalle.nacionalidad.isEmpty() && !detalle.nacionalidadProvisional.isNullOrBlank()
+        etiquetaNacionalidad.text = getString(
+            if (nacionalidadAproximada) R.string.ficha_nationality_provisional else R.string.ficha_nationality
+        )
+        fichaNacionalidad.text = valor(nacionalidad.joinToString(", "))
         fichaAlias.text = valor(detalle.alias.joinToString(", "))
 
         if (detalle.descripcion.isNullOrBlank()) {
@@ -154,6 +184,31 @@ class FichaActivity : BaseScreen() {
             bloqueDescripcion.visibility = View.VISIBLE
             fichaDescripcion.text = detalle.descripcion
         }
+
+        pintarMedios(detalle.imagenes, detalle.videos)
+    }
+
+    /** Medios disponibles: imágenes de galería y vídeos con su duración. */
+    private fun pintarMedios(imagenes: List<ImagenMedia>, videos: List<VideoMedia>) {
+        if (imagenes.isEmpty() && videos.isEmpty()) {
+            bloqueMedios.visibility = View.GONE
+            return
+        }
+
+        bloqueMedios.visibility = View.VISIBLE
+        val lineas = ArrayList<String>()
+        imagenes.forEach { imagen ->
+            lineas += getString(R.string.ficha_media_image, imagen.mime, tamano(imagen.bytes))
+        }
+        videos.forEach { video ->
+            lineas += getString(
+                R.string.ficha_media_video,
+                video.mime,
+                duracion(video.duracionSegundos),
+                tamano(video.bytes)
+            )
+        }
+        fichaMedios.text = lineas.joinToString("\n")
     }
 
     private fun pintarEncabezado() {
@@ -169,6 +224,7 @@ class FichaActivity : BaseScreen() {
         puntos.visibility = if (cargandoAhora) View.VISIBLE else View.GONE
         fichaError.visibility = if (estado == Estado.ERROR) View.VISIBLE else View.GONE
         fichaReintentar.visibility = if (estado == Estado.ERROR) View.VISIBLE else View.GONE
+        if (cargandoAhora) bloqueMedios.visibility = View.GONE
     }
 
     /** La API devuelve ISO (1979-09-19); se muestra como 19/09/1979. */
@@ -177,6 +233,19 @@ class FichaActivity : BaseScreen() {
         return runCatching {
             LocalDate.parse(valor.take(10)).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
         }.getOrDefault(valor)
+    }
+
+    /** Tamaño del archivo que informa la API, en KB o MB. */
+    private fun tamano(bytes: Long): String = when {
+        bytes >= 1_000_000 -> "%.1f MB".format(bytes / 1_000_000.0)
+        bytes >= 1_000 -> "%.0f KB".format(bytes / 1_000.0)
+        else -> "$bytes B"
+    }
+
+    /** Duración del vídeo en minutos y segundos (0:42). */
+    private fun duracion(segundos: Double): String {
+        val total = segundos.roundToInt()
+        return "%d:%02d".format(total / 60, total % 60)
     }
 
     private fun valor(texto: String?): String =

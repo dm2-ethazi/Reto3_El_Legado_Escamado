@@ -73,11 +73,24 @@
     <string name="ficha_species">Especie</string>
     <string name="ficha_gender">Género</string>
     <string name="ficha_birth">Nacimiento</string>
+    <string name="ficha_birth_provisional">Nacimiento provisional</string>
     <string name="ficha_nationality">Nacionalidad</string>
+    <string name="ficha_nationality_provisional">Nacionalidad provisional</string>
     <string name="ficha_alias">Alias</string>
     <string name="ficha_description">Descripción</string>
     <string name="ficha_loading">Cargando la ficha completa…</string>
     <string name="ficha_error_body">No se pudo cargar la ficha. Comprueba que FastAPI responde en %1$s</string>
     <string name="ficha_retry">Reintentar</string>
     <string name="ficha_source">Ficha completa obtenida de GET /api/v1/personajes/{identificador}.</string>
+    <!-- Listado paginado -->
+    <string name="alumnado_count">Mostrando %1$d de %2$d</string>
+    <string name="alumnado_count_all">%1$d personajes</string>
+    <string name="alumnado_matches">%1$d coincidencias</string>
+    <string name="alumnado_more_loading">Cargando más… %1$d de %2$d</string>
+    <string name="alumnado_more_error">No se pudo cargar más. Toca para reintentar.</string>
+
+    <!-- Medios de la ficha -->
+    <string name="ficha_media_title">Medios disponibles</string>
+    <string name="ficha_media_image">Imagen · %1$s · %2$s</string>
+    <string name="ficha_media_video">Vídeo · %1$s · %2$s · %3$s</string>
 </resources>
