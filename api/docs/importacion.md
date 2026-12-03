@@ -274,7 +274,7 @@ que lo cubre.
 
 - Endpoint HTTP de importación: el lote se lanza por línea de órdenes, igual que
   las migraciones. Los endpoints XML son de R3-20.
-- Multimedia: R3-17. Coordinación transaccional PostgreSQL–BaseX y
-  `OPERACIONES_PENDIENTES`: R3-21.
+- Subida de vídeo, coordinación transaccional PostgreSQL–BaseX y
+  `OPERACIONES_PENDIENTES`: R3-25.
 - `CONTROL_CAMPOS` se sustituye por la política de `COALESCE` descrita en el
   apartado 7: no hace falta registrar campo a campo qué tocó el usuario.

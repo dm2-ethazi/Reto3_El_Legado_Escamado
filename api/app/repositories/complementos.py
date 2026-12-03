@@ -2,7 +2,7 @@
 
 El servicio de personajes depende del protocolo, no del adaptador REST. Así el
 acceso a BaseX queda encapsulado y puede sustituirse por un doble en las
-pruebas unitarias y de contrato, y la coordinación transaccional de R3-21 tiene
+pruebas unitarias y de contrato, y la coordinación transaccional de R3-25 tiene
 un único punto donde añadirse.
 """
 

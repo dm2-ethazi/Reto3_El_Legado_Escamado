@@ -1,9 +1,10 @@
 """Endpoints de fichas de personaje.
 
 R3-12 publica el CRUD completo, el bloqueo optimista con `If-Match` y `ETag`, el
-filtro por alias y la búsqueda sin tildes. El router solo traduce HTTP: valida
-parámetros con Pydantic/FastAPI, delega en `ServicioPersonajes` y serializa la
-respuesta. Los complementos XML se publican en R3-20.
+filtro por alias y la búsqueda sin tildes; R3-17 añade las imágenes al detalle
+de la ficha. El router solo traduce HTTP: valida parámetros con
+Pydantic/FastAPI, delega en `ServicioPersonajes` y serializa la respuesta. Los
+complementos XML se publican en R3-20.
 """
 
 from __future__ import annotations
@@ -76,7 +77,8 @@ async def _detalle(
     if personaje.id is None:
         raise DatosInvalidosException("La ficha no tiene identificador interno.")
     actual, complemento = await servicio.obtener(personaje.id)
-    return PersonajeDetalle.desde_dominio(actual, complemento), actual.version
+    imagenes = await servicio.imagenes(personaje.id)
+    return PersonajeDetalle.desde_dominio(actual, complemento, imagenes), actual.version
 
 
 @router.get(
@@ -122,9 +124,9 @@ async def listar_personajes(
     summary="Consultar la ficha completa",
     description=(
         "Combina la ficha de PostgreSQL con su complemento mágico de BaseX, que "
-        "comparte el UUID del personaje. La cabecera `ETag` devuelve la versión que "
-        "se puede enviar en `If-Match`. La colección multimedia queda vacía hasta "
-        "R3-17."
+        "comparte el UUID del personaje. `multimedia` trae el retrato vigente "
+        "(`tipo: perfil`) y la galería (`tipo: galeria`). La cabecera `ETag` "
+        "devuelve la versión que se puede enviar en `If-Match`."
     ),
     responses={
         404: {"model": RespuestaError, "description": "El personaje no existe."},
@@ -138,8 +140,9 @@ async def obtener_personaje(
 ) -> PersonajeDetalle:
     """Devuelve la ficha completa del personaje consultado."""
     personaje, complemento = await servicio.obtener(identificador)
+    imagenes = await servicio.imagenes(identificador)
     respuesta.headers[CABECERA_ETAG] = f'"{personaje.version}"'
-    return PersonajeDetalle.desde_dominio(personaje, complemento)
+    return PersonajeDetalle.desde_dominio(personaje, complemento, imagenes)
 
 
 @router.post(

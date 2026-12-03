@@ -12,6 +12,7 @@ from app.core.exceptions import (
     ConflictoDatosException,
     PersonajeNoEncontradoException,
 )
+from app.models.multimedia import Imagen
 from app.models.personaje import Personaje, normalizar_texto
 from app.repositories.personajes import FiltrosPersonajes
 from app.xml.complemento import CambiosComplemento, ComplementoXML
@@ -101,6 +102,38 @@ class RepositorioPersonajesMemoria:
         return filtros.especie is None or (
             (personaje.especie or "").casefold() == filtros.especie.casefold()
         )
+
+
+class RepositorioMultimediaMemoria:
+    """Guarda metadatos de medios y mantiene un único retrato por ficha."""
+
+    def __init__(self, medios: Iterable[Imagen] = ()) -> None:
+        self._medios: dict[UUID, Imagen] = {
+            medio.id: medio for medio in medios if medio.id is not None
+        }
+
+    async def listar(self, personaje_id: UUID) -> list[Imagen]:
+        """Lista los medios de la ficha con el retrato vigente primero."""
+        medios = [medio for medio in self._medios.values() if medio.personaje_id == personaje_id]
+        medios.sort(key=lambda medio: (medio.tipo != "perfil", medio.fecha, str(medio.id)))
+        return medios
+
+    async def obtener(self, medio_id: UUID) -> Imagen | None:
+        """Devuelve los metadatos guardados, si existen."""
+        return self._medios.get(medio_id)
+
+    async def guardar(self, imagen: Imagen) -> tuple[Imagen, str | None]:
+        """Inserta el medio y devuelve la ruta del retrato que sustituye."""
+        anterior: str | None = None
+        if imagen.tipo == "perfil":
+            for identificador, medio in list(self._medios.items()):
+                if medio.personaje_id == imagen.personaje_id and medio.tipo == "perfil":
+                    anterior = medio.ruta
+                    del self._medios[identificador]
+        guardada = replace(imagen, id=imagen.id or uuid4())
+        assert guardada.id is not None
+        self._medios[guardada.id] = guardada
+        return guardada, anterior
 
 
 class RepositorioComplementosMemoria:

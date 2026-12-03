@@ -4,8 +4,8 @@ API REST del Reto 03, equipo **El Legado Escamado** (Iván Alonso, Kenneth Álva
 Henri Tejada). Es el núcleo común que consumen la aplicación de escritorio
 (JavaFX), la móvil (Android) y el escenario 3D (Unity).
 
-- **Estado:** versión 0.1.0, CRUD de personajes e importación de PotterDB
-  completos; multimedia y complementos XML pendientes (ver
+- **Estado:** versión 0.1.0, CRUD de personajes, importación de PotterDB y
+  medios de imagen completos; vídeo y complementos XML pendientes (ver
   [estado](#8-estado-del-proyecto)).
 - **Integración continua:** `.github/workflows/ci-backend.yml` (Ruff, pytest con
   cobertura mínima del 80 % y arranque de la API).
@@ -22,6 +22,7 @@ Henri Tejada). Es el núcleo común que consumen la aplicación de escritorio
 | Pydantic / pydantic-settings | 2.14.4 / 2.16.3 | Esquemas y configuración |
 | Uvicorn | 0.55.0 | Servidor ASGI |
 | HTTPX | 0.29.0 | Cliente de BaseX y, en R3-15, de PotterDB |
+| python-multipart | 0.0.20 | Lectura de las subidas `multipart/form-data` (R3-17) |
 | psycopg | 3.3.9 | Acceso a PostgreSQL (asíncrono, sin ORM) |
 | PostgreSQL | 16 | Fichas, casas, nacionalidades, alias y GPS |
 | BaseX | 13 | Complementos mágicos en XML, validados con XSD |
@@ -86,6 +87,11 @@ estén sanos antes de arrancar). Los datos viven en los volúmenes
 | PATCH | `/api/v1/personajes/{id}` | Cambio solo de los campos enviados |
 | PUT | `/api/v1/personajes/{id}/ubicacion` | Reemplaza el GPS; un cuerpo `null` lo elimina |
 | DELETE | `/api/v1/personajes/{id}` | Baja; `204` sin cuerpo |
+| GET | `/api/v1/personajes/{id}/multimedia` | Retrato vigente y galería de la ficha |
+| POST | `/api/v1/personajes/{id}/multimedia/perfil` | Sube o reemplaza el retrato (`multipart`) |
+| POST | `/api/v1/personajes/{id}/multimedia/imagenes` | Añade una imagen a la galería (`multipart`) |
+| GET | `/api/v1/multimedia/{id}` | Metadatos del medio |
+| GET | `/api/v1/multimedia/{id}/contenido` | Descarga el archivo con su MIME real |
 
 ### Filtros del listado
 
@@ -113,6 +119,33 @@ longitud fuera de [-180, 180]:
 
 Un cuerpo JSON `null` —no un cuerpo ausente— elimina las coordenadas y deja
 `ubicacion_muggle` en `null`.
+
+### Multimedia
+
+La ficha distingue dos usos: `perfil` es el **retrato vigente** (como mucho uno
+por personaje) y `galeria` son las imágenes adicionales. Se suben con
+`multipart/form-data` en el campo `archivo`:
+
+```bash
+curl -F "archivo=@retrato.png" \
+  http://127.0.0.1:8000/api/v1/personajes/<uuid>/multimedia/perfil
+```
+
+- El **MIME se detecta leyendo el archivo** (firma PNG o cabecera JPEG), no el
+  `Content-Type` del multipart: un JPEG enviado como `foto.png` se guarda como
+  `image/jpeg` y se descarga con ese tipo (A-08).
+- Solo se admiten `image/jpeg` e `image/png` hasta `MAXIMO_SUBIDA_BYTES`
+  (25 MiB). Otro contenido devuelve `415`; un archivo mayor, `413`.
+- El nombre lo genera la API (`medios/<personaje>/<uuid>.<ext>`); el nombre
+  original del cliente nunca toca el disco.
+- Subir un perfil nuevo sustituye al anterior en la misma transacción y después
+  borra su archivo: el UUID antiguo pasa a responder `404`.
+- Una ficha inexistente devuelve `404 PERSONAJE_NO_ENCONTRADO` antes de escribir
+  nada, así que no quedan filas ni archivos.
+- `multimedia` en `GET /api/v1/personajes/{id}` trae el retrato primero y luego
+  la galería por fecha; los metadatos no exponen la ruta interna.
+
+Detalle del flujo en [multimedia.md](multimedia.md).
 
 ### PUT frente a PATCH
 
@@ -200,7 +233,7 @@ api/
 
 ### PostgreSQL
 
-Tres migraciones idempotentes, aplicadas por `python -m app.db.migrador` (o por
+Cinco migraciones idempotentes, aplicadas por `python -m app.db.migrador` (o por
 el servicio `migraciones` de Compose) y registradas en `migraciones_aplicadas`:
 
 | Versión | Fichero | Contenido |
@@ -209,6 +242,7 @@ el servicio `migraciones` de Compose) y registradas en `migraciones_aplicadas`:
 | 002 | `002_casas_iniciales.sql` | Las cuatro casas |
 | 003 | `003_alias_busqueda_sin_tildes.sql` | Extensión `unaccent` y tabla `alias_personajes` |
 | 004 | `004_importacion_lotes.sql` | `lotes`, `lote_paginas` y `sincronizaciones` de la importación (R3-15) |
+| 005 | `005_multimedia.sql` | `medios` con un único retrato vigente por ficha (R3-17) |
 
 La suma de control se calcula sobre el contenido con saltos de línea LF, de modo
 que el mismo fichero produce la misma huella en un clon Windows (CRLF) y en
@@ -268,7 +302,7 @@ OpenAPI.
 | `BASEX_BD` | `anuario` | Base de los complementos XML |
 | `BASEX_USUARIO` / `BASEX_CONTRASENA` / `BASEX_TIMEOUT` / `BASEX_REINTENTOS` | `admin` / `admin` / `3` / `3` | Acceso y reintentos |
 | `POTTERDB_URL` / `POTTERDB_TIMEOUT` / `POTTERDB_REINTENTOS` | API pública / `10` / `3` | Importación (R3-15) |
-| `DIRECTORIO_ALMACENAMIENTO` | `storage` | Ficheros subidos |
+| `DIRECTORIO_ALMACENAMIENTO` | `storage` | Ficheros subidos (`medios/<personaje>/…`) |
 | `MAXIMO_SUBIDA_BYTES` | `26214400` | 25 MiB por archivo |
 | `CLAVE_HMAC` | vacía | Firma de los lotes binarios (obligatoria al importar) |
 
@@ -277,7 +311,7 @@ OpenAPI.
 ```bash
 cd api
 
-.venv/Scripts/python.exe -m pytest                        # 238 pruebas con PostgreSQL y BaseX levantados
+.venv/Scripts/python.exe -m pytest                        # 272 pruebas con PostgreSQL y BaseX levantados
 .venv/Scripts/python.exe -m pytest -m "not integracion"    # lo que valida el hook de pre-push
 .venv/Scripts/python.exe -m pytest --cov=app --cov-fail-under=80
 .venv/Scripts/ruff.exe check .
@@ -286,9 +320,9 @@ cd api
 
 | Grupo | Qué cubre |
 | --- | --- |
-| `tests/unit/` | Reglas de dominio: casa, slug, GPS, fechas, nacionalidades, alias, multimedia (60 s aceptados, 61 rechazados), la diferencia PUT/PATCH con repositorios en memoria e importación (paginación, reintentos, ciclos, CSV, HMAC y lotes fallidos) |
-| `tests/contract/` | Listado, filtros, ficha combinada, `ETag`/`If-Match`, 404, 409, 422 y OpenAPI, sin conexiones reales |
-| `tests/integracion/` | PostgreSQL y BaseX reales: migraciones, SQL, `unaccent`, XSD, persistencia y el `upsert` de la importación |
+| `tests/unit/` | Reglas de dominio: casa, slug, GPS, fechas, nacionalidades, alias, multimedia (60 s aceptados, 61 rechazados), inspección real de JPG/PNG, almacén local, la diferencia PUT/PATCH con repositorios en memoria e importación (paginación, reintentos, ciclos, CSV, HMAC y lotes fallidos) |
+| `tests/contract/` | Listado, filtros, ficha combinada, `ETag`/`If-Match`, subida multipart, descarga por UUID, 404, 409, 413, 415, 422 y OpenAPI, sin conexiones reales |
+| `tests/integracion/` | PostgreSQL y BaseX reales: migraciones, SQL, `unaccent`, XSD, persistencia, medios y el `upsert` de la importación |
 
 Las de integración necesitan los contenedores levantados y se omiten si no lo
 están; se ejecutan con `pytest -m integracion` o con la suite completa cuando
@@ -310,8 +344,9 @@ psycopg no admite el `ProactorEventLoop`.
 | R3-12 | CRUD, filtros, alias y paginación | Fusionado en `api` (PR #36) |
 | R3-14 | Contrato HTTP completo y ampliación de CI/CD | Pendiente |
 | R3-15 | Importación PotterDB, CSV, BaseX, binario y PostgreSQL | Implementado en `feature/importacion-potterdb-api` |
-| R3-17 | Subida y lectura de medios | Pendiente |
-| R3-20 / R3-21 | Endpoints XML y coordinación PostgreSQL–BaseX | Pendiente |
+| R3-17 | Subida y lectura inicial de medios | Implementado en `feature/multimedia-api` |
+| R3-20 | Endpoints XML y verificación de la ficha combinada | Pendiente |
+| R3-25 | Validación de medios y GPS, y recuperación de lotes | Pendiente |
 
 ## 9. Verificación ejecutada
 
@@ -356,6 +391,30 @@ en `127.0.0.1:5433` y BaseX 13 en `127.0.0.1:8081`, sobre una base aislada
 
 Detalle del flujo, del binario y del `upsert` en [importacion.md](importacion.md).
 
+### Multimedia (R3-17)
+
+Comprobada el **3 de diciembre de 2026** con PostgreSQL 16 en
+`127.0.0.1:5433`, BaseX 13 en `127.0.0.1:8081` y una API temporal en
+`127.0.0.1:8010` sobre una base aislada (`anuario_medios`) que se borró al
+terminar:
+
+| Comprobación | Resultado |
+| --- | --- |
+| `python -m app.db.migrador` | 001 a 005 aplicadas en una base vacía |
+| `POST …/multimedia/perfil` con un PNG real | `201`, `mime: image/png`, `6 × 4` y `Location` con el UUID del medio |
+| `GET …/personajes/{id}` | `multimedia.imagenes` con el retrato (`tipo: perfil`) |
+| `GET …/multimedia/{id}/contenido` | `200`, `image/png` y los mismos 74 bytes (SHA-256 idéntico) |
+| JPEG enviado como `image/png` | Guardado y descargado como `image/jpeg` (A-08) |
+| Segundo retrato | Sustituye al primero; el UUID anterior responde `404 MEDIO_NO_ENCONTRADO` |
+| Ficha inexistente | `404 PERSONAJE_NO_ENCONTRADO`, sin filas ni archivos nuevos |
+| `DELETE` de la ficha y lectura de sus medios | `204` y `404`: las filas se borran en cascada |
+| `pytest` | `272 passed`, incluidas las de integración |
+| `ruff check` / `ruff format --check` | sin errores / formato correcto |
+
+El archivo en disco no se borra al dar de baja la ficha: la limpieza del
+almacén acompaña a la validación de medios de R3-25. El detalle del flujo está en
+[multimedia.md](multimedia.md).
+
 ## 10. Documentación relacionada
 
 | Documento | Contenido |
@@ -364,6 +423,7 @@ Detalle del flujo, del binario y del `upsert` en [importacion.md](importacion.md
 | [postgresql.md](postgresql.md) | Migraciones, tablas, restricciones, tipo GPS y consultas de prueba |
 | [basex.md](basex.md) | Base, XSD, XQuery, adaptador y persistencia de los complementos |
 | [importacion.md](importacion.md) | Flujo de la importación: PotterDB, CSV, XML, binario firmado y upsert |
+| [multimedia.md](multimedia.md) | Subida multipart, retrato y galería, MIME real y descarga por UUID |
 | [ci-backend.md](../../docs/ci-backend.md) | Workflow `ci-backend.yml`, hooks de pre-commit y pre-push, y validaciones del backend |
 
 ## 11. Convenciones de trabajo
