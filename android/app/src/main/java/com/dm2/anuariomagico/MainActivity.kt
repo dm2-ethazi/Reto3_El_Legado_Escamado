@@ -79,10 +79,14 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 comprobando = false
-                if (salud?.disponible == true) {
-                    pintar(R.color.magic_success, getString(R.string.connection_online))
-                } else {
-                    pintar(R.color.magic_error, getString(R.string.connection_offline))
+                when {
+                    salud?.disponible == true ->
+                        pintar(R.color.magic_success, getString(R.string.connection_online))
+                    // health responde 503 cuando se cae un servicio dependiente.
+                    salud?.parcial == true ->
+                        pintar(R.color.magic_partial, getString(R.string.connection_partial))
+                    else ->
+                        pintar(R.color.magic_error, getString(R.string.connection_offline))
                 }
             }
         }.start()

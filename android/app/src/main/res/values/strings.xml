@@ -17,6 +17,7 @@
     <string name="connection_checking">Comprobando…</string>
     <string name="connection_online">Conectado</string>
     <string name="connection_offline">Sin conexión</string>
+    <string name="connection_partial">Parcial</string>
 
     <!-- Navegación inferior -->
     <string name="nav_home">Inicio</string>
