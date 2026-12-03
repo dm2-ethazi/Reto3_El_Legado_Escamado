@@ -76,7 +76,7 @@ Estructura funcional del documento:
 Los atributos `revision` y `operacion` son los metadatos de coordinación que
 exige el contrato: la revisión aumenta en cada escritura y la operación
 identifica la escritura que produjo el documento. La coordinación persistente
-con PostgreSQL (`OPERACIONES_PENDIENTES`) corresponde a R3-21; R3-05 sólo fija
+con PostgreSQL (`OPERACIONES_PENDIENTES`) corresponde a R3-25; R3-05 sólo fija
 el formato y deja constancia de ambos valores.
 
 ## 3. Esquema XSD
@@ -243,5 +243,5 @@ comillas no se interpreta como XQuery.
 R3-05 no crea todavía endpoints: el adaptador queda listo para que R3-06 lo
 envuelva en un repositorio y R3-20 lo integre en la ficha combinada. Tampoco se
 implementa aquí la tabla `OPERACIONES_PENDIENTES` ni los reintentos coordinados
-de R3-21: la escritura valida y guarda en una sola consulta, pero la atomicidad
+de R3-25: la escritura valida y guarda en una sola consulta, pero la atomicidad
 distribuida entre PostgreSQL y BaseX no existe por diseño.

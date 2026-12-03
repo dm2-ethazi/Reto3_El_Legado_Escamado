@@ -62,7 +62,7 @@ def obtener_servicio_multimedia(peticion: Request) -> ServicioMultimedia:
     description=(
         "Devuelve las imágenes de la ficha: el retrato vigente (`tipo: perfil`, "
         "como mucho uno) y las imágenes adicionales de la galería (`tipo: "
-        "galeria`). La colección de vídeos queda vacía hasta R3-18."
+        "galeria`). La colección de vídeos queda vacía hasta R3-25."
     ),
     responses=_RESPUESTAS_LECTURA,
 )

@@ -142,7 +142,7 @@ adaptadores globales en el bucle asíncrono.
 Encapsula `AdaptadorBaseX` detrás de un protocolo con `existe`, `obtener`,
 `crear`, `actualizar` y `eliminar`. El servicio de personajes no conoce httpx ni
 el sobre REST; las pruebas lo sustituyen por un diccionario en memoria. La
-coordinación transaccional PostgreSQL–BaseX se añadirá en R3-21.
+coordinación transaccional PostgreSQL–BaseX se añadirá en R3-25.
 
 ### `RepositorioMultimediaPostgreSQL` y el almacén de archivos
 
