@@ -199,8 +199,16 @@ listado, filtros, ficha combinada, 404, 422 y OpenAPI sin conexiones. Las de
 integración (`tests/integracion/`) usan PostgreSQL y BaseX reales y se omiten si
 los servicios no están levantados.
 
-## 7. Fuera de alcance
+## 7. Importación (R3-15)
+
+Las entidades `Lote`, `RecuentoLote`, `PaginaDescargada`, `PersonajeImportado`,
+`Rechazo` y `Sincronizacion` viven en `app/models/sincronizacion.py`, y
+`RepositorioImportacionPostgreSQL` en `app/repositories/importacion.py` con el
+`upsert` por `fuente_id` que conserva los cambios locales. El servicio está en
+`app/services/importacion.py` y el flujo completo —PotterDB, CSV, XML, binario
+con HMAC y PostgreSQL— se documenta en [importacion.md](importacion.md).
+
+## 8. Fuera de alcance
 
 - Tabla y endpoints de multimedia: R3-17.
 - Endpoints de complementos XML y coordinación con PostgreSQL: R3-20 y R3-21.
-- Entidad `Sincronizacion`, `upsert_lote` y los repositorios de importación: R3-15.

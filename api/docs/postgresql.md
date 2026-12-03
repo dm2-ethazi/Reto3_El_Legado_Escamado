@@ -17,6 +17,7 @@ nuevo.
 | 001 | `001_esquema_inicial.sql` | Tipo `tipo_ubicacion`, tablas `casas`, `personajes` y `nacionalidades_confirmadas`, restricciones, índices y disparadores |
 | 002 | `002_casas_iniciales.sql` | Las cuatro casas válidas con UUID fijos |
 | 003 | `003_alias_busqueda_sin_tildes.sql` | Extensión `unaccent` y tabla `alias_personajes` (R3-12) |
+| 004 | `004_importacion_lotes.sql` | Tablas `lotes`, `lote_paginas` y `sincronizaciones` de la importación (R3-15) |
 
 Aplicación manual:
 
@@ -252,8 +253,29 @@ Pendiente de ejecutar por el equipo: `docker compose up --build -d` completo
 `anuario-postgres` detenido perteneciente a otra copia del repositorio
 (`Desktop/Reto3/api`) cuyo nombre choca con el de este proyecto.
 
-## 7. Fuera de alcance de este issue
+## 7. Tablas de la importación (migración 004)
 
-Las tablas `medios`, `lotes`, `sincronizaciones`, `control_campos` y
-`operaciones_pendientes` se crean en los issues de importación y multimedia
-(R3-15 y R3-17), que son quienes fijan sus columnas definitivas.
+La importación de R3-15 añade tres tablas. El detalle del flujo está en
+[importacion.md](importacion.md).
+
+| Tabla | Contenido |
+| --- | --- |
+| `lotes` | Una fila por ejecución: estado (`en_curso`, `completado`, `fallido`), recuentos y huellas de páginas, CSV, XML y binario, ruta del binario, motivo del fallo y fechas |
+| `lote_paginas` | Una fila por página descargada: número, URL, recuento y huella SHA-256 del JSON original |
+| `sincronizaciones` | Procedencia de cada ficha: `fuente_id`, `personaje_id`, lote y huella del registro de PotterDB |
+
+Restricciones destacadas: `aceptados + rechazados = registros`; un lote
+`completado` siempre tiene `confirmado_en` y ninguno más lo tiene; un lote
+`fallido` siempre tiene `detalle`; las huellas son 64 caracteres hexadecimales.
+
+El `upsert` por `fuente_id` conserva los cambios locales: no pisa casa, rol,
+descripción, especie, género ni imagen cuando ya tienen valor, mantiene el slug y
+el GPS, sólo escribe la fecha y la nacionalidad provisionales mientras no estén
+confirmadas y añade alias sin borrar los locales.
+
+## 8. Fuera de alcance de este issue
+
+Las tablas `medios`, `control_campos` y `operaciones_pendientes` se crean en los
+issues de multimedia y de coordinación (R3-17 y R3-21). `control_campos` no hace
+falta para la importación: la política de `COALESCE` del `upsert` ya conserva lo
+que el usuario rellenó.
