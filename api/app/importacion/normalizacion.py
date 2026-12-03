@@ -9,11 +9,19 @@ lista de rechazos.
 Los identificadores son estables: si la ficha ya existía se conserva su UUID y,
 si es nueva, se deriva de `fuente_id` con `uuid5`, de modo que reimportar calcula
 el mismo identificador en lugar de duplicar el registro.
+
+El catálogo se acota a lo que pide el pliego: alumnos y docentes de Hogwarts. Se
+acepta una ficha con una de las cuatro casas o un docente cuyo oficio mencione
+Hogwarts, y se descartan los registros que no son personas («2-Headed Baby»,
+«8-year-old Muggle girl», «1980s Hogwarts Gobstones Tournament champion»,
+«Unidentified 2010s Ravenclaw Girl»). El rol se deriva del oficio: «Profesor» si
+alguno es de docencia y «Estudiante» en el resto.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from uuid import UUID, uuid5
@@ -28,7 +36,6 @@ from app.models.personaje import (
     MAXIMO_IMAGEN_URL,
     MAXIMO_NACIONALIDAD,
     MAXIMO_NOMBRE,
-    MAXIMO_ROL,
     MAXIMO_SLUG,
     PATRON_SLUG,
     generar_slug,
@@ -41,6 +48,59 @@ ESPACIO_UUID = UUID("6b1f0d2a-0f15-4a1e-9c3d-000000000015")
 
 MAXIMO_NACIMIENTO_PROVISIONAL = 60
 MAXIMO_DESCRIPCION = 10000
+
+ROL_DOCENTE = "Profesor"
+ROL_ESTUDIANTE = "Estudiante"
+
+# Oficios que convierten a una ficha en docente; PotterDB los escribe en inglés.
+_PATRON_DOCENTE = re.compile(
+    r"\b(professor|teacher|headmaster|headmistress|master at|deputy head|lecturer)\b",
+    re.IGNORECASE,
+)
+
+# Palabras que delatan una descripción y no un nombre propio.
+_PALABRAS_GENERICAS = frozenset(
+    {
+        "baby",
+        "boy",
+        "boys",
+        "brother",
+        "champion",
+        "champions",
+        "daughter",
+        "duel",
+        "duelling",
+        "family",
+        "father",
+        "friends",
+        "ghost",
+        "girl",
+        "girls",
+        "man",
+        "match",
+        "member",
+        "members",
+        "mother",
+        "parents",
+        "portrait",
+        "quidditch",
+        "sister",
+        "son",
+        "student",
+        "students",
+        "team",
+        "tournament",
+        "unidentified",
+        "witch",
+        "witches",
+        "wizard",
+        "wizards",
+        "woman",
+    }
+)
+
+_PARENTESIS = re.compile(r"\([^)]*\)")
+_SEPARADOR_NOMBRE = re.compile(r"[\s\-]+")
 
 
 def _texto(valor: object, maximo: int) -> str | None:
@@ -97,6 +157,45 @@ def _slug(valor: object, nombre: str) -> str:
     return generar_slug(nombre)
 
 
+def _trabajos(valor: object) -> list[str]:
+    """Devuelve los oficios como texto, ignorando lo que no sea una cadena."""
+    if not isinstance(valor, list):
+        return []
+    return [trabajo for trabajo in valor if isinstance(trabajo, str)]
+
+
+def _es_docente(trabajos: Sequence[str]) -> bool:
+    """Indica si alguno de los oficios es de enseñanza."""
+    return any(_PATRON_DOCENTE.search(trabajo) for trabajo in trabajos)
+
+
+def _es_de_hogwarts(casa: str | None, trabajos: Sequence[str]) -> bool:
+    """Una de las cuatro casas o un oficio docente que mencione Hogwarts."""
+    if casa is not None:
+        return True
+    return any(
+        _PATRON_DOCENTE.search(trabajo) and "hogwarts" in trabajo.casefold() for trabajo in trabajos
+    )
+
+
+def _nombre_personal(nombre: str) -> bool:
+    """Comprueba que el nombre identifique a una persona y no a una descripción."""
+    sin_parentesis = _PARENTESIS.sub(" ", nombre)
+    if any(caracter.isdigit() for caracter in sin_parentesis):
+        return False
+    palabras = [palabra for palabra in _SEPARADOR_NOMBRE.split(sin_parentesis) if palabra]
+    if not palabras or any(palabra.casefold() in _PALABRAS_GENERICAS for palabra in palabras):
+        return False
+    if len("".join(palabras)) < 2:
+        return False
+    return all(palabra[0].isupper() or not palabra[0].isalpha() for palabra in palabras)
+
+
+def _rol(trabajos: Sequence[str]) -> str:
+    """Deriva el rol del oficio: docente cuando enseña y estudiante en el resto."""
+    return ROL_DOCENTE if _es_docente(trabajos) else ROL_ESTUDIANTE
+
+
 def _uuid(valor: object, campo: str) -> UUID:
     """Convierte el identificador de origen y rechaza el resto."""
     try:
@@ -118,15 +217,19 @@ def _normalizar_registro(registro: object) -> PersonajeImportado:
     if nombre is None:
         raise DatosInvalidosException("El registro no tiene nombre.")
 
-    trabajos = atributos.get("jobs")
-    rol = _texto(trabajos[0], MAXIMO_ROL) if isinstance(trabajos, list) and trabajos else None
+    trabajos = _trabajos(atributos.get("jobs"))
+    casa = _casa(atributos.get("house"))
+    if not _es_de_hogwarts(casa, trabajos):
+        raise DatosInvalidosException("El registro no es alumno ni docente de Hogwarts.")
+    if not _nombre_personal(nombre):
+        raise DatosInvalidosException("El nombre no identifica a una persona concreta.")
 
     return PersonajeImportado(
         fuente_id=fuente_id,
         nombre=nombre,
         slug=_slug(atributos.get("slug"), nombre),
-        casa=_casa(atributos.get("house")),
-        rol=rol,
+        casa=casa,
+        rol=_rol(trabajos),
         descripcion=_descripcion(atributos.get("description")),
         nacimiento_provisional=_texto(atributos.get("born"), MAXIMO_NACIMIENTO_PROVISIONAL),
         nacionalidad_provisional=_texto(atributos.get("nationality"), MAXIMO_NACIONALIDAD),
@@ -174,15 +277,25 @@ def normalizar(
 
 
 def _slug_libre(personaje: PersonajeImportado, ocupados: dict[str, UUID | None]) -> str:
-    """Devuelve un slug que no esté ocupado por otra ficha."""
+    """Devuelve un slug que no esté ocupado por otra ficha.
+
+    Un slug ocupado por una ficha local (sin `fuente_id`) también está ocupado:
+    se le añade un sufijo con los seis primeros caracteres del `fuente_id` y, si
+    ese sufijo también chocara, se numera hasta encontrar uno libre.
+    """
     slug = personaje.slug
-    propietario = ocupados.get(slug)
-    if slug not in ocupados or propietario in (None, personaje.fuente_id):
+    if slug not in ocupados or ocupados[slug] == personaje.fuente_id:
         ocupados[slug] = personaje.fuente_id
         return slug
 
     sufijo = personaje.fuente_id.hex[:6]
     candidato = f"{slug[: MAXIMO_SLUG - len(sufijo) - 1].rstrip('-')}-{sufijo}"
+    intento = 1
+    while candidato in ocupados and ocupados[candidato] != personaje.fuente_id:
+        intento += 1
+        extra = f"-{intento}"
+        recorte = MAXIMO_SLUG - len(sufijo) - len(extra) - 1
+        candidato = f"{slug[:recorte].rstrip('-')}-{sufijo}{extra}"
     ocupados[candidato] = personaje.fuente_id
     return candidato
 

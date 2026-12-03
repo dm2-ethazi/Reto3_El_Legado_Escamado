@@ -10,7 +10,6 @@ from app.importacion.normalizacion import (
     asignar_identificadores,
     normalizar,
 )
-from app.models.personaje import MAXIMO_ROL
 from tests.fixtures.importacion import pagina, personaje_importado, registro
 
 
@@ -39,17 +38,74 @@ def test_normaliza_casas_tipos_alias_y_nulos() -> None:
     assert len(personaje.huella) == 64
 
 
-def test_casa_desconocida_queda_vacia() -> None:
-    aceptados, _ = normalizar([pagina(1, [registro(casa="Durmstrang")])])
+def test_rechaza_una_casa_ajena_a_hogwarts() -> None:
+    aceptados, rechazos = normalizar([pagina(1, [registro(casa="Durmstrang")])])
 
+    assert aceptados == []
+    assert "Hogwarts" in rechazos[0].motivo
+
+
+def test_deriva_el_rol_del_oficio() -> None:
+    oficios = [
+        (["Potions Master at Hogwarts School of Witchcraft and Wizardry"], "Profesor"),
+        (["Auror", "Guest lecturer on Defence Against the Dark Arts"], "Profesor"),
+        ([], "Estudiante"),
+        (["Auror"], "Estudiante"),
+    ]
+
+    for trabajos, esperado in oficios:
+        aceptados, _ = normalizar([pagina(1, [registro(jobs=trabajos)])])
+
+        assert aceptados[0].rol == esperado
+
+
+def test_acepta_un_docente_de_hogwarts_sin_casa() -> None:
+    original = registro(
+        nombre="Cuthbert Binns",
+        casa=None,
+        jobs=["Professor of History of Magic at Hogwarts School of Witchcraft and Wizardry"],
+    )
+
+    aceptados, rechazos = normalizar([pagina(1, [original])])
+
+    assert rechazos == []
     assert aceptados[0].casa is None
+    assert aceptados[0].rol == "Profesor"
 
 
-def test_trunca_el_rol_a_la_longitud_de_su_columna() -> None:
-    aceptados, _ = normalizar([pagina(1, [registro(jobs=["x" * 120])])])
+def test_rechaza_docentes_de_otras_escuelas_sin_casa() -> None:
+    original = registro(casa=None, jobs=["Professor at Ilvermorny School of Witchcraft"])
 
-    assert aceptados[0].rol is not None
-    assert len(aceptados[0].rol or "") == MAXIMO_ROL
+    aceptados, rechazos = normalizar([pagina(1, [original])])
+
+    assert aceptados == []
+    assert "Hogwarts" in rechazos[0].motivo
+
+
+@pytest.mark.parametrize(
+    "nombre",
+    [
+        "2-Headed Baby",
+        "8-year-old Muggle girl",
+        "1980s Hogwarts Gobstones Tournament champion",
+        "Unidentified 2010s Ravenclaw Girl",
+        "Hufflepuff Wizard Duelling Champion",
+        "Cho Chang's friends",
+        "A",
+    ],
+)
+def test_rechaza_nombres_que_no_son_de_una_persona(nombre: str) -> None:
+    aceptados, rechazos = normalizar([pagina(1, [registro(nombre=nombre)])])
+
+    assert aceptados == []
+    assert "nombre" in rechazos[0].motivo
+
+
+def test_acepta_nombres_compuestos_y_con_parentesis() -> None:
+    for nombre in ("Narcissa Malfoy (née Black)", "G. Weasley", "Jo King"):
+        aceptados, _ = normalizar([pagina(1, [registro(nombre=nombre)])])
+
+        assert aceptados[0].nombre == nombre
 
 
 @pytest.mark.parametrize(
@@ -157,6 +213,30 @@ def test_slug_ocupado_por_otra_ficha_recibe_sufijo() -> None:
     )
 
     assert asignado.slug == f"harry-potter-{fuente.hex[:6]}"
+
+
+def test_el_slug_de_una_ficha_local_ocupada_recibe_sufijo() -> None:
+    fuente = uuid4()
+
+    (asignado,) = asignar_identificadores(
+        [personaje_importado(fuente_id=fuente, identificador=None, slug="harry-potter")],
+        slugs={"harry-potter": None},
+    )
+
+    assert asignado.slug == f"harry-potter-{fuente.hex[:6]}"
+
+
+def test_dos_fichas_del_mismo_lote_no_comparten_slug() -> None:
+    primera, segunda = uuid4(), uuid4()
+    fichas = [
+        personaje_importado(fuente_id=primera, identificador=None, slug="harry-potter"),
+        personaje_importado(fuente_id=segunda, identificador=None, slug="harry-potter"),
+    ]
+
+    asignadas = asignar_identificadores(fichas, slugs={"harry-potter": None})
+
+    assert len({ficha.slug for ficha in asignadas}) == 2
+    assert all(ficha.slug.startswith("harry-potter-") for ficha in asignadas)
 
 
 def test_el_slug_propio_no_se_renombra() -> None:

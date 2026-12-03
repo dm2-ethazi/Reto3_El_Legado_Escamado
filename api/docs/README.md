@@ -237,7 +237,9 @@ cd api
 ```
 
 El flujo es reproducible y auditable: descarga paginada con el JSON original y
-su huella, normalización con rechazos, CSV técnico que se relee y se valida, CSV
+su huella, normalización con rechazos que se queda sólo con los alumnos y
+docentes de Hogwarts (`Estudiante` o `Profesor`, descartando los registros que no
+son personas), CSV técnico que se relee y se valida, CSV
 público de cinco columnas, XML validado contra su XSD y guardado en BaseX,
 binario versionado firmado con HMAC y, sólo al final, `upsert` por `fuente_id` en
 una única transacción que confirma el lote. Un fallo de página o de escritura
@@ -275,7 +277,7 @@ OpenAPI.
 ```bash
 cd api
 
-.venv/Scripts/python.exe -m pytest                        # 226 pruebas con PostgreSQL y BaseX levantados
+.venv/Scripts/python.exe -m pytest                        # 238 pruebas con PostgreSQL y BaseX levantados
 .venv/Scripts/python.exe -m pytest -m "not integracion"    # lo que valida el hook de pre-push
 .venv/Scripts/python.exe -m pytest --cov=app --cov-fail-under=80
 .venv/Scripts/ruff.exe check .
@@ -348,7 +350,8 @@ en `127.0.0.1:5433` y BaseX 13 en `127.0.0.1:8081`, sobre una base aislada
 | Artefactos del lote | JSON de las dos páginas, CSV técnico, CSV público, `rechazos.csv`, `lote.xml` y `lote.anubin` |
 | BaseX | Base creada por la propia importación y documento `importaciones/<lote>.xml` validado contra el XSD |
 | Reimportación | Mismos 200 UUID, 200 fichas sin duplicados y versión 2 en todas |
-| `pytest` | `226 passed`, incluidas las de integración |
+| Catálogo completo en `anuario` | 55 páginas, 5 410 registros: 855 aceptados y 4 555 rechazos; 858 fichas (790 `Estudiante` y 68 `Profesor`) |
+| `pytest` | `238 passed`, incluidas las de integración |
 
 Detalle del flujo, del binario y del `upsert` en [importacion.md](importacion.md).
 

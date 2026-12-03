@@ -53,7 +53,7 @@ falla.
 | `name` | `nombre` | espacios colapsados, máximo 160; vacío ⇒ rechazo |
 | `slug` | `slug` | se usa si cumple `^[a-z0-9]+(-[a-z0-9]+)*$`; si no, se genera del nombre |
 | `house` | `casa` | se reduce a las cuatro casas; cualquier otro valor queda `NULL` |
-| `jobs[0]` | `rol` | máximo 40 caracteres |
+| `jobs` | `rol` | `Profesor` si algún oficio es de docencia; `Estudiante` en el resto |
 | `born` | `nacimiento_provisional` | texto tal cual llega, máximo 60 |
 | `nationality` | `nacionalidad_provisional` | texto tal cual, máximo 60 |
 | `alias_names` | `alias` | recortados y deduplicados sin tildes ni mayúsculas |
@@ -62,10 +62,31 @@ falla.
 PotterDB no publica descripción: el campo existe en el modelo y en el CSV, pero
 llega vacío y se rellena con las ediciones locales.
 
+### Qué entra en el catálogo
+
+El anuario recoge **alumnos y docentes de Hogwarts**, no las 5 410 fichas de
+PotterDB. Una ficha entra cuando:
+
+- tiene una de las cuatro casas (`house`), o
+- es docente (profesor, maestro, director, subdirector o jefe de casa) y su
+  oficio menciona Hogwarts, aunque no tenga casa.
+
+Y se rechaza cuando el `name` no es el de una persona: cifras (`2-Headed Baby`,
+`8-year-old Muggle girl`, `1980s Hogwarts Gobstones Tournament champion`),
+palabras de relleno (`Unidentified 2010s Ravenclaw Girl`,
+`Hufflepuff Wizard Duelling Champion`, `Cho Chang's friends`) o una sola letra.
+Los paréntesis se descartan antes de comprobar, así que
+`Narcissa Malfoy (née Black)` sigue siendo válido.
+
+El rol lo decide el oficio: **`Profesor`** si alguno es de docencia
+(`professor`, `teacher`, `headmaster`, `headmistress`, `master at`, `deputy head`,
+`lecturer`) y **`Estudiante`** en el resto.
+
 Los **rechazos** no interrumpen el lote: se escriben en `rechazos.csv` con su
 `fuente_id` y su motivo, y se cuentan en el lote. Se rechaza un registro sin
-nombre, sin UUID, sin `attributes` o repetido dentro del mismo lote
-(`fuente_id` duplicado).
+nombre, sin UUID, sin `attributes`, repetido dentro del mismo lote (`fuente_id`
+duplicado), que no sea alumno ni docente de Hogwarts o cuyo nombre no identifique
+a una persona.
 
 Los **UUID son estables**: si la ficha ya existía se conserva el suyo y, si es
 nueva, se deriva de `fuente_id` con `uuid5` y un espacio de nombres fijo
@@ -95,7 +116,7 @@ CSV público, exactamente cinco columnas:
 
 ```csv
 id,nombre,casa,rol,descripcion
-2b0c701a-cd8e-58ec-8b57-fabfff1d0ea9,1980s Hogwarts Gobstones Tournament champion,Hufflepuff,,
+2b0c701a-cd8e-58ec-8b57-fabfff1d0ea9,Harry James Potter,Gryffindor,Estudiante,
 ```
 
 Las tildes, las comillas, las comas y los saltos de línea se conservan: los
@@ -112,7 +133,7 @@ lo que se valida y se firma sea exactamente lo que quedó en disco:
     <nombre>Harry Potter</nombre>
     <slug>harry-potter</slug>
     <casa>Gryffindor</casa>
-    <rol>Student</rol>
+    <rol>Estudiante</rol>
     <alias><alias>The Boy Who Lived</alias></alias>
   </personaje>
 </personajes>
@@ -229,6 +250,25 @@ terminar:
 | `lotes` y `lote_paginas` | Huellas de páginas, CSV, XML y binario guardadas; dos páginas de 100 registros |
 | Reimportación del mismo lote | Mismos 200 `fuente_id`, **mismos UUID**, 200 fichas (sin duplicados) y versión 2 en todas |
 | CSV frente a base de datos | Los UUID del CSV técnico coinciden con los de PostgreSQL |
+
+### Ejecución completa en la base de desarrollo
+
+El **3 de diciembre de 2026** se importó el catálogo entero contra `anuario`,
+después de acotar la normalización a alumnos y docentes de Hogwarts:
+
+| Comprobación | Resultado |
+| --- | --- |
+| Descarga | 55 páginas, 5 410 registros |
+| Filtro | 855 aceptados y 4 555 rechazos con su motivo |
+| Fichas | 858 en total: 790 `Estudiante` y 68 `Profesor`, más las tres fichas locales |
+| Casas | Gryffindor 256, Slytherin 224, Hufflepuff 179, Ravenclaw 172 y 27 docentes sin casa |
+| Nombres | Ninguno con cifras ni con palabras de relleno (`Unidentified`, `Tournament`, `Champion`, `Quidditch`, `Baby`) |
+| Reimportación | El mismo lote vuelve a calcular los mismos UUID y no duplica fichas |
+
+La primera pasada falló con `UniqueViolation`: los slugs de las fichas locales
+(`fuente_id` nulo) se tomaban por libres y chocaban con los de PotterDB. Ahora un
+slug ocupado por una ficha local también recibe sufijo, y se añadió una prueba
+que lo cubre.
 
 ## 11. Fuera de alcance
 
