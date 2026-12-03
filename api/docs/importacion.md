@@ -260,7 +260,7 @@ después de acotar la normalización a alumnos y docentes de Hogwarts:
 | --- | --- |
 | Descarga | 55 páginas, 5 410 registros |
 | Filtro | 855 aceptados y 4 555 rechazos con su motivo |
-| Fichas | 858 en total: 790 `Estudiante` y 68 `Profesor`, más las tres fichas locales |
+| Fichas | 856 en total: 788 `Estudiante` y 68 `Profesor`, más la ficha local `Alves` |
 | Casas | Gryffindor 256, Slytherin 224, Hufflepuff 179, Ravenclaw 172 y 27 docentes sin casa |
 | Nombres | Ninguno con cifras ni con palabras de relleno (`Unidentified`, `Tournament`, `Champion`, `Quidditch`, `Baby`) |
 | Reimportación | El mismo lote vuelve a calcular los mismos UUID y no duplica fichas |

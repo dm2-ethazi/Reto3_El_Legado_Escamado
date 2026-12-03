@@ -351,7 +351,7 @@ en `127.0.0.1:5433` y BaseX 13 en `127.0.0.1:8081`, sobre una base aislada
 | Artefactos del lote | JSON de las dos páginas, CSV técnico, CSV público, `rechazos.csv`, `lote.xml` y `lote.anubin` |
 | BaseX | Base creada por la propia importación y documento `importaciones/<lote>.xml` validado contra el XSD |
 | Reimportación | Mismos 200 UUID, 200 fichas sin duplicados y versión 2 en todas |
-| Catálogo completo en `anuario` | 55 páginas, 5 410 registros: 855 aceptados y 4 555 rechazos; 858 fichas (790 `Estudiante` y 68 `Profesor`) |
+| Catálogo completo en `anuario` | 55 páginas, 5 410 registros: 855 aceptados y 4 555 rechazos; 856 fichas (788 `Estudiante` y 68 `Profesor`) |
 | `pytest` | `238 passed`, incluidas las de integración |
 
 Detalle del flujo, del binario y del `upsert` en [importacion.md](importacion.md).
