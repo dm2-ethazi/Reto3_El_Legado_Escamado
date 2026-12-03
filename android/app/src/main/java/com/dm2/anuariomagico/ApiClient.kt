@@ -8,6 +8,9 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** Fallo HTTP con su código, para separar un 404 de un fallo de red. */
+class ErrorHttp(val codigo: Int, mensaje: String) : IOException(mensaje)
+
 /** Una página del listado, con el total real de coincidencias. */
 data class PaginaPersonajes(
     val items: List<Personaje>,
@@ -130,7 +133,7 @@ object ApiClient {
             val flujo = if (codigo in 200..299) conexion.inputStream else conexion.errorStream
             val cuerpo = flujo?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (codigo !in 200..299 && codigo !in codigosAceptados) {
-                throw IOException(mensajeError(codigo, cuerpo))
+                throw ErrorHttp(codigo, mensajeError(codigo, cuerpo))
             }
             return cuerpo
         } finally {

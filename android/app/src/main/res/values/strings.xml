@@ -81,6 +81,7 @@
     <string name="ficha_loading">Cargando la ficha completa…</string>
     <string name="ficha_error_body">No se pudo cargar la ficha. Comprueba que FastAPI responde en %1$s</string>
     <string name="ficha_retry">Reintentar</string>
+    <string name="ficha_not_found_body">Ese identificador no existe en la API. Vuelve al listado y elige otro alumno.</string>
     <string name="ficha_source">Ficha completa obtenida de GET /api/v1/personajes/{identificador}.</string>
     <!-- Listado paginado -->
     <string name="alumnado_count">Mostrando %1$d de %2$d</string>

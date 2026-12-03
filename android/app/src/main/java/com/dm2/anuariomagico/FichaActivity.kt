@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
  */
 class FichaActivity : BaseScreen() {
 
-    private enum class Estado { CARGANDO, LISTA, ERROR }
+    private enum class Estado { CARGANDO, LISTA, VACIO, ERROR }
 
     companion object {
         private const val EXTRA_ID = "ficha_id"
@@ -137,11 +137,17 @@ class FichaActivity : BaseScreen() {
                     pintarDetalle(it)
                     mostrar(Estado.LISTA)
                 }.onFailure { fallo ->
-                    fichaError.text = listOfNotNull(
-                        fallo.message,
-                        getString(R.string.ficha_error_body, Ajustes.apiUrl(this))
-                    ).joinToString("\n")
-                    mostrar(Estado.ERROR)
+                    // Un 404 es un identificador que no existe, no un fallo de red.
+                    if (fallo is ErrorHttp && fallo.codigo == 404) {
+                        fichaError.text = getString(R.string.ficha_not_found_body)
+                        mostrar(Estado.VACIO)
+                    } else {
+                        fichaError.text = listOfNotNull(
+                            fallo.message,
+                            getString(R.string.ficha_error_body, Ajustes.apiUrl(this))
+                        ).joinToString("\n")
+                        mostrar(Estado.ERROR)
+                    }
                 }
             }
         }.start()
@@ -220,9 +226,14 @@ class FichaActivity : BaseScreen() {
 
     private fun mostrar(estado: Estado) {
         val cargandoAhora = estado == Estado.CARGANDO
+        val conAviso = estado == Estado.ERROR || estado == Estado.VACIO
         cargando.visibility = if (cargandoAhora) View.VISIBLE else View.GONE
         puntos.visibility = if (cargandoAhora) View.VISIBLE else View.GONE
-        fichaError.visibility = if (estado == Estado.ERROR) View.VISIBLE else View.GONE
+        fichaError.visibility = if (conAviso) View.VISIBLE else View.GONE
+        fichaError.setTextColor(
+            getColor(if (estado == Estado.VACIO) R.color.magic_taupe else R.color.magic_error)
+        )
+        // Reintentar solo sirve si la consulta falló, no si el personaje no existe.
         fichaReintentar.visibility = if (estado == Estado.ERROR) View.VISIBLE else View.GONE
         if (cargandoAhora) bloqueMedios.visibility = View.GONE
     }
