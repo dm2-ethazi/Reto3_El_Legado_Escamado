@@ -32,8 +32,8 @@ object ApiClient {
 
     private const val TIEMPO_LIMITE_MS = 8_000
 
-    /** La API admite hasta 100 fichas por página; con 50 se pagina más fino. */
-    const val TAMANO_PAGINA = 50
+    /** La API admite hasta 100 fichas por página; con 20 se pagina más fino. */
+    const val TAMANO_PAGINA = 20
 
     /** La API no acepta nombre y alias a la vez: se piden por separado. */
     private val CAMPOS_BUSQUEDA = listOf("nombre", "alias")
