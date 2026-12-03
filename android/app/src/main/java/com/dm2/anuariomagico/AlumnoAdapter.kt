@@ -24,6 +24,14 @@ class AlumnoAdapter(
         notifyDataSetChanged()
     }
 
+    /** Añade la página siguiente sin repintar las filas que ya estaban. */
+    fun agregar(lista: List<Personaje>) {
+        if (lista.isEmpty()) return
+        val desde = alumnos.size
+        alumnos.addAll(lista)
+        notifyItemRangeInserted(desde, lista.size)
+    }
+
     override fun getItemCount(): Int = alumnos.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Fila {
