@@ -149,7 +149,7 @@ los routers se prueban sin arrancar PostgreSQL ni BaseX.
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| GET | `/api/v1/personajes` | Listado con `q`, `casa`, `rol`, `especie`, `alias`, `page` y `size` |
+| GET | `/api/v1/personajes` | Listado con `nombre`, `casa`, `rol`, `especie`, `alias`, `page` y `size` |
 | GET | `/api/v1/personajes/{id}` | Ficha completa combinada con BaseX |
 | POST | `/api/v1/personajes` | Alta; 201 con `Location` y `ETag` |
 | PUT | `/api/v1/personajes/{id}` | Reemplazo completo de la ficha |
@@ -176,12 +176,14 @@ comprobación.
 se escribe como una lista más, igual que `nacionalidad`: se recortan los
 espacios, se rechazan vacíos y duplicados que solo cambian mayúsculas o tildes.
 
-`q` busca coincidencia parcial en el nombre **y** en los alias sin distinguir
-tildes ni mayúsculas (`q=nino` encuentra `El niño que vivió`), y `alias` filtra
-por un alias concreto con la misma tolerancia. En PostgreSQL se resuelve con
-`unaccent(lower(...))`; el doble en memoria usa `normalizar_texto`, que aplica la
-misma regla, para que las pruebas de contrato y las de integración coincidan.
-Un personaje puede quedar localizable por cualquiera de sus alias.
+`nombre` busca coincidencia parcial en el nombre y `alias` la busca en los
+alias, ambos sin distinguir tildes ni mayúsculas (`nombre=drac` encuentra
+`Draco Lucius Malfoy` y `alias=nino` encuentra `El niño que vivió`). Son
+filtros independientes que se combinan con AND: uno no busca en el campo del
+otro. En PostgreSQL se resuelven con `unaccent(lower(...))` y `LIKE`; el doble en
+memoria usa `normalizar_texto`, que aplica la misma regla, para que las pruebas
+de contrato y las de integración coincidan. Un personaje puede quedar
+localizable por cualquiera de sus alias.
 
 ## 6. Verificación
 
@@ -199,8 +201,16 @@ listado, filtros, ficha combinada, 404, 422 y OpenAPI sin conexiones. Las de
 integración (`tests/integracion/`) usan PostgreSQL y BaseX reales y se omiten si
 los servicios no están levantados.
 
-## 7. Fuera de alcance
+## 7. Importación (R3-15)
+
+Las entidades `Lote`, `RecuentoLote`, `PaginaDescargada`, `PersonajeImportado`,
+`Rechazo` y `Sincronizacion` viven en `app/models/sincronizacion.py`, y
+`RepositorioImportacionPostgreSQL` en `app/repositories/importacion.py` con el
+`upsert` por `fuente_id` que conserva los cambios locales. El servicio está en
+`app/services/importacion.py` y el flujo completo —PotterDB, CSV, XML, binario
+con HMAC y PostgreSQL— se documenta en [importacion.md](importacion.md).
+
+## 8. Fuera de alcance
 
 - Tabla y endpoints de multimedia: R3-17.
 - Endpoints de complementos XML y coordinación con PostgreSQL: R3-20 y R3-21.
-- Entidad `Sincronizacion`, `upsert_lote` y los repositorios de importación: R3-15.

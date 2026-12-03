@@ -84,13 +84,12 @@ class RepositorioPersonajesMemoria:
 
     @staticmethod
     def _coincide(personaje: Personaje, filtros: FiltrosPersonajes) -> bool:
-        if filtros.q is not None:
-            buscado = normalizar_texto(filtros.q)
-            textos = (personaje.nombre, *personaje.alias)
-            if not any(buscado in normalizar_texto(texto) for texto in textos):
-                return False
+        if filtros.nombre is not None and (
+            normalizar_texto(filtros.nombre) not in normalizar_texto(personaje.nombre)
+        ):
+            return False
         if filtros.alias is not None and not any(
-            normalizar_texto(filtros.alias) == normalizar_texto(valor) for valor in personaje.alias
+            normalizar_texto(filtros.alias) in normalizar_texto(valor) for valor in personaje.alias
         ):
             return False
         if filtros.casa is not None and (

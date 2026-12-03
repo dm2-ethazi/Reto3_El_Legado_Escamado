@@ -4,8 +4,9 @@ API REST del Reto 03, equipo **El Legado Escamado** (Iván Alonso, Kenneth Álva
 Henri Tejada). Es el núcleo común que consumen la aplicación de escritorio
 (JavaFX), la móvil (Android) y el escenario 3D (Unity).
 
-- **Estado:** versión 0.1.0, CRUD de personajes completo; importación PotterDB,
-  multimedia y complementos XML pendientes (ver [estado](#8-estado-del-proyecto)).
+- **Estado:** versión 0.1.0, CRUD de personajes e importación de PotterDB
+  completos; multimedia y complementos XML pendientes (ver
+  [estado](#8-estado-del-proyecto)).
 - **Integración continua:** `.github/workflows/ci-backend.yml` (Ruff, pytest con
   cobertura mínima del 80 % y arranque de la API).
 - **Prefijo de las rutas funcionales:** `/api/v1`
@@ -90,11 +91,11 @@ estén sanos antes de arrancar). Los datos viven en los volúmenes
 
 | Parámetro | Efecto |
 | --- | --- |
-| `q` | Coincidencia parcial en **nombre y alias**, sin distinguir tildes ni mayúsculas (`q=nino` encuentra `El niño que vivió`) |
+| `nombre` | Coincidencia parcial en el **nombre**, sin distinguir tildes ni mayúsculas (`nombre=drac` encuentra `Draco Lucius Malfoy`) |
 | `casa` | `Gryffindor`, `Hufflepuff`, `Ravenclaw` o `Slytherin` |
 | `rol` | Rol del personaje (profesor, estudiante…) |
 | `especie` | Especie del personaje |
-| `alias` | Alias concreto, con la misma tolerancia a tildes y mayúsculas |
+| `alias` | Coincidencia parcial en los **alias**, con la misma tolerancia (`alias=nino` encuentra `El niño que vivió`) |
 | `page` / `size` | Paginación; la respuesta añade `total` y `total_pages` |
 
 El listado devuelve `PersonajeResumen` (sin descripción ni alias); la ficha
@@ -182,6 +183,7 @@ api/
 │   ├── repositories/ # PostgreSQL y BaseX
 │   ├── routers/      # health y personajes
 │   ├── schemas/      # contrato HTTP
+│   ├── importacion/  # PotterDB, CSV del lote, XML y binario firmado
 │   ├── services/     # lógica de aplicación
 │   ├── xml/          # validación XSD y XQuery de complementos
 │   ├── main.py       # creación de la aplicación FastAPI
@@ -206,6 +208,7 @@ el servicio `migraciones` de Compose) y registradas en `migraciones_aplicadas`:
 | 001 | `001_esquema_inicial.sql` | `casas`, `personajes`, `nacionalidades_confirmadas`, tipo compuesto `tipo_ubicacion` y triggers de valores provisionales |
 | 002 | `002_casas_iniciales.sql` | Las cuatro casas |
 | 003 | `003_alias_busqueda_sin_tildes.sql` | Extensión `unaccent` y tabla `alias_personajes` |
+| 004 | `004_importacion_lotes.sql` | `lotes`, `lote_paginas` y `sincronizaciones` de la importación (R3-15) |
 
 La suma de control se calcula sobre el contenido con saltos de línea LF, de modo
 que el mismo fichero produce la misma huella en un clon Windows (CRLF) y en
@@ -224,10 +227,27 @@ complemento. Ver [basex.md](basex.md).
 
 ### PotterDB
 
-La importación externa **todavía no está implementada** (R3-15). Ya existen los
-ajustes `POTTERDB_URL`, `POTTERDB_TIMEOUT` y `POTTERDB_REINTENTOS`, y el esquema
-tiene preparadas las columnas `fuente_id`, `fechanac_provisional` y
-`nacionalidad_provisional`. Hasta entonces las fichas se crean por la API.
+La importación está implementada y se lanza por línea de órdenes, como las
+migraciones:
+
+```bash
+cd api
+.venv/Scripts/python.exe -m app.importacion.cli --maximo-paginas 2   # prueba
+.venv/Scripts/python.exe -m app.importacion.cli                      # completa
+```
+
+El flujo es reproducible y auditable: descarga paginada con el JSON original y
+su huella, normalización con rechazos que se queda sólo con los alumnos y
+docentes de Hogwarts (`Estudiante` o `Profesor`, descartando los registros que no
+son personas), CSV técnico que se relee y se valida, CSV
+público de cinco columnas, XML validado contra su XSD y guardado en BaseX,
+binario versionado firmado con HMAC y, sólo al final, `upsert` por `fuente_id` en
+una única transacción que confirma el lote. Un fallo de página o de escritura
+deja el lote en `fallido` y no escribe ninguna ficha. `CLAVE_HMAC` es obligatoria.
+
+Los artefactos quedan en `storage/importaciones/<lote>/` y el estado y las
+huellas en las tablas `lotes`, `lote_paginas` y `sincronizaciones`. Detalles en
+[importacion.md](importacion.md).
 
 ## 6. Configuración
 
@@ -257,7 +277,7 @@ OpenAPI.
 ```bash
 cd api
 
-.venv/Scripts/python.exe -m pytest                        # 146 pruebas con PostgreSQL y BaseX levantados
+.venv/Scripts/python.exe -m pytest                        # 238 pruebas con PostgreSQL y BaseX levantados
 .venv/Scripts/python.exe -m pytest -m "not integracion"    # lo que valida el hook de pre-push
 .venv/Scripts/python.exe -m pytest --cov=app --cov-fail-under=80
 .venv/Scripts/ruff.exe check .
@@ -266,9 +286,9 @@ cd api
 
 | Grupo | Qué cubre |
 | --- | --- |
-| `tests/unit/` | Reglas de dominio: casa, slug, GPS, fechas, nacionalidades, alias, multimedia (60 s aceptados, 61 rechazados) y la diferencia PUT/PATCH con repositorios en memoria |
+| `tests/unit/` | Reglas de dominio: casa, slug, GPS, fechas, nacionalidades, alias, multimedia (60 s aceptados, 61 rechazados), la diferencia PUT/PATCH con repositorios en memoria e importación (paginación, reintentos, ciclos, CSV, HMAC y lotes fallidos) |
 | `tests/contract/` | Listado, filtros, ficha combinada, `ETag`/`If-Match`, 404, 409, 422 y OpenAPI, sin conexiones reales |
-| `tests/integracion/` | PostgreSQL y BaseX reales: migraciones, SQL, `unaccent`, XSD y persistencia |
+| `tests/integracion/` | PostgreSQL y BaseX reales: migraciones, SQL, `unaccent`, XSD, persistencia y el `upsert` de la importación |
 
 Las de integración necesitan los contenedores levantados y se omiten si no lo
 están; se ejecutan con `pytest -m integracion` o con la suite completa cuando
@@ -289,7 +309,7 @@ psycopg no admite el `ProactorEventLoop`.
 | R3-03 | GitHub Actions con Ruff, pytest y validación de PR | Fusionado en `api` (PR #35) |
 | R3-12 | CRUD, filtros, alias y paginación | Fusionado en `api` (PR #36) |
 | R3-14 | Contrato HTTP completo y ampliación de CI/CD | Pendiente |
-| R3-15 | Importación PotterDB, CSV, BaseX, binario y PostgreSQL | Pendiente |
+| R3-15 | Importación PotterDB, CSV, BaseX, binario y PostgreSQL | Implementado en `feature/importacion-potterdb-api` |
 | R3-17 | Subida y lectura de medios | Pendiente |
 | R3-20 / R3-21 | Endpoints XML y coordinación PostgreSQL–BaseX | Pendiente |
 
@@ -306,17 +326,35 @@ escuchando en `0.0.0.0:8000` mediante `python -m app.servidor`.
 | `/docs`, `/redoc`, `/openapi.json` | `200` |
 | `GET /api/v1/personajes` | `200`; 3 fichas, `page=1`, `size=5`, `total_pages=1` |
 | `GET /api/v1/personajes/{id}` | `200` con `ETag: "1"`, `magia: null`, `multimedia` vacía y `X-Request-ID` |
-| `q=drac` y `q=DRAC` | `200` y 1 coincidencia en ambos casos |
+| `nombre=drac` y `nombre=DRAC` | `200` y 1 coincidencia en ambos casos |
+| `alias=SQUIB` | `200` y 1 coincidencia (el alias se busca de forma parcial) |
 | `POST /api/v1/personajes` | `201` con `Location` y `ETag: "1"` |
 | `PATCH` con `If-Match` obsoleto / no numérico | `409 CONFLICTO_DATOS` / `400 DATOS_INVALIDOS` |
 | `PATCH` con `If-Match` correcto | `200` y `ETag` incrementado a `"2"` |
 | `PUT …/ubicacion` | `200` con el GPS; coordenadas fuera de rango `422`; cuerpo `null` deja `ubicacion_muggle` en `null`; sin cuerpo `422` |
 | `DELETE` y `GET` posterior | `204` y después `404 PERSONAJE_NO_ENCONTRADO` |
 | `pytest` | `146 passed`, incluidas las de integración |
-| `ruff check` / `ruff format --check` | sin errores / 65 ficheros correctos |
+| `ruff check` / `ruff format --check` | sin errores / formato correcto |
 
 Las fichas de prueba creadas durante la comprobación se borraron al terminar, así
 que la base vuelve a tener sus 3 personajes de ejemplo.
+
+### Importación de PotterDB (R3-15)
+
+Comprobada el **3 de diciembre de 2026** contra PotterDB real, con PostgreSQL 16
+en `127.0.0.1:5433` y BaseX 13 en `127.0.0.1:8081`, sobre una base aislada
+(`anuario_importacion`) que se borró al terminar:
+
+| Comprobación | Resultado |
+| --- | --- |
+| `python -m app.importacion.cli --maximo-paginas 2` | Lote `completado`: 2 páginas, 200 registros, 200 aceptados, 0 rechazos |
+| Artefactos del lote | JSON de las dos páginas, CSV técnico, CSV público, `rechazos.csv`, `lote.xml` y `lote.anubin` |
+| BaseX | Base creada por la propia importación y documento `importaciones/<lote>.xml` validado contra el XSD |
+| Reimportación | Mismos 200 UUID, 200 fichas sin duplicados y versión 2 en todas |
+| Catálogo completo en `anuario` | 55 páginas, 5 410 registros: 855 aceptados y 4 555 rechazos; 856 fichas (788 `Estudiante` y 68 `Profesor`) |
+| `pytest` | `238 passed`, incluidas las de integración |
+
+Detalle del flujo, del binario y del `upsert` en [importacion.md](importacion.md).
 
 ## 10. Documentación relacionada
 
@@ -325,6 +363,7 @@ que la base vuelve a tener sus 3 personajes de ejemplo.
 | [dominio.md](dominio.md) | Capas, entidades, esquemas, repositorios y contrato de los endpoints |
 | [postgresql.md](postgresql.md) | Migraciones, tablas, restricciones, tipo GPS y consultas de prueba |
 | [basex.md](basex.md) | Base, XSD, XQuery, adaptador y persistencia de los complementos |
+| [importacion.md](importacion.md) | Flujo de la importación: PotterDB, CSV, XML, binario firmado y upsert |
 | [ci-backend.md](../../docs/ci-backend.md) | Workflow `ci-backend.yml`, hooks de pre-commit y pre-push, y validaciones del backend |
 
 ## 11. Convenciones de trabajo

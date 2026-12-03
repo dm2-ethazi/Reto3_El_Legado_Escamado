@@ -36,8 +36,10 @@ def test_listado_devuelve_paginacion_y_resumen(cliente_con_personajes: TestClien
 def test_listado_filtra_por_nombre_casa_rol_y_especie(
     cliente_con_personajes: TestClient,
 ) -> None:
-    assert cliente_con_personajes.get("/api/v1/personajes?q=harry").json()["total"] == 1
-    assert cliente_con_personajes.get("/api/v1/personajes?q=zzz").json()["total"] == 0
+    assert cliente_con_personajes.get("/api/v1/personajes?nombre=harry").json()["total"] == 1
+    assert cliente_con_personajes.get("/api/v1/personajes?nombre=zzz").json()["total"] == 0
+    assert cliente_con_personajes.get("/api/v1/personajes?alias=nino").json()["total"] == 1
+    assert cliente_con_personajes.get("/api/v1/personajes?alias=zzz").json()["total"] == 0
     assert cliente_con_personajes.get("/api/v1/personajes?casa=Gryffindor").json()["total"] == 1
     assert cliente_con_personajes.get("/api/v1/personajes?rol=estudiante").json()["total"] == 1
     assert cliente_con_personajes.get("/api/v1/personajes?especie=HUMANO").json()["total"] == 1
@@ -119,6 +121,20 @@ def test_openapi_publica_las_rutas_de_personajes(
     assert "/api/v1/personajes/{identificador}" in esquema["paths"]
     assert esquema["paths"]["/api/v1/personajes"]["get"]["tags"] == ["Personajes"]
 
+    parametros = esquema["paths"]["/api/v1/personajes"]["get"]["parameters"]
+
+    assert [parametro["name"] for parametro in parametros] == [
+        "nombre",
+        "casa",
+        "rol",
+        "especie",
+        "alias",
+        "page",
+        "size",
+    ]
+    assert "parcial" in parametros[0]["description"]
+    assert "parcial" in parametros[4]["description"]
+
 
 def test_openapi_publica_las_mutaciones(cliente_con_personajes: TestClient) -> None:
     rutas = cliente_con_personajes.get("/openapi.json").json()["paths"]
@@ -129,8 +145,8 @@ def test_openapi_publica_las_mutaciones(cliente_con_personajes: TestClient) -> N
 
 
 def test_listado_busca_en_alias_y_sin_tildes(cliente_con_personajes: TestClient) -> None:
-    por_nombre = cliente_con_personajes.get("/api/v1/personajes", params={"q": "HARRY"})
-    por_alias = cliente_con_personajes.get("/api/v1/personajes", params={"q": "nino"})
+    por_nombre = cliente_con_personajes.get("/api/v1/personajes", params={"nombre": "HARRY"})
+    por_alias = cliente_con_personajes.get("/api/v1/personajes", params={"alias": "nino"})
     filtrado = cliente_con_personajes.get(
         "/api/v1/personajes", params={"alias": "el nino que vivio"}
     )
@@ -322,7 +338,7 @@ def test_listado_combina_filtros(
     respuesta = cliente.get(
         ruta,
         params={
-            "q": "nino",
+            "alias": "nino",
             "casa": "Gryffindor",
             "rol": "estudiante",
             "especie": "HUMANO",
@@ -340,7 +356,7 @@ def test_listado_combina_filtros(
     vacia = cliente.get(
         ruta,
         params={
-            "q": "nino",
+            "alias": "nino",
             "casa": "Gryffindor",
             "rol": "Profesor",
         },
