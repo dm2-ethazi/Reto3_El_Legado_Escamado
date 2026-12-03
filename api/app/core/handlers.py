@@ -10,7 +10,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as HTTPExceptionStarlette
 
-from app.core.contexto import obtener_identificador_peticion
+from app.core.contexto import (
+    establecer_identificador_peticion,
+    normalizar_identificador_peticion,
+    obtener_identificador_peticion,
+    restablecer_identificador_peticion,
+)
 from app.core.exceptions import AnuarioException
 
 logger = logging.getLogger(__name__)
@@ -114,10 +119,31 @@ async def manejar_http(_: Request, exc: HTTPExceptionStarlette) -> JSONResponse:
     )
 
 
-async def manejar_inesperada(_: Request, exc: Exception) -> JSONResponse:
-    """Oculta los detalles técnicos de los fallos no controlados."""
-    logger.exception("Error no controlado: %s", type(exc).__name__)
-    return _respuesta_error(500, "ERROR_INTERNO", _MENSAJES_POR_ESTADO[500])
+async def manejar_inesperada(peticion: Request, exc: Exception) -> JSONResponse:
+    """Oculta los detalles técnicos y conserva la trazabilidad."""
+
+    identificador = getattr(peticion.state, "request_id", None)
+
+    if identificador is None:
+        identificador = normalizar_identificador_peticion(
+            peticion.headers.get(CABECERA_IDENTIFICADOR_PETICION)
+        )
+
+    token = establecer_identificador_peticion(identificador)
+
+    try:
+        logger.exception("Error no controlado: %s", type(exc).__name__)
+
+        return _respuesta_error(
+            500,
+            "ERROR_INTERNO",
+            _MENSAJES_POR_ESTADO[500],
+            cabeceras={
+                CABECERA_IDENTIFICADOR_PETICION: identificador,
+            },
+        )
+    finally:
+        restablecer_identificador_peticion(token)
 
 
 def registrar_manejadores_excepciones(aplicacion: FastAPI) -> None:

@@ -245,3 +245,306 @@ def test_eliminar_inexistente_devuelve_404(cliente_con_personajes: TestClient) -
 
     assert respuesta.status_code == 404
     assert respuesta.json()["error"] == "PERSONAJE_NO_ENCONTRADO"
+
+
+def test_paginacion_con_varios_personajes(
+    cliente_con_personajes: TestClient,
+) -> None:
+    cliente = cliente_con_personajes
+    ruta = "/api/v1/personajes"
+
+    for nombre in (
+        "Albus Dumbledore",
+        "Luna Lovegood",
+        "Minerva McGonagall",
+    ):
+        respuesta = cliente.post(ruta, json={"nombre": nombre})
+        assert respuesta.status_code == 201
+
+    primera = cliente.get(ruta, params={"page": 1, "size": 2})
+    segunda = cliente.get(ruta, params={"page": 2, "size": 2})
+    tercera = cliente.get(ruta, params={"page": 3, "size": 2})
+
+    assert primera.status_code == 200
+    assert segunda.status_code == 200
+    assert tercera.status_code == 200
+
+    pagina_1 = primera.json()
+    pagina_2 = segunda.json()
+    pagina_3 = tercera.json()
+
+    assert pagina_1["total"] == 4
+    assert pagina_1["total_pages"] == 2
+    assert pagina_1["page"] == 1
+    assert pagina_1["size"] == 2
+
+    assert pagina_2["total"] == 4
+    assert pagina_2["page"] == 2
+
+    assert len(pagina_1["items"]) == 2
+    assert len(pagina_2["items"]) == 2
+    assert pagina_3["items"] == []
+    assert pagina_3["total"] == 4
+
+    nombres = [item["nombre"] for item in pagina_1["items"] + pagina_2["items"]]
+
+    assert nombres == [
+        "Albus Dumbledore",
+        "Harry Potter",
+        "Luna Lovegood",
+        "Minerva McGonagall",
+    ]
+
+    ids = {item["id"] for item in pagina_1["items"] + pagina_2["items"]}
+
+    assert len(ids) == 4
+
+
+def test_listado_combina_filtros(
+    cliente_con_personajes: TestClient,
+) -> None:
+    cliente = cliente_con_personajes
+    ruta = "/api/v1/personajes"
+
+    alta = cliente.post(
+        ruta,
+        json={
+            "nombre": "Alumno de prueba",
+            "casa": "Ravenclaw",
+            "rol": "Estudiante",
+            "especie": "Humano",
+            "alias": ["Niño de prueba"],
+        },
+    )
+
+    assert alta.status_code == 201
+
+    respuesta = cliente.get(
+        ruta,
+        params={
+            "q": "nino",
+            "casa": "Gryffindor",
+            "rol": "estudiante",
+            "especie": "HUMANO",
+        },
+    )
+
+    assert respuesta.status_code == 200
+
+    cuerpo = respuesta.json()
+
+    assert cuerpo["total"] == 1
+    assert len(cuerpo["items"]) == 1
+    assert cuerpo["items"][0]["id"] == str(ID_PERSONAJE)
+
+    vacia = cliente.get(
+        ruta,
+        params={
+            "q": "nino",
+            "casa": "Gryffindor",
+            "rol": "Profesor",
+        },
+    )
+
+    assert vacia.status_code == 200
+    assert vacia.json()["total"] == 0
+    assert vacia.json()["items"] == []
+
+
+def test_patch_conserva_los_datos_no_modificados(
+    cliente_con_personajes: TestClient,
+) -> None:
+    cliente = cliente_con_personajes
+    ruta = f"/api/v1/personajes/{ID_PERSONAJE}"
+
+    anterior = cliente.get(ruta)
+
+    assert anterior.status_code == 200
+
+    respuesta = cliente.patch(
+        ruta,
+        json={"casa": "Ravenclaw"},
+        headers={"If-Match": anterior.headers["ETag"]},
+    )
+
+    assert respuesta.status_code == 200
+
+    original = anterior.json()
+    actualizado = respuesta.json()
+
+    assert actualizado["casa"] == "Ravenclaw"
+    assert actualizado["version"] == original["version"] + 1
+
+    campos_conservados = (
+        "id",
+        "nombre",
+        "slug",
+        "rol",
+        "descripcion",
+        "nacimiento",
+        "nacimiento_provisional",
+        "nacionalidad",
+        "nacionalidad_provisional",
+        "alias",
+        "especie",
+        "genero",
+        "imagen_url",
+        "ubicacion_muggle",
+        "magia",
+        "multimedia",
+    )
+
+    for campo in campos_conservados:
+        assert actualizado[campo] == original[campo]
+
+    consulta = cliente.get(ruta)
+
+    assert consulta.status_code == 200
+    assert consulta.json()["casa"] == "Ravenclaw"
+    assert consulta.headers["ETag"] == respuesta.headers["ETag"]
+
+
+def test_alta_rechaza_datos_invalidos(
+    cliente_con_personajes: TestClient,
+) -> None:
+    cliente = cliente_con_personajes
+    ruta = "/api/v1/personajes"
+
+    casos_invalidos = [
+        {"nombre": "Prueba", "casa": "Casa inexistente"},
+        {"nombre": "Prueba", "nacimiento": "fecha incorrecta"},
+        {"nombre": "Prueba", "nacionalidad": "britanica"},
+        {"nombre": "Prueba", "especie": "A" * 61},
+        {"nombre": "Prueba", "campo_desconocido": True},
+        {"nombre": ""},
+    ]
+
+    for datos in casos_invalidos:
+        respuesta = cliente.post(ruta, json=datos)
+
+        assert respuesta.status_code == 422
+
+        cuerpo = respuesta.json()
+
+        assert set(cuerpo) == {"status", "error", "message", "request_id"}
+
+        assert cuerpo["status"] == 422
+        assert cuerpo["error"] == "ERROR_VALIDACION"
+        assert cuerpo["request_id"] == respuesta.headers["X-Request-ID"]
+
+    assert cliente.get(ruta).json()["total"] == 1
+
+
+def test_patch_permite_borrar_campos_opcionales(
+    cliente_con_personajes: TestClient,
+) -> None:
+    cliente = cliente_con_personajes
+    ruta = f"/api/v1/personajes/{ID_PERSONAJE}"
+
+    anterior = cliente.get(ruta)
+
+    assert anterior.status_code == 200
+    assert anterior.json()["especie"] == "Humano"
+
+    respuesta = cliente.patch(
+        ruta,
+        json={
+            "especie": None,
+            "nacionalidad": [],
+        },
+        headers={"If-Match": anterior.headers["ETag"]},
+    )
+
+    assert respuesta.status_code == 200
+
+    cuerpo = respuesta.json()
+
+    assert cuerpo["especie"] is None
+    assert cuerpo["nacionalidad"] == []
+    assert cuerpo["nombre"] == anterior.json()["nombre"]
+    assert cuerpo["alias"] == anterior.json()["alias"]
+
+    consulta = cliente.get(ruta)
+
+    assert consulta.status_code == 200
+    assert consulta.json()["especie"] is None
+    assert consulta.json()["nacionalidad"] == []
+
+
+def test_conflicto_de_version_no_modifica_personaje(
+    cliente_con_personajes: TestClient,
+) -> None:
+    cliente = cliente_con_personajes
+    ruta = f"/api/v1/personajes/{ID_PERSONAJE}"
+
+    anterior = cliente.get(ruta)
+
+    assert anterior.status_code == 200
+
+    respuesta = cliente.patch(
+        ruta,
+        json={"casa": "Slytherin"},
+        headers={"If-Match": '"999"'},
+    )
+
+    assert respuesta.status_code == 409
+
+    cuerpo = respuesta.json()
+
+    assert cuerpo["status"] == 409
+    assert cuerpo["error"] == "CONFLICTO_DATOS"
+    assert cuerpo["request_id"] == respuesta.headers["X-Request-ID"]
+
+    posterior = cliente.get(ruta)
+
+    assert posterior.status_code == 200
+    assert posterior.json() == anterior.json()
+    assert posterior.headers["ETag"] == anterior.headers["ETag"]
+
+
+def test_ubicacion_rechaza_datos_invalidos(
+    cliente_con_personajes: TestClient,
+) -> None:
+    cliente = cliente_con_personajes
+    ruta = f"/api/v1/personajes/{ID_PERSONAJE}"
+
+    anterior = cliente.get(ruta)
+
+    assert anterior.status_code == 200
+
+    casos_invalidos = [
+        {
+            "nombre_lugar": "Prueba",
+            "latitud": 91,
+            "longitud": 10,
+        },
+        {
+            "nombre_lugar": "Prueba",
+            "latitud": 10,
+            "longitud": 181,
+        },
+        {
+            "nombre_lugar": "",
+            "latitud": 10,
+            "longitud": 10,
+        },
+        {
+            "nombre_lugar": "Prueba",
+            "latitud": "incorrecta",
+            "longitud": 10,
+        },
+    ]
+
+    for datos in casos_invalidos:
+        respuesta = cliente.put(
+            f"{ruta}/ubicacion",
+            json=datos,
+        )
+
+        assert respuesta.status_code == 422
+        assert respuesta.json()["error"] == "ERROR_VALIDACION"
+
+    posterior = cliente.get(ruta)
+
+    assert posterior.status_code == 200
+    assert posterior.json() == anterior.json()
