@@ -20,6 +20,12 @@ object ApiClient {
 
     private const val TIEMPO_LIMITE_MS = 8_000
 
+    /** La API admite hasta 100 fichas por página; con menos hay que pedir muchas más. */
+    private const val TAMANO_PAGINA = 100
+
+    /** Tope de seguridad por si la API devolviera un `total_pages` absurdo. */
+    private const val MAXIMO_PAGINAS = 200
+
     /**
      * health responde 503 cuando uno de sus servicios dependientes está caído,
      * pero el cuerpo sigue describiendo el estado: se acepta para mostrarlo.
@@ -39,9 +45,35 @@ object ApiClient {
     fun salud(contexto: Context): Salud =
         Salud.interpretar(get(urlSalud(contexto), codigosAceptados = ACEPTA_PARCIAL))
 
-    fun listado(contexto: Context, pagina: Int = 1, tamano: Int = 100): List<Personaje> {
-        val url = "${urlPersonajes(contexto)}?page=$pagina&page_size=$tamano"
-        return interpretarPersonajes(get(url))
+    /**
+     * Listado completo: recorre todas las páginas de la API y las une. La API
+     * pagina con `page`/`size` y devuelve `total_pages`; antes se pedía
+     * `page_size`, que la API ignora, así que solo llegaba la primera página.
+     */
+    fun listado(contexto: Context): List<Personaje> {
+        val salida = ArrayList<Personaje>()
+        var pagina = 1
+        var paginas = 1
+
+        while (pagina <= paginas && pagina <= MAXIMO_PAGINAS) {
+            val cuerpo = get(urlPagina(contexto, pagina))
+            val recibidos = interpretarPersonajes(cuerpo)
+            if (recibidos.isEmpty()) break
+            salida += recibidos
+            paginas = paginasDe(cuerpo) ?: if (recibidos.size >= TAMANO_PAGINA) pagina + 1 else pagina
+            pagina++
+        }
+        return salida
+    }
+
+    private fun urlPagina(contexto: Context, pagina: Int): String =
+        "${urlPersonajes(contexto)}?page=$pagina&size=$TAMANO_PAGINA"
+
+    /** `total_pages` del sobre de la API, o `null` si no viene. */
+    private fun paginasDe(cuerpo: String): Int? {
+        val raiz = runCatching { JSONObject(cuerpo.trim()) }.getOrNull() ?: return null
+        val total = raiz.optInt("total_pages", -1)
+        return if (total > 0) total else null
     }
 
     /** Ficha completa: GET /api/v1/personajes/{identificador}. */
