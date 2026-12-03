@@ -1,0 +1,16 @@
+[
+  {"id":"human","label":"Humano","english":"Human","variants":["Humans","Humana"]},
+  {"id":"werewolf","label":"Hombre lobo","english":"Human (werewolf)","variants":["Werewolf"]},
+  {"id":"giant","label":"Gigante","english":"Giant","variants":["Giants"]},
+  {"id":"half-giant","label":"Semigigante","english":"Half-human/half-giant","variants":["Part-human/part-giant"]},
+  {"id":"centaur","label":"Centauro","english":"Centaur","variants":[]},
+  {"id":"veela","label":"Veela","english":"Veela","variants":[]},
+  {"id":"half-veela","label":"Semiveela","english":"Half-human/half-Veela","variants":[]},
+  {"id":"quarter-veela","label":"Humano con ascendencia veela (1/4)","english":"Part-human/quarter-Veela","variants":[]},
+  {"id":"eighth-veela","label":"Humano con ascendencia veela (1/8)","english":"Part-human/one-eighth-Veela","variants":[]},
+  {"id":"goblin","label":"Duende","english":"Goblin","variants":["Goblins"]},
+  {"id":"part-goblin","label":"Semiduende","english":"Part-human/part-goblin","variants":[]},
+  {"id":"vampire","label":"Vampiro","english":"Vampire","variants":[]},
+  {"id":"half-vampire","label":"Semivampiro","english":"Half-vampire/half-human","variants":[]},
+  {"id":"ghost","label":"Fantasma","english":"Human (formerly), Ghost","variants":["Ghost (formerly human)","Ghost","Human (formerly)","Ghost, Human (formerly)"]}
+]

@@ -1,0 +1,334 @@
+[
+  {
+    "id": "a1300000-0000-4000-8000-000000000001",
+    "nombre": "Harry Potter",
+    "casa": "GRYFFINDOR",
+    "rol": "Estudiante",
+    "especie": "Humano",
+    "alias": [
+      "El Niño que Vivió"
+    ],
+    "nacimiento": "31 de julio",
+    "nacionalidad": "Británica",
+    "genero": "Masculino",
+    "descripcion": "Alumno de Hogwarts en la edición de demostración 1994–1995.",
+    "magia": {
+      "patronus": "Ciervo",
+      "varitas": [
+        "Acebo con núcleo de pluma de fénix",
+        "Varita de práctica de madera de fresno (muestra ficticia)"
+      ],
+      "historia": "Texto de demostración. En esta edición del anuario, Harry participa en una jornada de práctica de encantamientos con su casa. Los alumnos se organizan por parejas, registran sus observaciones y comparten los resultados al final de la sesión. La segunda varita es un ejemplo ficticio para comprobar cómo se presentan varias entradas y descripciones largas."
+    }
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000002",
+    "nombre": "Hermione Granger",
+    "casa": "GRYFFINDOR",
+    "rol": "Estudiante",
+    "especie": "Humano",
+    "alias": [
+      "Hermy"
+    ],
+    "descripcion": "Perfil de demostración con datos personales incompletos.",
+    "magia": {
+      "patronus": null,
+      "varitas": [
+        "Madera de vid con núcleo de fibra de corazón de dragón"
+      ]
+    }
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000003",
+    "nombre": "Ron Weasley",
+    "casa": "GRYFFINDOR",
+    "rol": "Estudiante",
+    "especie": "Humano",
+    "alias": [
+      "Ronald Weasley"
+    ],
+    "descripcion": "Perfil de demostración sin complementos ni ubicación."
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000004",
+    "nombre": "Draco Malfoy",
+    "casa": "SLYTHERIN",
+    "rol": "Estudiante",
+    "especie": "Humano",
+    "magia": {
+      "patronus": null
+    }
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000005",
+    "nombre": "Luna Lovegood",
+    "casa": "RAVENCLAW",
+    "rol": "Estudiante",
+    "especie": "Humano",
+    "alias": [
+      "Lunática Lovegood"
+    ]
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000006",
+    "nombre": "Neville Longbottom",
+    "casa": "GRYFFINDOR",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000007",
+    "nombre": "Cedric Diggory",
+    "casa": "HUFFLEPUFF",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000008",
+    "nombre": "Cho Chang",
+    "casa": "RAVENCLAW",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000009",
+    "nombre": "Ginny Weasley",
+    "casa": "GRYFFINDOR",
+    "rol": "Estudiante",
+    "especie": "Humano",
+    "alias": [
+      "Ginevra Weasley"
+    ]
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000010",
+    "nombre": "Fred Weasley",
+    "casa": "GRYFFINDOR",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000011",
+    "nombre": "George Weasley",
+    "casa": "GRYFFINDOR",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000019",
+    "nombre": "Pansy Parkinson",
+    "casa": "SLYTHERIN",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000020",
+    "nombre": "Blaise Zabini",
+    "casa": "SLYTHERIN",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000021",
+    "nombre": "Gregory Goyle",
+    "casa": "SLYTHERIN",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000022",
+    "nombre": "Vincent Crabbe",
+    "casa": "SLYTHERIN",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000027",
+    "nombre": "Padma Patil",
+    "casa": "RAVENCLAW",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000031",
+    "nombre": "Roger Davies",
+    "casa": "RAVENCLAW",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000032",
+    "nombre": "Michael Corner",
+    "casa": "RAVENCLAW",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000035",
+    "nombre": "Hannah Abbott",
+    "casa": "HUFFLEPUFF",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000036",
+    "nombre": "Susan Bones",
+    "casa": "HUFFLEPUFF",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000037",
+    "nombre": "Ernie Macmillan",
+    "casa": "HUFFLEPUFF",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000038",
+    "nombre": "Justin Finch-Fletchley",
+    "casa": "HUFFLEPUFF",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000041",
+    "nombre": "Dean Thomas",
+    "casa": "GRYFFINDOR",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000042",
+    "nombre": "Seamus Finnigan",
+    "casa": "GRYFFINDOR",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000043",
+    "nombre": "Lavender Brown",
+    "casa": "GRYFFINDOR",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000044",
+    "nombre": "Theodore Nott",
+    "casa": "SLYTHERIN",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000045",
+    "nombre": "Millicent Bulstrode",
+    "casa": "SLYTHERIN",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000046",
+    "nombre": "Daphne Greengrass",
+    "casa": "SLYTHERIN",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000047",
+    "nombre": "Graham Pritchard",
+    "casa": "SLYTHERIN",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000048",
+    "nombre": "Ariadna Zarzal",
+    "casa": "SLYTHERIN",
+    "rol": "Estudiante",
+    "especie": null,
+    "descripcion": "Alumna ficticia creada para esta demostración.",
+    "nacimiento": "Circa 1981",
+    "nacionalidades_confirmadas": [
+      "ES"
+    ]
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000049",
+    "nombre": "Terry Boot",
+    "casa": "RAVENCLAW",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000050",
+    "nombre": "Anthony Goldstein",
+    "casa": "RAVENCLAW",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000051",
+    "nombre": "Lisa Turpin",
+    "casa": "RAVENCLAW",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000052",
+    "nombre": "Sue Li",
+    "casa": "RAVENCLAW",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000053",
+    "nombre": "Elena Brezo",
+    "casa": "RAVENCLAW",
+    "rol": "Estudiante",
+    "especie": null,
+    "descripcion": "Alumna ficticia creada para esta demostración.",
+    "nacimiento": "31 August 1982 or earlier",
+    "nacimiento_confirmado": "1982-08-25",
+    "nacionalidad": "British or Irish"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000054",
+    "nombre": "Zacharias Smith",
+    "casa": "HUFFLEPUFF",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000055",
+    "nombre": "Wayne Hopkins",
+    "casa": "HUFFLEPUFF",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000056",
+    "nombre": "Megan Jones",
+    "casa": "HUFFLEPUFF",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000057",
+    "nombre": "Owen Cauldwell",
+    "casa": "HUFFLEPUFF",
+    "rol": "Estudiante",
+    "especie": "Humano"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000058",
+    "nombre": "Clara Avellano",
+    "casa": "HUFFLEPUFF",
+    "rol": "Estudiante",
+    "especie": null,
+    "descripcion": "Alumna ficticia creada para esta demostración.",
+    "nacionalidades_confirmadas": [
+      "GB",
+      "IE"
+    ]
+  }
+]

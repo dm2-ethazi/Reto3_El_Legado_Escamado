@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<ScrollPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="es.legadoescamado.anuario.ui.ContentStatusController" fx:id="root"
+            minWidth="0" minHeight="0" visible="false" fitToWidth="true" fitToHeight="true"
+            hbarPolicy="NEVER" focusTraversable="false" styleClass="anuario-scroll, content-status"
+            stylesheets="@students.css, @content-status.css">
+    <StackPane minWidth="0" styleClass="content-status-area">
+        <VBox minWidth="0" maxHeight="-Infinity" alignment="CENTER" styleClass="content-status-card">
+            <StackPane fx:id="warning" styleClass="content-status-badge" maxWidth="-Infinity" maxHeight="-Infinity"/>
+            <ProgressIndicator fx:id="progress" visible="false" styleClass="content-status-progress"/>
+            <Label fx:id="title" minWidth="0" wrapText="true" textAlignment="CENTER" styleClass="content-status-title"/>
+            <Label fx:id="message" minWidth="0" wrapText="true" textAlignment="CENTER" styleClass="content-status-message"/>
+            <Label fx:id="technicalDetail" minWidth="0" wrapText="true" textAlignment="CENTER" styleClass="content-status-secondary"/>
+            <Label fx:id="reference" minWidth="0" wrapText="true" textAlignment="CENTER" styleClass="content-status-secondary"/>
+            <Button fx:id="retry" id="retryContentStatus" text="Reintentar"
+                    styleClass="students-action, students-primary, students-footer-action"/>
+        </VBox>
+    </StackPane>
+</ScrollPane>

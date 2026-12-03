@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<StackPane fx:id="students" minWidth="0" minHeight="0" stylesheets="@students.css"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="es.legadoescamado.anuario.ui.StudentsController">
+<StackPane fx:id="listing" minWidth="0" minHeight="0" styleClass="students-page">
+<VBox fx:id="listingContent" minWidth="0" minHeight="0" styleClass="listing-content">
+    <VBox minWidth="0">
+        <Label fx:id="listingHeading" text="Comunidad educativa" wrapText="true" styleClass="page-title"/>
+        <Label fx:id="listingDescription" text="Consulta el anuario de Hogwarts." wrapText="true" styleClass="students-subtitle"/>
+    </VBox>
+    <Label fx:id="demoNotice" text="Modo demostración — Datos locales de prueba" wrapText="true" styleClass="students-demo"/>
+    <Label fx:id="actionNotice" visible="false" managed="false" wrapText="true" styleClass="students-demo"/>
+    <VBox styleClass="students-filters">
+        <HBox styleClass="students-search-row" alignment="CENTER_LEFT">
+            <StackPane fx:id="searchBox" minWidth="0" HBox.hgrow="ALWAYS">
+                <TextField fx:id="search" minWidth="0" promptText="Buscar por nombre o alias" accessibleText="Buscar por nombre o alias"
+                           styleClass="students-search"/>
+            </StackPane>
+            <Button fx:id="clear" text="Limpiar filtros" onAction="#clearFilters"
+                    minWidth="-Infinity" styleClass="students-action"/>
+        </HBox>
+        <FlowPane fx:id="houses" styleClass="students-houses" alignment="CENTER_LEFT" accessibleText="Filtros por casa, rol y especie">
+            <Label text="Casa" styleClass="students-filter-label"/>
+            <ComboBox fx:id="roleFilter" accessibleText="Filtrar por rol"/>
+        </FlowPane>
+        <VBox fx:id="speciesCustomControls" visible="false" managed="false" styleClass="species-custom-controls">
+            <HBox alignment="CENTER_LEFT" styleClass="students-page-controls">
+                <TextField fx:id="customSpeciesFilter" minWidth="0" HBox.hgrow="ALWAYS"
+                           promptText="Denominación de la especie" accessibleText="Denominación exacta de la especie"
+                           onAction="#applyCustomSpecies"/>
+                <Button fx:id="applySpeciesFilter" text="Aplicar" minWidth="-Infinity" styleClass="students-action"
+                        accessibleText="Aplicar especie personalizada" onAction="#applyCustomSpecies"/>
+            </HBox>
+            <Label fx:id="speciesFilterMessage" minWidth="0" wrapText="true" styleClass="students-subtitle"/>
+        </VBox>
+    </VBox>
+    <TableView fx:id="table" minWidth="0" VBox.vgrow="ALWAYS"
+               accessibleText="Miembros del anuario" styleClass="students-table, anuario-scroll">
+        <columns>
+            <TableColumn fx:id="name" text="Nombre" minWidth="80" prefWidth="280" reorderable="false"/>
+            <TableColumn fx:id="house" text="Casa" prefWidth="146" reorderable="false"/>
+            <TableColumn fx:id="species" text="Especie" prefWidth="132" reorderable="false"/>
+            <TableColumn fx:id="roleColumn" text="Rol" prefWidth="115" reorderable="false"/>
+            <TableColumn fx:id="actions" text="Acciones" sortable="false" resizable="false" reorderable="false"/>
+        </columns>
+        <placeholder><Label fx:id="empty" text="Cargando personajes…" wrapText="true" styleClass="students-empty"/></placeholder>
+    </TableView>
+    <HBox alignment="BOTTOM_RIGHT" styleClass="students-footer">
+      <FlowPane minWidth="0" HBox.hgrow="ALWAYS" alignment="CENTER_LEFT" styleClass="students-pagination">
+        <Label fx:id="resultCount" text="Cargando…" styleClass="students-count"/>
+        <HBox styleClass="students-page-controls" alignment="CENTER_LEFT">
+            <Button fx:id="previous" text="‹" accessibleText="Página anterior" onAction="#previousPage" styleClass="students-action"/>
+            <ComboBox fx:id="page" accessibleText="Seleccionar página"/>
+            <Label fx:id="pageCount" text="de 0"/>
+            <Button fx:id="next" text="›" accessibleText="Página siguiente" onAction="#nextPage" styleClass="students-action"/>
+            <ComboBox fx:id="pageSize" accessibleText="Registros por página"/>
+            <Label text="filas"/>
+        </HBox>
+        <Button fx:id="retry" text="Reintentar" onAction="#loadPage" visible="false" managed="false" styleClass="students-action"/>
+      </FlowPane>
+      <Button fx:id="create" text="Nuevo miembro" onAction="#createCharacter"
+              styleClass="students-action, students-primary, students-footer-action" minWidth="-Infinity"/>
+    </HBox>
+</VBox>
+<fx:include fx:id="listingStatus" source="content-status.fxml"/>
+</StackPane>
+<fx:include fx:id="detail" source="student-detail.fxml"/>
+</StackPane>

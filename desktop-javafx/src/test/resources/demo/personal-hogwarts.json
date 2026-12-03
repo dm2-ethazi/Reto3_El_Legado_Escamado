@@ -1,0 +1,65 @@
+[
+  {
+    "id": "a1300000-0000-4000-8000-000000000101",
+    "nombre": "Albus Dumbledore",
+    "casa": "GRYFFINDOR",
+    "rol": "Director"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000102",
+    "nombre": "Minerva McGonagall",
+    "casa": "GRYFFINDOR",
+    "rol": "Subdirector"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000103",
+    "nombre": "Severus Snape",
+    "casa": "SLYTHERIN",
+    "rol": "Profesor"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000104",
+    "nombre": "Pomona Sprout",
+    "casa": "HUFFLEPUFF",
+    "rol": "Profesor"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000105",
+    "nombre": "Filius Flitwick",
+    "casa": "RAVENCLAW",
+    "rol": "Profesor"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000106",
+    "nombre": "Rubeus Hagrid",
+    "casa": "GRYFFINDOR",
+    "rol": "Profesor"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000107",
+    "nombre": "Sybill Trelawney",
+    "casa": "RAVENCLAW",
+    "rol": "Profesor"
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000108",
+    "nombre": "Inés Tejeda",
+    "casa": "HUFFLEPUFF",
+    "rol": "Profesor",
+    "descripcion": "Docente ficticia para la demostración del anuario."
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000109",
+    "nombre": "Nicolás Serbal",
+    "casa": "RAVENCLAW",
+    "rol": "Profesor",
+    "descripcion": "Docente ficticio para la demostración del anuario."
+  },
+  {
+    "id": "a1300000-0000-4000-8000-000000000110",
+    "nombre": "Vera Acevedo",
+    "casa": "SLYTHERIN",
+    "rol": "Profesor",
+    "descripcion": "Docente ficticia para la demostración del anuario."
+  }
+]

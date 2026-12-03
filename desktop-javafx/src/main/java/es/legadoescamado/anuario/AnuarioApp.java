@@ -1,6 +1,7 @@
 package es.legadoescamado.anuario;
 
 import es.legadoescamado.anuario.ui.ResponsiveLayout;
+import es.legadoescamado.anuario.ui.ConfirmationDialog;
 import es.legadoescamado.anuario.ui.ShellController;
 import es.legadoescamado.anuario.ui.WindowTitleBarController;
 import javafx.application.Application;
@@ -13,6 +14,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import javafx.stage.WindowEvent;
 
 public class AnuarioApp extends Application {
     private ShellController controller;
@@ -33,7 +35,7 @@ public class AnuarioApp extends Application {
                 && "native".equals(getParameters().getNamed().get("title-bar"));
         if (nativeTitleBar) {
             root.getStyleClass().add("root");
-            ResponsiveLayout.configureWindow(stage, root, 0);
+            ResponsiveLayout.configureWindow(stage, new ConfirmationDialog(root), 0);
         } else {
             stage.initStyle(StageStyle.UNDECORATED);
             FXMLLoader barLoader = new FXMLLoader(getClass().getResource("ui/window-title-bar.fxml"));
@@ -41,16 +43,22 @@ public class AnuarioApp extends Application {
             var frame = new BorderPane(root);
             frame.setTop(bar);
             root.getStyleClass().add("root");
-            ResponsiveLayout.configureWindow(stage, frame, ResponsiveLayout.CAPTION_HEIGHT);
+            ResponsiveLayout.configureWindow(stage, new ConfirmationDialog(frame), ResponsiveLayout.CAPTION_HEIGHT);
             barLoader.<WindowTitleBarController>getController().attach(stage);
         }
         stage.setFullScreenExitKeyCombination(javafx.scene.input.KeyCombination.NO_MATCH);
+        stage.addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, event -> {
+            if (ConfirmationDialog.dismiss(stage.getScene()) || controller.confirmMemberFormBeforeClose(stage::close)) event.consume();
+        });
         stage.setFullScreenExitHint("Pulsa F11 o Escape para salir de pantalla completa");
         stage.getScene().addEventFilter(KeyEvent.ANY, event -> {
             if (event.getCode() == KeyCode.F11) {
                 if (event.getEventType() == KeyEvent.KEY_RELEASED) {
                     stage.setFullScreen(!stage.isFullScreen());
                 }
+                event.consume();
+            } else if (event.getCode() == KeyCode.ESCAPE && event.getEventType() == KeyEvent.KEY_PRESSED
+                    && ConfirmationDialog.dismiss(stage.getScene())) {
                 event.consume();
             } else if (event.getCode() == KeyCode.ESCAPE && stage.isFullScreen()) {
                 if (event.getEventType() == KeyEvent.KEY_PRESSED) {

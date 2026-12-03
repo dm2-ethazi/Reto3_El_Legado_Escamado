@@ -1,0 +1,95 @@
+package es.legadoescamado.anuario.characters;
+
+import java.text.Collator;
+import java.util.Comparator;
+import java.util.Locale;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+
+public interface CharacterRepository {
+    CompletionStage<Page> search(Query query);
+
+    default CompletionStage<Optional<CharacterProfile>> findById(UUID id) {
+        return CompletableFuture.failedFuture(new UnsupportedOperationException("Consulta individual no configurada"));
+    }
+
+    /** Loads the detail view and preserves the HTTP error reference when the backend returns one. */
+    default CompletionStage<Optional<CharacterProfile>> loadDetail(UUID id) {
+        return findById(id);
+    }
+
+    default CompletionStage<CharacterProfile> save(CharacterProfile profile) {
+        return CompletableFuture.failedFuture(new UnsupportedOperationException("Guardado no configurado"));
+    }
+
+    default CompletionStage<Void> delete(UUID id) {
+        return CompletableFuture.failedFuture(new UnsupportedOperationException("Baja no configurada"));
+    }
+
+    default CompletionStage<CharacterProfile> update(CharacterProfile original, CharacterProfile edited) {
+        return CompletableFuture.failedFuture(new UnsupportedOperationException("Edición no configurada"));
+    }
+
+    default CompletionStage<Void> delete(CharacterProfile original) {
+        return CompletableFuture.failedFuture(new UnsupportedOperationException("Baja no configurada"));
+    }
+
+    static Comparator<CharacterProfile> order(List<Sort> fields) {
+        var collator = Collator.getInstance(Locale.forLanguageTag("es"));
+        collator.setStrength(Collator.PRIMARY);
+        Comparator<CharacterProfile> order = (left, right) -> 0;
+        for (var sort : fields) {
+            Comparator<CharacterProfile> column = Comparator.comparing(profile -> switch (sort.field()) {
+                case NAME -> profile.nombre();
+                case HOUSE -> profile.house().label();
+                case SPECIES -> SpeciesCatalog.label(profile.especie());
+                case ROLE -> profile.rol();
+            }, Comparator.nullsLast(sort.ascending() ? collator : collator.reversed()));
+            order = order.thenComparing(column);
+        }
+        return order.thenComparing(CharacterProfile::nombre, collator).thenComparing(CharacterProfile::id);
+    }
+
+    enum Field { NAME, HOUSE, SPECIES, ROLE }
+
+    record Sort(Field field, boolean ascending) {}
+
+    enum SpeciesMatch { EXACT, CATALOG, UNSPECIFIED }
+
+    // The UI and repository use zero-based pages, independently of any HTTP representation.
+    record Query(String text, CharacterProfile.House house, MemberEligibility.Role role,
+                 int page, int size, List<Sort> sort, String species, SpeciesMatch speciesMatch) {
+        public Query(String text, CharacterProfile.House house, MemberEligibility.Role role,
+                     int page, int size, List<Sort> sort, String species) {
+            this(text, house, role, page, size, sort, species, SpeciesMatch.EXACT);
+        }
+        public Query(String text, CharacterProfile.House house, MemberEligibility.Role role,
+                     int page, int size, List<Sort> sort) {
+            this(text, house, role, page, size, sort, null);
+        }
+        public Query(String text, CharacterProfile.House house, int page, int size, List<Sort> sort) {
+            this(text, house, null, page, size, sort);
+        }
+        public Query {
+            if (page < 0 || size < 1) {
+                throw new IllegalArgumentException("Página o tamaño no válido");
+            }
+            text = text == null ? "" : text.strip();
+            sort = List.copyOf(sort);
+            species = species == null || species.isBlank() ? null : species.strip();
+        }
+
+        public boolean hasSpeciesFilter() {
+            return species != null || speciesMatch == SpeciesMatch.UNSPECIFIED;
+        }
+    }
+
+    record Page(List<CharacterProfile> items, int total) {
+        public Page {
+            items = List.copyOf(items);
+        }
+    }
+}

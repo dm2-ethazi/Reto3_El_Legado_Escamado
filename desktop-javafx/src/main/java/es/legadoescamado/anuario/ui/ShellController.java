@@ -1,6 +1,9 @@
 package es.legadoescamado.anuario.ui;
 
 import es.legadoescamado.anuario.api.ApiClient;
+import es.legadoescamado.anuario.characters.CharacterRepository;
+import es.legadoescamado.anuario.characters.MockCharacterRepository;
+import es.legadoescamado.anuario.characters.HttpCharacterRepository;
 import es.legadoescamado.anuario.config.ApiConfiguration;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -10,6 +13,7 @@ import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -67,6 +71,7 @@ public final class ShellController {
     private final Timeline monitor = new Timeline(new KeyFrame(Duration.seconds(30), event -> checkConnection()));
     private String baseUrl = ApiConfiguration.configuredUrl();
     private long requestSequence;
+    private long previewSequence;
     private boolean checking;
     private boolean keyboardInput;
     private boolean readingSettings;
@@ -79,6 +84,8 @@ public final class ShellController {
     private ApiClient.HealthCheck lastHealth;
     private java.time.Instant lastChecked;
     private Section activeSection;
+    private Node studentsView;
+    private StudentsController studentsController;
     private final ReadOnlyStringWrapper windowTitle = new ReadOnlyStringWrapper();
 
     public ReadOnlyStringProperty windowTitleProperty() {
@@ -189,22 +196,75 @@ public final class ShellController {
     }
 
     private void navigate(Section section) {
+        if (section != activeSection && studentsController != null && studentsController.hasForm()) {
+            navigation.get(activeSection).setSelected(true);
+            studentsController.leaveForm(() -> showSection(section));
+            return;
+        }
+        showSection(section);
+    }
+
+    private void showSection(Section section) {
         navigation.get(section).setSelected(true);
-        if (activeSection == section) return;
+        if (activeSection == section) {
+            return;
+        }
         activeSection = section;
         windowTitle.set("Anuario Digital — " + (section == Section.HOME ? "Principal" : section.title));
         Node content = switch (section) {
             case HOME -> dashboard;
+            case STUDENTS -> studentsPage();
             case SETTINGS -> settingsPage();
             case ABOUT -> page(section, paragraph("Reto 03 · El Legado Escamado"));
-            default -> page(section, paragraph("Esta sección se habilitará en su issue correspondiente."));
+            default -> page(section, paragraph("Funcionalidad pendiente de implementación."));
         };
-        viewport.setVisible(true);
-        viewport.setManaged(true);
-        viewport.setContent(content);
-        viewport.setFitToHeight(section == Section.HOME);
+        boolean showingStudents = section == Section.STUDENTS;
+        if (showingStudents) {
+            windowTitle.set("Anuario Digital — " + studentsController.sectionTitleProperty().get());
+        }
+        viewport.setVisible(!showingStudents);
+        viewport.setManaged(!showingStudents);
+        if (studentsView != null) {
+            studentsView.setVisible(showingStudents);
+            studentsView.setManaged(showingStudents);
+        }
+        if (!showingStudents) {
+            viewport.setContent(content);
+            viewport.setFitToHeight(section == Section.HOME);
+        }
         mainBackground.setVisible(section == Section.HOME);
         viewport.setVvalue(0);
+    }
+
+    public boolean confirmMemberFormBeforeClose(Runnable close) {
+        if (studentsController == null || !studentsController.blocksClose()) return false;
+        showSection(Section.STUDENTS);
+        studentsController.leaveForm(close);
+        return true;
+    }
+
+    private Node studentsPage() {
+        if (studentsView == null) {
+            var loader = new FXMLLoader(getClass().getResource("students.fxml"));
+            try {
+                studentsView = loader.load();
+                mainArea.getChildren().add(studentsView);
+            } catch (IOException failure) {
+                throw new IllegalStateException("No se pudo abrir la vista de Comunidad educativa", failure);
+            }
+            boolean demo = Boolean.parseBoolean(System.getProperty("anuario.students.demo", "false"));
+            CharacterRepository repository = demo ? new MockCharacterRepository(java.nio.file.Path.of(
+                    System.getProperty("anuario.students.store", "datos-locales/personajes.json")))
+                    : new HttpCharacterRepository(apiClient, () -> baseUrl);
+            studentsController = loader.getController();
+            studentsController.sectionTitleProperty().addListener((property, previous, title) -> {
+                if (activeSection == Section.STUDENTS) {
+                    windowTitle.set("Anuario Digital — " + title);
+                }
+            });
+            studentsController.open(repository, demo);
+        }
+        return studentsView;
     }
 
     private VBox settingsPage() {
@@ -230,6 +290,7 @@ public final class ShellController {
                 settingsFeedback, settingsResult);
         settings.setDisable(readingSettings);
         apiUrl.textProperty().addListener((property, previous, current) -> {
+            previewSequence++;
             testConnection.setDisable(false);
             showSettingsResult(lastHealth, lastChecked, baseUrl);
         });
@@ -253,11 +314,11 @@ public final class ShellController {
             checkConnection();
             return;
         }
-        long sequence = ++requestSequence;
+        long sequence = ++previewSequence;
         testConnection.setDisable(true);
         settingsResult.setText("Comprobando conexión…");
         apiClient.checkHealth(configuration).thenAccept(status -> Platform.runLater(() -> {
-            if (sequence != requestSequence) return;
+            if (sequence != previewSequence) return;
             testConnection.setDisable(false);
             showSettingsResult(status, java.time.Instant.now(), configuration.baseUrl().toString());
         }));
@@ -276,29 +337,36 @@ public final class ShellController {
     private void saveSettings(String value) {
         ApiConfiguration configuration = parseDraft(value);
         if (configuration == null || saving) return;
-        saving = true;
-        settings.setDisable(true);
-        CompletableFuture.runAsync(() -> {
-            try {
-                configuration.save(ApiConfiguration.settingsFile());
-            } catch (IOException failure) {
-                throw new java.io.UncheckedIOException(failure);
-            }
-        }).whenComplete((ignored, failure) -> Platform.runLater(() -> {
-            saving = false;
-            settings.setDisable(false);
-            if (failure != null) {
-                settingsFeedback.setText("No se pudo guardar la configuración.");
-                return;
-            }
-            baseUrl = configuration.baseUrl().toString();
-            lastHealth = null;
-            lastChecked = null;
-            apiUrl.setText(baseUrl);
-            checking = false;
-            settingsFeedback.setText("Configuración guardada.");
-            checkConnection();
-        }));
+        ConfirmationDialog.ask(apiUrl, new ConfirmationDialog.Spec("Guardar configuración",
+                "La aplicación usará esta dirección en los próximos arranques.", "settings", null,
+                java.util.List.of(configuration.baseUrl().toString()),
+                ConfirmationDialog.Kind.WARNING, "Confirmar cambio"), () -> {
+            saving = true;
+            settings.setDisable(true);
+            CompletableFuture.runAsync(() -> {
+                try {
+                    configuration.save(ApiConfiguration.settingsFile());
+                } catch (IOException failure) {
+                    throw new java.io.UncheckedIOException(failure);
+                }
+            }).whenComplete((ignored, failure) -> Platform.runLater(() -> {
+                saving = false;
+                settings.setDisable(false);
+                if (failure != null) {
+                    settingsFeedback.setText("No se pudo guardar la configuración.");
+                    return;
+                }
+                baseUrl = configuration.baseUrl().toString();
+                if (studentsController != null) studentsController.refreshApiSource();
+                lastHealth = null;
+                lastChecked = null;
+                apiUrl.setText(baseUrl);
+                previewSequence++;
+                checking = false;
+                settingsFeedback.setText("Configuración guardada.");
+                checkConnection();
+            }));
+        });
     }
     private VBox page(Section section, Node... body) {
         Label title = new Label(section.title);
@@ -328,6 +396,7 @@ public final class ShellController {
             if (!readingSettings) return;
             readingSettings = false;
             baseUrl = saved;
+            if (studentsController != null) studentsController.refreshApiSource();
             if (settings != null) {
                 settings.setDisable(false);
                 apiUrl.setText(baseUrl);
@@ -344,6 +413,7 @@ public final class ShellController {
         readingSettings = false;
         checking = false;
         requestSequence++;
+        previewSequence++;
     }
 
     @FXML
