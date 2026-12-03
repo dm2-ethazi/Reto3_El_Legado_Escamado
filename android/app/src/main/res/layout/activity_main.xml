@@ -190,6 +190,15 @@
                     android:layout_height="11dp"
                     android:background="@drawable/bg_status_dot" />
 
+                <!-- Puntos en movimiento mientras se consulta la salud -->
+                <com.dm2.anuariomagico.CargandoPuntos
+                    android:id="@+id/connectionLoading"
+                    android:layout_width="38dp"
+                    android:layout_height="14dp"
+                    android:layout_marginStart="10dp"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone" />
+
                 <TextView
                     android:id="@+id/connectionLabel"
                     android:layout_width="wrap_content"
@@ -265,7 +274,7 @@
                 android:contentDescription="@null"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_people"
-                android:tint="@color/magic_nav_label" />
+                app:tint="@color/magic_nav_label" />
 
             <TextView
                 style="@style/Widget.Anuario.NavLabel"
@@ -283,7 +292,7 @@
                 android:contentDescription="@null"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_sync"
-                android:tint="@color/magic_nav_label" />
+                app:tint="@color/magic_nav_label" />
 
             <TextView
                 style="@style/Widget.Anuario.NavLabel"

@@ -1,5 +1,6 @@
 package com.dm2.anuariomagico
 
+import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -7,46 +8,79 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Cliente HTTP del listado. No conoce nada de la UI: devuelve la lista tal cual
- * la entrega la API, para que la pantalla pinte exactamente los que lleguen.
+ * Cliente HTTP común de la app. La dirección base se lee de [Ajustes], así que
+ * apuntar a otro servidor no requiere recompilar.
+ *
+ * Todas las llamadas son bloqueantes: se ejecutan fuera del hilo principal.
  */
-object PersonajesApi {
+object ApiClient {
 
-    /** FastAPI del equipo; en el emulador 10.0.2.2 es el equipo anfitrión. */
-    const val BASE_URL = "http://10.0.2.2:8000"
+    const val RUTA_SALUD = "/api/v1/health"
+    const val RUTA_PERSONAJES = "/api/v1/personajes"
 
-    private const val RUTA = "/api/v1/personajes"
+    private const val TIEMPO_LIMITE_MS = 8_000
 
-    /** URL completa del listado, para mostrarla en la pantalla de conexión. */
-    val URL_LISTADO: String get() = "$BASE_URL$RUTA"
+    /**
+     * health responde 503 cuando uno de sus servicios dependientes está caído,
+     * pero el cuerpo sigue describiendo el estado: se acepta para mostrarlo.
+     */
+    private val ACEPTA_PARCIAL = setOf(503)
 
-    /** Llamada bloqueante: se ejecuta fuera del hilo principal. */
-    fun listado(pagina: Int = 1, tamano: Int = 100): List<Personaje> {
-        val url = URL("$BASE_URL$RUTA?page=$pagina&page_size=$tamano")
-        val conexion = (url.openConnection() as HttpURLConnection).apply {
+    /** URL completa de health, para mostrarla en pantalla. */
+    fun urlSalud(contexto: Context): String = Ajustes.apiUrl(contexto) + RUTA_SALUD
+
+    /** URL completa del listado. */
+    fun urlPersonajes(contexto: Context): String = Ajustes.apiUrl(contexto) + RUTA_PERSONAJES
+
+    /** URL completa de la ficha de un personaje. */
+    fun urlFicha(contexto: Context, id: String): String =
+        urlPersonajes(contexto) + "/" + id
+
+    fun salud(contexto: Context): Salud =
+        Salud.interpretar(get(urlSalud(contexto), codigosAceptados = ACEPTA_PARCIAL))
+
+    fun listado(contexto: Context, pagina: Int = 1, tamano: Int = 100): List<Personaje> {
+        val url = "${urlPersonajes(contexto)}?page=$pagina&page_size=$tamano"
+        return interpretarPersonajes(get(url))
+    }
+
+    /** Ficha completa: GET /api/v1/personajes/{identificador}. */
+    fun ficha(contexto: Context, id: String): DetallePersonaje =
+        DetallePersonaje.interpretar(get(urlFicha(contexto, id)))
+
+    private fun get(url: String, codigosAceptados: Set<Int> = emptySet()): String {
+        val conexion = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             setRequestProperty("Accept", "application/json")
-            connectTimeout = 8_000
-            readTimeout = 8_000
+            connectTimeout = TIEMPO_LIMITE_MS
+            readTimeout = TIEMPO_LIMITE_MS
+            useCaches = false
         }
 
         try {
             val codigo = conexion.responseCode
-            if (codigo !in 200..299) {
-                throw IOException("HTTP $codigo en $RUTA")
+            val flujo = if (codigo in 200..299) conexion.inputStream else conexion.errorStream
+            val cuerpo = flujo?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (codigo !in 200..299 && codigo !in codigosAceptados) {
+                throw IOException(mensajeError(codigo, cuerpo))
             }
-            val cuerpo = conexion.inputStream.bufferedReader().use { it.readText() }
-            return interpretar(cuerpo)
+            return cuerpo
         } finally {
             conexion.disconnect()
         }
+    }
+
+    /** La API responde {status, error, message, request_id}; se muestra el mensaje. */
+    private fun mensajeError(codigo: Int, cuerpo: String): String {
+        val detalle = runCatching { JSONObject(cuerpo).optString("message") }.getOrNull()
+        return if (detalle.isNullOrBlank()) "HTTP $codigo" else "HTTP $codigo · $detalle"
     }
 
     /**
      * Acepta array directo o un sobre con items/resultados/data (también anidado),
      * para no romper si el backend pagina con otra clave.
      */
-    fun interpretar(cuerpo: String): List<Personaje> {
+    fun interpretarPersonajes(cuerpo: String): List<Personaje> {
         val limpio = cuerpo.trim()
         if (limpio.isEmpty()) return emptyList()
 

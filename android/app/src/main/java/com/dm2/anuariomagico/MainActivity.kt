@@ -21,6 +21,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var punto: View
     private lateinit var lamina: View
     private lateinit var rotulo: TextView
+    private lateinit var cargando: CargandoPuntos
     private lateinit var filete: View
     private lateinit var texto: TextView
     private var comprobando = false
@@ -47,6 +48,7 @@ class MainActivity : AppCompatActivity() {
         punto = findViewById(R.id.connectionDot)
         lamina = findViewById(R.id.connectionPill)
         rotulo = findViewById(R.id.connectionLabel)
+        cargando = findViewById(R.id.connectionLoading)
         filete = findViewById(R.id.connectionDivider)
         texto = findViewById(R.id.connectionText)
 
@@ -73,14 +75,18 @@ class MainActivity : AppCompatActivity() {
         pintar(R.color.magic_gold, getString(R.string.connection_checking))
 
         Thread {
-            val correcta = runCatching { PersonajesApi.listado() }.isSuccess
+            val salud = runCatching { ApiClient.salud(this) }.getOrNull()
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 comprobando = false
-                if (correcta) {
-                    pintar(R.color.magic_success, getString(R.string.connection_online))
-                } else {
-                    pintar(R.color.magic_error, getString(R.string.connection_offline))
+                when {
+                    salud?.disponible == true ->
+                        pintar(R.color.magic_success, getString(R.string.connection_online))
+                    // health responde 503 cuando se cae un servicio dependiente.
+                    salud?.parcial == true ->
+                        pintar(R.color.magic_partial, getString(R.string.connection_partial))
+                    else ->
+                        pintar(R.color.magic_error, getString(R.string.connection_offline))
                 }
             }
         }.start()
@@ -100,6 +106,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         punto.backgroundTintList = ColorStateList.valueOf(color)
+        // Mientras animan los tres puntos, el punto fijo deja su hueco libre.
+        val comprobando = colorRes == R.color.magic_gold
+        punto.visibility = if (comprobando) View.INVISIBLE else View.VISIBLE
+        cargando.setColor(if (comprobando) marron else color)
+        cargando.visibility = if (comprobando) View.VISIBLE else View.GONE
         rotulo.setTextColor(marron)
         rotulo.alpha = 0.75f
         filete.backgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(marron, 90))

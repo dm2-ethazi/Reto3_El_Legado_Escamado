@@ -6,6 +6,7 @@ import android.text.TextWatcher
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -29,6 +30,7 @@ class AlumnadoActivity : BaseScreen() {
     private lateinit var estadoTitulo: TextView
     private lateinit var estadoTexto: TextView
     private lateinit var reintentar: TextView
+    private lateinit var actualizar: ImageButton
 
     private val alumnos = ArrayList<Personaje>()
     private var casaSeleccionada: String? = null
@@ -41,7 +43,7 @@ class AlumnadoActivity : BaseScreen() {
         setupScreen(R.id.navAlumnado)
         findViewById<TextView>(R.id.appBarTitle).text = getString(R.string.alumnado_title)
 
-        adapter = AlumnoAdapter()
+        adapter = AlumnoAdapter { abrirFicha(it) }
         lista = findViewById(R.id.lista)
         lista.layoutManager = LinearLayoutManager(this)
         lista.adapter = adapter
@@ -55,6 +57,9 @@ class AlumnadoActivity : BaseScreen() {
         reintentar = findViewById(R.id.reintentar)
 
         reintentar.setOnClickListener { cargar() }
+        actualizar = findViewById(R.id.btnRefresh)
+        actualizar.visibility = View.VISIBLE
+        actualizar.setOnClickListener { cargar() }
 
         val busqueda = findViewById<EditText>(R.id.busqueda)
         busqueda.addTextChangedListener(object : TextWatcher {
@@ -81,7 +86,7 @@ class AlumnadoActivity : BaseScreen() {
         mostrarEstado(Estado.CARGANDO)
 
         Thread {
-            val resultado = runCatching { PersonajesApi.listado() }
+            val resultado = runCatching { ApiClient.listado(this) }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 cargando = false
@@ -151,11 +156,13 @@ class AlumnadoActivity : BaseScreen() {
         lista.visibility = if (conAviso) View.GONE else View.VISIBLE
         progreso.visibility = if (estado == Estado.CARGANDO) View.VISIBLE else View.GONE
         reintentar.visibility = if (estado == Estado.ERROR) View.VISIBLE else View.GONE
+        actualizar.isEnabled = estado != Estado.CARGANDO
+        actualizar.alpha = if (estado == Estado.CARGANDO) 0.55f else 1f
 
         when (estado) {
             Estado.CARGANDO -> {
                 estadoTitulo.text = getString(R.string.alumnado_loading)
-                estadoTexto.text = "${PersonajesApi.BASE_URL}${"/api/v1/personajes"}"
+                estadoTexto.text = ApiClient.urlPersonajes(this)
             }
             Estado.VACIO -> {
                 estadoTitulo.text = getString(R.string.alumnado_empty_title)
@@ -167,11 +174,14 @@ class AlumnadoActivity : BaseScreen() {
             }
             Estado.ERROR -> {
                 estadoTitulo.text = getString(R.string.alumnado_error_title)
-                estadoTexto.text = getString(R.string.alumnado_error_body, PersonajesApi.BASE_URL)
+                estadoTexto.text = getString(R.string.alumnado_error_body, Ajustes.apiUrl(this))
             }
             Estado.LISTA -> Unit
         }
     }
+
+    private fun abrirFicha(alumno: Personaje) =
+        startActivity(FichaActivity.intent(this, alumno))
 
     private fun dp(valor: Int): Int = (valor * resources.displayMetrics.density).toInt()
 }

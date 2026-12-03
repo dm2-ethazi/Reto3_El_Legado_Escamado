@@ -32,6 +32,10 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".FichaActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ConexionActivity"
             android:exported="false" />
     </application>
