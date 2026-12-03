@@ -8,12 +8,14 @@ de un `null` explícito. El servicio es quien usa esa diferencia.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.casa import NombreCasa
+from app.models.multimedia import Imagen
 from app.models.personaje import (
     MAXIMO_ALIAS,
     MAXIMO_GENERO,
@@ -27,7 +29,7 @@ from app.models.personaje import (
     normalizar_texto,
 )
 from app.schemas.complemento import ComplementoEsquema
-from app.schemas.multimedia import MultimediaEsquema
+from app.schemas.multimedia import ImagenEsquema, MultimediaEsquema
 from app.schemas.ubicacion import UbicacionEsquema
 from app.xml.complemento import ComplementoXML
 
@@ -176,8 +178,9 @@ class PersonajeDetalle(PersonajeResumen):
         cls,
         personaje: Personaje,
         complemento: ComplementoXML | None = None,
+        imagenes: Iterable[Imagen] = (),
     ) -> PersonajeDetalle:
-        """Combina la ficha y su complemento, que comparten UUID."""
+        """Combina la ficha, su complemento y sus imágenes, que comparten UUID."""
         if personaje.id is None:
             raise ValueError("El personaje debe tener identificador para serializarse.")
         return cls(
@@ -206,7 +209,9 @@ class PersonajeDetalle(PersonajeResumen):
                 if complemento is not None
                 else None
             ),
-            multimedia=MultimediaEsquema(),
+            multimedia=MultimediaEsquema(
+                imagenes=[ImagenEsquema.desde_dominio(imagen) for imagen in imagenes]
+            ),
             creado_en=personaje.creado_en,
             actualizado_en=personaje.actualizado_en,
         )

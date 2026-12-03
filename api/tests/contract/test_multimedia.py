@@ -1,0 +1,239 @@
+"""Pruebas de contrato de la subida y lectura inicial de medios (R3-17).
+
+El router usa el servicio real con repositorios en memoria y un almacén en un
+directorio temporal: no se abre ninguna conexión con PostgreSQL.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+from app.repositories.almacen import AlmacenLocal
+from app.services.multimedia import ServicioMultimedia
+from fastapi.testclient import TestClient
+
+from tests.fixtures.imagenes import jpeg_minimo, png_minimo
+from tests.fixtures.personajes import ID_PERSONAJE
+from tests.fixtures.repositorios import (
+    RepositorioMultimediaMemoria,
+    RepositorioPersonajesMemoria,
+)
+
+
+def _subir(
+    cliente: TestClient,
+    ruta: str,
+    contenido: bytes,
+    *,
+    nombre: str = "retrato.png",
+    tipo: str = "image/png",
+    campo: str = "archivo",
+) -> Any:
+    """Envía el archivo como multipart con el tipo declarado indicado."""
+    return cliente.post(ruta, files={campo: (nombre, contenido, tipo)})
+
+
+def test_subir_el_retrato_devuelve_metadatos_y_la_ficha_lo_marca(
+    cliente_con_personajes: TestClient,
+) -> None:
+    respuesta = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/perfil",
+        png_minimo(ancho=640, alto=480),
+    )
+
+    assert respuesta.status_code == 201
+    cuerpo = respuesta.json()
+    assert cuerpo["tipo"] == "perfil"
+    assert cuerpo["mime"] == "image/png"
+    assert cuerpo["bytes"] == len(png_minimo(ancho=640, alto=480))
+    assert (cuerpo["ancho"], cuerpo["alto"]) == (640, 480)
+    assert respuesta.headers["Location"] == f"/api/v1/multimedia/{cuerpo['id']}"
+
+    detalle = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}").json()
+    assert [imagen["id"] for imagen in detalle["multimedia"]["imagenes"]] == [cuerpo["id"]]
+    assert detalle["multimedia"]["imagenes"][0]["tipo"] == "perfil"
+
+
+def test_la_imagen_adicional_va_a_la_galeria_sin_tocar_el_retrato(
+    cliente_con_personajes: TestClient,
+) -> None:
+    retrato = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/perfil",
+        png_minimo(),
+    ).json()
+    adicional = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/imagenes",
+        jpeg_minimo(),
+        nombre="galeria.jpg",
+        tipo="image/jpeg",
+    )
+
+    assert adicional.status_code == 201
+    assert adicional.json()["tipo"] == "galeria"
+
+    coleccion = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}/multimedia").json()
+
+    assert [imagen["tipo"] for imagen in coleccion["imagenes"]] == ["perfil", "galeria"]
+    assert coleccion["imagenes"][0]["id"] == retrato["id"]
+    assert coleccion["videos"] == []
+
+
+def test_sustituir_el_retrato_elimina_el_anterior(
+    cliente_con_personajes: TestClient,
+) -> None:
+    primero = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/perfil",
+        png_minimo(),
+    ).json()
+    segundo = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/perfil",
+        jpeg_minimo(),
+        nombre="nuevo.jpg",
+        tipo="image/jpeg",
+    ).json()
+
+    assert primero["id"] != segundo["id"]
+
+    anterior = cliente_con_personajes.get(f"/api/v1/multimedia/{primero['id']}")
+    retrato_anterior = cliente_con_personajes.get(f"/api/v1/multimedia/{primero['id']}/contenido")
+    detalle = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}").json()
+
+    assert anterior.status_code == 404
+    assert anterior.json()["error"] == "MEDIO_NO_ENCONTRADO"
+    assert retrato_anterior.status_code == 404
+    assert [imagen["id"] for imagen in detalle["multimedia"]["imagenes"]] == [segundo["id"]]
+
+
+def test_la_descarga_usa_el_mime_real_y_no_el_declarado(
+    cliente_con_personajes: TestClient,
+) -> None:
+    contenido = jpeg_minimo(ancho=30, alto=20)
+    creado = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/imagenes",
+        contenido,
+        nombre="falsa.png",
+        tipo="image/png",
+    ).json()
+
+    descarga = cliente_con_personajes.get(f"/api/v1/multimedia/{creado['id']}/contenido")
+
+    assert creado["mime"] == "image/jpeg"
+    assert descarga.status_code == 200
+    assert descarga.headers["content-type"] == "image/jpeg"
+    assert descarga.content == contenido
+    assert descarga.headers["content-disposition"] == (f'inline; filename="{creado["id"]}.jpg"')
+
+    metadatos = cliente_con_personajes.get(f"/api/v1/multimedia/{creado['id']}").json()
+
+    assert metadatos["mime"] == "image/jpeg"
+    assert "ruta" not in metadatos
+
+
+def test_rechaza_un_archivo_que_no_es_imagen(cliente_con_personajes: TestClient) -> None:
+    respuesta = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/imagenes",
+        b"esto no es una imagen",
+        nombre="notas.txt",
+        tipo="text/plain",
+    )
+
+    assert respuesta.status_code == 415
+    assert respuesta.json()["error"] == "ARCHIVO_INVALIDO"
+
+
+def test_rechaza_un_archivo_demasiado_grande(
+    cliente_con_personajes: TestClient,
+    repositorio_personajes: RepositorioPersonajesMemoria,
+    repositorio_multimedia: RepositorioMultimediaMemoria,
+    almacen_medios: AlmacenLocal,
+) -> None:
+    cliente_con_personajes.app.state.servicio_multimedia = ServicioMultimedia(
+        repositorio_personajes,
+        repositorio_multimedia,
+        almacen_medios,
+        maximo_bytes=8,
+    )
+
+    respuesta = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/imagenes",
+        png_minimo(),
+    )
+
+    assert respuesta.status_code == 413
+    assert respuesta.json()["error"] == "ARCHIVO_DEMASIADO_GRANDE"
+
+
+def test_una_ficha_inexistente_produce_404_y_no_deja_referencias(
+    cliente_con_personajes: TestClient,
+    repositorio_multimedia: RepositorioMultimediaMemoria,
+    tmp_path: Path,
+) -> None:
+    ajeno = uuid4()
+
+    subida = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ajeno}/multimedia/perfil",
+        png_minimo(),
+    )
+    listado = cliente_con_personajes.get(f"/api/v1/personajes/{ajeno}/multimedia")
+
+    assert subida.status_code == 404
+    assert subida.json()["error"] == "PERSONAJE_NO_ENCONTRADO"
+    assert listado.status_code == 404
+    assert asyncio.run(repositorio_multimedia.listar(ajeno)) == []
+    assert list(tmp_path.rglob("*.png")) == []
+
+
+def test_los_metadatos_de_un_medio_inexistente_devuelven_404(
+    cliente_con_personajes: TestClient,
+) -> None:
+    respuesta = cliente_con_personajes.get(f"/api/v1/multimedia/{uuid4()}")
+
+    assert respuesta.status_code == 404
+    assert respuesta.json()["error"] == "MEDIO_NO_ENCONTRADO"
+
+
+def test_una_peticion_sin_el_campo_archivo_devuelve_422(
+    cliente_con_personajes: TestClient,
+) -> None:
+    respuesta = cliente_con_personajes.post(
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/perfil",
+        data={"otro": "campo"},
+    )
+
+    assert respuesta.status_code == 422
+    assert respuesta.json()["error"] == "ERROR_VALIDACION"
+
+
+def test_openapi_publica_las_rutas_de_medios(cliente_con_personajes: TestClient) -> None:
+    esquema = cliente_con_personajes.get("/openapi.json").json()
+    rutas = esquema["paths"]
+    perfil = rutas["/api/v1/personajes/{identificador}/multimedia/perfil"]["post"]
+    descarga = rutas["/api/v1/multimedia/{identificador}/contenido"]["get"]
+
+    assert perfil["tags"] == ["Multimedia"]
+    assert descarga["tags"] == ["Multimedia"]
+    assert "/api/v1/personajes/{identificador}/multimedia/imagenes" in rutas
+    assert "/api/v1/personajes/{identificador}/multimedia" in rutas
+    assert "/api/v1/multimedia/{identificador}" in rutas
+
+    formulario = perfil["requestBody"]["content"]["multipart/form-data"]
+    referencia = formulario["schema"]["$ref"].rsplit("/", 1)[-1]
+    cuerpo = esquema["components"]["schemas"][referencia]
+    assert cuerpo["required"] == ["archivo"]
+    assert cuerpo["properties"]["archivo"]["type"] == "string"
+    assert cuerpo["properties"]["archivo"]["contentMediaType"] == "application/octet-stream"
+    assert {"404", "413", "415"} <= set(perfil["responses"])
+    assert {"404", "422"} <= set(descarga["responses"])
+    assert "image/png" in descarga["responses"]["200"]["content"]

@@ -67,7 +67,12 @@ fecha. `Imagen` añade `tipo` (`perfil` o `galeria`) y dimensiones opcionales;
 solo admite `image/jpeg` e `image/png`. `Video` añade `duracion_segundos` y
 `comprobar_duracion()`: rechaza duraciones no positivas y cualquier valor
 superior a 60 segundos con `VideoDuracionException` (HTTP 422). Solo admite
-`video/mp4` y `video/webm`; la inspección real del archivo llega con R3-17.
+`video/mp4` y `video/webm`; su subida llega con R3-18.
+
+En R3-17 la entidad `Imagen` se construye con el MIME y las dimensiones que
+devuelve `inspeccionar_imagen` (`app/medios/imagen.py`), que lee la firma PNG y
+la cabecera JPEG del archivo real. El dominio sigue validando después la ruta,
+el tamaño y el tipo, de modo que la regla no depende del router.
 
 ## 3. Esquemas Pydantic
 
@@ -80,7 +85,8 @@ superior a 60 segundos con `VideoDuracionException` (HTTP 422). Solo admite
 | `PersonajeDetalle` | Ficha combinada con `magia` y `multimedia` |
 | `UbicacionEsquema` | GPS con las mismas reglas que el dominio y PostgreSQL |
 | `ComplementoEsquema` | Patronus, varitas, historia y revisión |
-| `MultimediaEsquema` | Listas de imágenes y vídeos |
+| `MedioEsquema` / `ImagenEsquema` / `VideoEsquema` | Metadatos de un medio; la imagen añade `tipo` y dimensiones |
+| `MultimediaEsquema` | Listas de imágenes y vídeos de la ficha |
 | `PaginaPersonajes` | `items`, `page`, `size`, `total`, `total_pages` |
 | `RespuestaError` | `status`, `error`, `message`, `request_id` |
 
@@ -138,12 +144,28 @@ Encapsula `AdaptadorBaseX` detrás de un protocolo con `existe`, `obtener`,
 el sobre REST; las pruebas lo sustituyen por un diccionario en memoria. La
 coordinación transaccional PostgreSQL–BaseX se añadirá en R3-21.
 
+### `RepositorioMultimediaPostgreSQL` y el almacén de archivos
+
+`RepositorioMultimedia` expone `listar`, `obtener` y `guardar`. `guardar`
+devuelve `(medio, ruta_anterior)`: cuando el tipo es `perfil` borra el retrato
+vigente en la misma transacción, de modo que el índice parcial
+`medios_un_perfil_por_personaje` siempre se cumple, y entrega la ruta antigua
+para que el servicio retire su archivo tras confirmar.
+
+El contenido no viaja a PostgreSQL: `AlmacenArchivos` (`app/repositories/almacen.py`)
+escribe, lee y borra en disco con `AlmacenLocal`, que rechaza rutas absolutas o
+con `..`. `ServicioMultimedia` comprueba la ficha, valida el archivo, escribe el
+contenido con un UUID generado y solo entonces registra la fila; si PostgreSQL
+falla, retira el archivo recién escrito.
+
 ### Inyección y dobles
 
 `construir_servicio_personajes(configuracion)` compone las implementaciones
-reales en el arranque. Las pruebas usan `RepositorioPersonajesMemoria` y
-`RepositorioComplementosMemoria` (`tests/fixtures/repositorios.py`), por lo que
-los routers se prueban sin arrancar PostgreSQL ni BaseX.
+reales en el arranque, incluido el repositorio multimedia que alimenta
+`multimedia` en el detalle. Las pruebas usan `RepositorioPersonajesMemoria`,
+`RepositorioComplementosMemoria` y `RepositorioMultimediaMemoria`
+(`tests/fixtures/repositorios.py`) con un almacén en un directorio temporal, por
+lo que los routers se prueban sin arrancar PostgreSQL ni BaseX.
 
 ## 5. Endpoints publicados en este issue
 
@@ -156,10 +178,17 @@ los routers se prueban sin arrancar PostgreSQL ni BaseX.
 | PATCH | `/api/v1/personajes/{id}` | Cambio de los campos enviados |
 | PUT | `/api/v1/personajes/{id}/ubicacion` | Reemplaza el GPS; cuerpo `null` lo elimina |
 | DELETE | `/api/v1/personajes/{id}` | Baja con 204 y sin cuerpo |
+| GET | `/api/v1/personajes/{id}/multimedia` | Retrato vigente y galería |
+| POST | `/api/v1/personajes/{id}/multimedia/perfil` | Sube o reemplaza el retrato |
+| POST | `/api/v1/personajes/{id}/multimedia/imagenes` | Añade una imagen a la galería |
+| GET | `/api/v1/multimedia/{id}` | Metadatos del medio |
+| GET | `/api/v1/multimedia/{id}/contenido` | Descarga con el MIME real |
 
 `GET /api/v1/personajes/{id}` consulta el complemento con el mismo UUID de la
-ficha; si no existe, `magia` es `null`. La colección `multimedia` se devuelve
-vacía hasta R3-17. Los endpoints XML pertenecen a R3-20.
+ficha; si no existe, `magia` es `null`. `multimedia` trae desde R3-17 el retrato
+vigente (`tipo: perfil`, como mucho uno) y la galería (`tipo: galeria`), con los
+metadatos de cada archivo pero sin su ruta interna. Los endpoints XML pertenecen
+a R3-20 y la subida de vídeo a R3-18.
 
 ### Bloqueo optimista con `ETag` e `If-Match`
 
@@ -195,11 +224,13 @@ cd api
 ```
 
 Las pruebas unitarias cubren reglas de casa, slug, GPS, fechas,
-nacionalidades, la jerarquía multimedia (60 s aceptados, 61 rechazados) y la
-diferencia PUT/PATCH con repositorios en memoria. Las de contrato recorren
-listado, filtros, ficha combinada, 404, 422 y OpenAPI sin conexiones. Las de
-integración (`tests/integracion/`) usan PostgreSQL y BaseX reales y se omiten si
-los servicios no están levantados.
+nacionalidades, la jerarquía multimedia (60 s aceptados, 61 rechazados), la
+inspección real de JPG/PNG, el almacén local y la diferencia PUT/PATCH con
+repositorios en memoria. Las de contrato recorren listado, filtros, ficha
+combinada, subida multipart, descarga por UUID, 404, 413, 415, 422 y OpenAPI sin
+conexiones. Las de integración (`tests/integracion/`) usan PostgreSQL y BaseX
+reales, incluidos los medios y su borrado en cascada, y se omiten si los
+servicios no están levantados.
 
 ## 7. Importación (R3-15)
 
@@ -212,5 +243,7 @@ con HMAC y PostgreSQL— se documenta en [importacion.md](importacion.md).
 
 ## 8. Fuera de alcance
 
-- Tabla y endpoints de multimedia: R3-17.
+- Subida de vídeo y su duración real: R3-18.
+- Borrado individual de medios y limpieza de sus archivos al dar de baja la
+  ficha: coordinación de R3-21.
 - Endpoints de complementos XML y coordinación con PostgreSQL: R3-20 y R3-21.

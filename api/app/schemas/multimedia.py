@@ -1,8 +1,8 @@
 """Esquemas Pydantic de los metadatos multimedia.
 
-La tabla de medios y sus endpoints llegan con R3-17, pero el contrato de la
-ficha completa ya reserva el objeto `multimedia` con sus listas de imágenes y
-vídeos. Estos esquemas fijan esa forma y no exponen rutas internas.
+`ImagenEsquema` es la respuesta de las subidas y de la lectura por UUID desde
+R3-17; `VideoEsquema` completa el contrato de la ficha para cuando llegue la
+subida de vídeo. Ninguno expone la ruta interna del almacenamiento.
 """
 
 from __future__ import annotations

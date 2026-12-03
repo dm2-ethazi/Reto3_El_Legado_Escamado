@@ -49,6 +49,14 @@ class PersonajeNoEncontradoException(AnuarioException):
     mensaje_por_defecto = "El personaje solicitado no existe."
 
 
+class MedioNoEncontradoException(AnuarioException):
+    """El medio solicitado no existe (404)."""
+
+    codigo = "MEDIO_NO_ENCONTRADO"
+    estado_http = 404
+    mensaje_por_defecto = "El medio solicitado no existe."
+
+
 class ComplementoXMLNoEncontradoException(AnuarioException):
     """El personaje no tiene complemento XML en BaseX (404)."""
 

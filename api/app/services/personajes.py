@@ -20,11 +20,16 @@ from app.core.exceptions import (
 )
 from app.db.basex import AdaptadorBaseX
 from app.models.casa import Casa
+from app.models.multimedia import Imagen
 from app.models.personaje import Personaje, generar_slug
 from app.models.ubicacion import Ubicacion
 from app.repositories.complementos import (
     RepositorioComplementos,
     RepositorioComplementosBaseX,
+)
+from app.repositories.multimedia import (
+    RepositorioMultimedia,
+    RepositorioMultimediaPostgreSQL,
 )
 from app.repositories.personajes import (
     FiltrosPersonajes,
@@ -47,9 +52,11 @@ class ServicioPersonajes:
         self,
         personajes: RepositorioPersonajes,
         complementos: RepositorioComplementos,
+        multimedia: RepositorioMultimedia | None = None,
     ) -> None:
         self._personajes = personajes
         self._complementos = complementos
+        self._multimedia = multimedia
 
     async def listar(self, filtros: FiltrosPersonajes) -> tuple[list[Personaje], int]:
         """Devuelve una página de fichas y el total de coincidencias."""
@@ -63,6 +70,12 @@ class ServicioPersonajes:
         except ComplementoXMLNoEncontradoException:
             complemento = None
         return personaje, complemento
+
+    async def imagenes(self, identificador: UUID) -> list[Imagen]:
+        """Devuelve las imágenes de la ficha para el detalle (R3-17)."""
+        if self._multimedia is None:
+            return []
+        return await self._multimedia.listar(identificador)
 
     async def crear(self, datos: PersonajeAlta) -> Personaje:
         """Crea una ficha nueva a partir de los datos validados por Pydantic."""
@@ -197,4 +210,5 @@ def construir_servicio_personajes(configuracion: Configuracion) -> ServicioPerso
     return ServicioPersonajes(
         personajes=RepositorioPersonajesPostgreSQL(configuracion),
         complementos=RepositorioComplementosBaseX(AdaptadorBaseX(configuracion)),
+        multimedia=RepositorioMultimediaPostgreSQL(configuracion),
     )

@@ -18,6 +18,7 @@ nuevo.
 | 002 | `002_casas_iniciales.sql` | Las cuatro casas válidas con UUID fijos |
 | 003 | `003_alias_busqueda_sin_tildes.sql` | Extensión `unaccent` y tabla `alias_personajes` (R3-12) |
 | 004 | `004_importacion_lotes.sql` | Tablas `lotes`, `lote_paginas` y `sincronizaciones` de la importación (R3-15) |
+| 005 | `005_multimedia.sql` | Tabla `medios` con un único retrato vigente por ficha (R3-17) |
 
 Aplicación manual:
 
@@ -273,9 +274,31 @@ descripción, especie, género ni imagen cuando ya tienen valor, mantiene el slu
 el GPS, sólo escribe la fecha y la nacionalidad provisionales mientras no estén
 confirmadas y añade alias sin borrar los locales.
 
-## 8. Fuera de alcance de este issue
+## 8. Tabla de medios (migración 005)
 
-Las tablas `medios`, `control_campos` y `operaciones_pendientes` se crean en los
-issues de multimedia y de coordinación (R3-17 y R3-21). `control_campos` no hace
-falta para la importación: la política de `COALESCE` del `upsert` ya conserva lo
-que el usuario rellenó.
+La subida de imágenes de R3-17 añade una tabla; el detalle del flujo está en
+[multimedia.md](multimedia.md).
+
+| Columna | Tipo | Notas |
+| --- | --- | --- |
+| `id` | UUID | PK, `gen_random_uuid()`; es el UUID de los endpoints de lectura |
+| `personaje_id` | UUID | FK a `personajes` con `ON DELETE CASCADE` |
+| `tipo` | VARCHAR(10) | `perfil` (retrato vigente) o `galeria` |
+| `mime` | VARCHAR(60) | MIME real detectado: `image/jpeg` o `image/png` |
+| `bytes` | INTEGER | Positivo y como máximo 26 214 400 (25 MiB) |
+| `ruta` | TEXT | Relativa y sin `..`; nombre generado por la API |
+| `ancho`, `alto` | INTEGER | Opcionales, positivos si existen |
+| `creado_en` | TIMESTAMPTZ | Fecha del alta, que publica la API |
+
+Restricciones destacadas: `medios_ruta_unica` evita dos filas para el mismo
+archivo y el índice parcial `medios_un_perfil_por_personaje`
+(`WHERE tipo = 'perfil'`) garantiza un único retrato vigente; el reemplazo borra
+el anterior y lo inserta en la misma transacción. La clave foránea en cascada
+deja la ficha sin filas de medios al darla de baja (los archivos del almacén se
+retiran en la coordinación de R3-21).
+
+## 9. Fuera de alcance de este issue
+
+La tabla `control_campos` no hace falta para la importación: la política de
+`COALESCE` del `upsert` ya conserva lo que el usuario rellenó.
+`operaciones_pendientes` se crea con la coordinación de R3-21.
