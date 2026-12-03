@@ -536,7 +536,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: f15e036e8bb441c43bac0efeeb26d1ec, type: 3}
       propertyPath: m_Name
-      value: T1L4M002_0
+      value: door
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -594,7 +594,7 @@ MeshCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 5
-  m_Convex: 1
+  m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -2432090755550338912, guid: f15e036e8bb441c43bac0efeeb26d1ec, type: 3}
 --- !u!65 &8262507116126036807
@@ -616,8 +616,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.8007812, y: 0.57640535, z: 4.2001963}
-  m_Center: {x: -1.3808594, y: -0.28820273, z: 2.0991216}
+  m_Size: {x: 2.8007812, y: 1.0569426, z: 4.2001963}
+  m_Center: {x: -1.3808594, y: -0.5284714, z: 2.0991216}
 --- !u!114 &8079220363501638441
 MonoBehaviour:
   m_ObjectHideFlags: 0
