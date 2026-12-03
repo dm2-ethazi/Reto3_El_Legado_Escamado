@@ -73,7 +73,9 @@
     <string name="ficha_species">Especie</string>
     <string name="ficha_gender">Género</string>
     <string name="ficha_birth">Nacimiento</string>
+    <string name="ficha_birth_provisional">Nacimiento provisional</string>
     <string name="ficha_nationality">Nacionalidad</string>
+    <string name="ficha_nationality_provisional">Nacionalidad provisional</string>
     <string name="ficha_alias">Alias</string>
     <string name="ficha_description">Descripción</string>
     <string name="ficha_loading">Cargando la ficha completa…</string>

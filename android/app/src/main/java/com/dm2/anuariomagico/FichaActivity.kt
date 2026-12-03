@@ -45,7 +45,9 @@ class FichaActivity : BaseScreen() {
     private lateinit var fichaRol: TextView
     private lateinit var fichaEspecie: TextView
     private lateinit var fichaGenero: TextView
+    private lateinit var etiquetaNacimiento: TextView
     private lateinit var fichaNacimiento: TextView
+    private lateinit var etiquetaNacionalidad: TextView
     private lateinit var fichaNacionalidad: TextView
     private lateinit var fichaAlias: TextView
     private lateinit var bloqueDescripcion: View
@@ -75,7 +77,9 @@ class FichaActivity : BaseScreen() {
         fichaRol = findViewById(R.id.fichaRol)
         fichaEspecie = findViewById(R.id.fichaEspecie)
         fichaGenero = findViewById(R.id.fichaGenero)
+        etiquetaNacimiento = findViewById(R.id.etiquetaNacimiento)
         fichaNacimiento = findViewById(R.id.fichaNacimiento)
+        etiquetaNacionalidad = findViewById(R.id.etiquetaNacionalidad)
         fichaNacionalidad = findViewById(R.id.fichaNacionalidad)
         fichaAlias = findViewById(R.id.fichaAlias)
         bloqueDescripcion = findViewById(R.id.bloqueDescripcion)
@@ -101,7 +105,9 @@ class FichaActivity : BaseScreen() {
         pintarEncabezado()
 
         fichaRol.text = valor(intent.getStringExtra(EXTRA_ROL))
+        etiquetaNacimiento.text = getString(R.string.ficha_birth)
         fichaNacimiento.text = valor(intent.getStringExtra(EXTRA_NACIMIENTO)?.let { fecha(it) })
+        etiquetaNacionalidad.text = getString(R.string.ficha_nationality)
         fichaEspecie.text = valor(null)
         fichaGenero.text = valor(null)
         fichaNacionalidad.text = valor(null)
@@ -151,14 +157,25 @@ class FichaActivity : BaseScreen() {
         fichaRol.text = valor(detalle.rol)
         fichaEspecie.text = valor(detalle.especie)
         fichaGenero.text = valor(detalle.genero)
-        // Si la fecha real falta, se muestra la aproximación que trae la API.
-        fichaNacimiento.text = valor(
-            detalle.nacimiento?.let { fecha(it) } ?: detalle.nacimientoProvisional
+
+        // Si el dato real falta, se muestra la aproximación y se avisa en la etiqueta.
+        val nacimiento = detalle.nacimiento?.let { fecha(it) }
+        val nacimientoAproximado =
+            nacimiento.isNullOrBlank() && !detalle.nacimientoProvisional.isNullOrBlank()
+        etiquetaNacimiento.text = getString(
+            if (nacimientoAproximado) R.string.ficha_birth_provisional else R.string.ficha_birth
         )
-        fichaNacionalidad.text = valor(
-            detalle.nacionalidad.ifEmpty { listOfNotNull(detalle.nacionalidadProvisional) }
-                .joinToString(", ")
+        fichaNacimiento.text = valor(nacimiento ?: detalle.nacimientoProvisional)
+
+        val nacionalidad = detalle.nacionalidad.ifEmpty {
+            listOfNotNull(detalle.nacionalidadProvisional)
+        }
+        val nacionalidadAproximada =
+            detalle.nacionalidad.isEmpty() && !detalle.nacionalidadProvisional.isNullOrBlank()
+        etiquetaNacionalidad.text = getString(
+            if (nacionalidadAproximada) R.string.ficha_nationality_provisional else R.string.ficha_nationality
         )
+        fichaNacionalidad.text = valor(nacionalidad.joinToString(", "))
         fichaAlias.text = valor(detalle.alias.joinToString(", "))
 
         if (detalle.descripcion.isNullOrBlank()) {
