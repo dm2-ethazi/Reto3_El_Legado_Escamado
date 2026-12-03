@@ -35,9 +35,6 @@ object ApiClient {
     /** La API admite hasta 100 fichas por página; con 50 se pagina más fino. */
     const val TAMANO_PAGINA = 50
 
-    /** Tope de seguridad de la búsqueda: 10 páginas por cada filtro. */
-    private const val MAXIMO_PAGINAS = 10
-
     /** La API no acepta nombre y alias a la vez: se piden por separado. */
     private val CAMPOS_BUSQUEDA = listOf("nombre", "alias")
 
@@ -61,32 +58,77 @@ object ApiClient {
     fun salud(contexto: Context): Salud =
         Salud.interpretar(get(urlSalud(contexto), codigosAceptados = ACEPTA_PARCIAL))
 
-    /**
-     * Página del listado. Si [consulta] no está vacía, la API no combina nombre
-     * y alias en una sola petición: se piden las dos búsquedas paginadas y se
-     * unen las coincidencias sin repetir. Si no, devuelve solo la página pedida.
-     */
-    fun paginaListado(
-        contexto: Context,
-        consulta: String,
-        casa: String?,
-        pagina: Int
-    ): PaginaPersonajes {
-        if (consulta.isBlank()) return paginaCon(contexto, pagina, casa, null)
+    /** Una página real del listado, ya filtrada por [casa]. */
+    fun paginaListado(contexto: Context, casa: String?, pagina: Int): PaginaPersonajes =
+        paginaCon(contexto, pagina, casa, null)
 
-        val unidos = LinkedHashMap<String, Personaje>()
-        CAMPOS_BUSQUEDA.forEach { campo ->
-            var actual = 1
-            while (actual <= MAXIMO_PAGINAS) {
-                val datos = paginaCon(contexto, actual, casa, campo to consulta.trim())
-                datos.items.forEach { unidos[it.id] = it }
-                if (actual >= datos.totalPaginas) break
-                actual++
-            }
+    /**
+     * Búsqueda paginada por texto. La API no combina `nombre` y `alias` en una
+     * sola petición, así que se piden por separado y se van uniendo sus páginas:
+     * cada campo llega ordenado por nombre y se sacan las fichas sin repetir.
+     */
+    class Busqueda(contexto: Context, private val consulta: String, private val casa: String?) {
+
+        private class Fuente(val campo: String) {
+            var pagina = 0
+            var totalPaginas = 0
+            val restantes = ArrayDeque<Personaje>()
+            var agotada = false
         }
 
-        val ordenados = unidos.values.sortedBy { Texto.normalizar(it.nombre) }
-        return PaginaPersonajes(ordenados, 1, ordenados.size, 1)
+        private val contexto = contexto.applicationContext
+        private val fuentes = CAMPOS_BUSQUEDA.map { Fuente(it) }
+        private val vistos = HashSet<String>()
+        private val paginas = ArrayList<List<Personaje>>()
+        private var terminada = false
+
+        /** Página [numero] del listado unido; si ya se cargó, no se repite. */
+        fun pagina(numero: Int, tamano: Int): List<Personaje> {
+            while (!terminada && paginas.size < numero) {
+                val items = leer(tamano)
+                if (items.size < tamano) terminada = true
+                paginas += items
+            }
+            return paginas.getOrElse(numero - 1) { emptyList() }
+        }
+
+        /** Páginas cargadas; cuando [terminada], es el total real. */
+        fun totalPaginas(): Int = paginas.size
+
+        /** Fichas únicas recorridas: el total real cuando [terminada]. */
+        fun total(): Int = paginas.sumOf { it.size }
+
+        /** Ya se recorrieron todas las coincidencias. */
+        fun terminada(): Boolean = terminada
+
+        /** Siguiente tanda del listado unido, con las fichas repetidas fuera. */
+        private fun leer(tamano: Int): List<Personaje> {
+            val salida = ArrayList<Personaje>(tamano)
+            while (salida.size < tamano) {
+                fuentes.forEach { rellenar(it) }
+                val vivas = fuentes.filter { it.restantes.isNotEmpty() }
+                if (vivas.isEmpty()) break
+                // Cada fuente va ordenada por nombre: se saca la menor de todas.
+                val primera = vivas.minByOrNull { Texto.normalizar(it.restantes.first().nombre) }!!
+                val ficha = primera.restantes.removeFirst()
+                if (vistos.add(ficha.id)) salida += ficha
+            }
+            return salida
+        }
+
+        private fun rellenar(fuente: Fuente) {
+            if (fuente.restantes.isNotEmpty() || fuente.agotada) return
+            if (fuente.totalPaginas > 0 && fuente.pagina >= fuente.totalPaginas) {
+                fuente.agotada = true
+                return
+            }
+
+            val datos = paginaCon(contexto, fuente.pagina + 1, casa, fuente.campo to consulta)
+            fuente.pagina = datos.pagina
+            fuente.totalPaginas = datos.totalPaginas
+            datos.items.forEach { fuente.restantes.addLast(it) }
+            if (datos.items.isEmpty()) fuente.agotada = true
+        }
     }
 
     /** Ficha completa: GET /api/v1/personajes/{identificador}. */

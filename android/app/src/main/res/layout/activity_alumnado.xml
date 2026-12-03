@@ -157,5 +157,59 @@
         </LinearLayout>
     </FrameLayout>
 
+    <!-- Paginado por páginas: se cambia con Anterior/Siguiente -->
+    <LinearLayout
+        android:id="@+id/paginado"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/screen_margin"
+        android:paddingEnd="@dimen/screen_margin"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/paginaAnterior"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_chip"
+            android:fontFamily="sans-serif"
+            android:includeFontPadding="false"
+            android:paddingStart="16dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="8dp"
+            android:text="@string/alumnado_page_prev"
+            android:textColor="@color/magic_carbon"
+            android:textSize="12.5sp" />
+
+        <TextView
+            android:id="@+id/paginaActual"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:textColor="@color/magic_taupe"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/paginaSiguiente"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_chip"
+            android:fontFamily="sans-serif"
+            android:includeFontPadding="false"
+            android:paddingStart="16dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="8dp"
+            android:text="@string/alumnado_page_next"
+            android:textColor="@color/magic_carbon"
+            android:textSize="12.5sp" />
+    </LinearLayout>
+
     <include layout="@layout/view_bottom_nav" />
 </LinearLayout>
