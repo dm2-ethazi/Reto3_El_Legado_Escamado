@@ -100,11 +100,11 @@ con un índice único sobre `(personaje_id, lower(btrim(alias)))` que impide
 duplicados que solo cambian mayúsculas o espacios.
 
 La migración 003 crea además la extensión `unaccent`, que es lo que permite que
-`q=nino` encuentre `El niño que vivió`. `unaccent` no es `IMMUTABLE`, así que no
-se usa en índices: el filtro aplica `unaccent(lower(...))` en la consulta y el
-volumen del anuario no justifica envolverla. El índice
-`alias_personajes_alias_idx` cubre el filtro exacto sin tildes cuando ya está
-normalizado el texto.
+`alias=nino` encuentre `El niño que vivió`. `unaccent` no es `IMMUTABLE`, así que
+no se usa en índices: el filtro aplica `unaccent(lower(...))` en la consulta y el
+volumen del anuario no justifica envolverla. Al ser una búsqueda parcial, el
+filtro no puede apoyarse en `alias_personajes_alias_idx`; recorrer los alias de
+cada personaje sigue siendo despreciable con estas cifras.
 
 ## 3. Valores provisionales y confirmados
 

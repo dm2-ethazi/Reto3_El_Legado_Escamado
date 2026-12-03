@@ -92,7 +92,7 @@ def test_listar_filtra_ordena_y_pagina(
     ]
 
     try:
-        pagina, total = _ejecutar(repositorio.listar(FiltrosPersonajes(q=sufijo)))
+        pagina, total = _ejecutar(repositorio.listar(FiltrosPersonajes(nombre=sufijo)))
         assert total == 2
         assert [personaje.nombre for personaje in pagina] == [
             f"Albus {sufijo}",
@@ -100,22 +100,24 @@ def test_listar_filtra_ordena_y_pagina(
         ]
 
         primera_pagina, _ = _ejecutar(
-            repositorio.listar(FiltrosPersonajes(q=sufijo, pagina=1, tamano=1))
+            repositorio.listar(FiltrosPersonajes(nombre=sufijo, pagina=1, tamano=1))
         )
         segunda_pagina, _ = _ejecutar(
-            repositorio.listar(FiltrosPersonajes(q=sufijo, pagina=2, tamano=1))
+            repositorio.listar(FiltrosPersonajes(nombre=sufijo, pagina=2, tamano=1))
         )
         assert [personaje.nombre for personaje in primera_pagina] == [f"Albus {sufijo}"]
         assert [personaje.nombre for personaje in segunda_pagina] == [f"Zoe {sufijo}"]
 
-        por_casa, _ = _ejecutar(repositorio.listar(FiltrosPersonajes(q=sufijo, casa="Gryffindor")))
+        por_casa, _ = _ejecutar(
+            repositorio.listar(FiltrosPersonajes(nombre=sufijo, casa="Gryffindor"))
+        )
         assert [personaje.nombre for personaje in por_casa] == [f"Albus {sufijo}"]
 
-        por_rol, _ = _ejecutar(repositorio.listar(FiltrosPersonajes(q=sufijo, rol="profesor")))
+        por_rol, _ = _ejecutar(repositorio.listar(FiltrosPersonajes(nombre=sufijo, rol="profesor")))
         assert [personaje.nombre for personaje in por_rol] == [f"Albus {sufijo}"]
 
         por_especie, _ = _ejecutar(
-            repositorio.listar(FiltrosPersonajes(q=sufijo, especie="FANTASMA"))
+            repositorio.listar(FiltrosPersonajes(nombre=sufijo, especie="FANTASMA"))
         )
         assert [personaje.nombre for personaje in por_especie] == [f"Zoe {sufijo}"]
     finally:
@@ -182,10 +184,13 @@ def test_alias_y_busqueda_sin_tildes(repositorio: RepositorioPersonajesPostgreSQ
         assert leido is not None
         assert leido.alias == ("Alvarito", "El Niño")
 
-        por_nombre, _ = _ejecutar(repositorio.listar(FiltrosPersonajes(q="alvaro nunez")))
+        por_nombre, _ = _ejecutar(repositorio.listar(FiltrosPersonajes(nombre="alvaro")))
         assert [personaje.id for personaje in por_nombre] == [creado.id]
 
-        por_alias, _ = _ejecutar(repositorio.listar(FiltrosPersonajes(q="nino")))
+        nombre_no_busca_alias, _ = _ejecutar(repositorio.listar(FiltrosPersonajes(nombre="nino")))
+        assert nombre_no_busca_alias == []
+
+        por_alias, _ = _ejecutar(repositorio.listar(FiltrosPersonajes(alias="nino")))
         assert [personaje.id for personaje in por_alias] == [creado.id]
 
         filtrado, _ = _ejecutar(repositorio.listar(FiltrosPersonajes(alias="EL NINO")))
@@ -196,5 +201,8 @@ def test_alias_y_busqueda_sin_tildes(repositorio: RepositorioPersonajesPostgreSQ
 
         actualizado = _ejecutar(repositorio.actualizar(replace(leido, alias=("El Elegido",)), 1))
         assert actualizado.alias == ("El Elegido",)
+
+        por_alias_parcial, _ = _ejecutar(repositorio.listar(FiltrosPersonajes(alias="elegi")))
+        assert [personaje.id for personaje in por_alias_parcial] == [creado.id]
     finally:
         _borrar(repositorio, creado.id)

@@ -85,8 +85,8 @@ async def _detalle(
     summary="Listar personajes",
     description=(
         "Devuelve una página de fichas ordenada alfabéticamente. Los filtros se "
-        "combinan con AND y la paginación se resuelve en PostgreSQL. `q` busca en "
-        "el nombre y en los alias sin distinguir tildes ni mayúsculas."
+        "combinan con AND y la paginación se resuelve en PostgreSQL. `nombre` y "
+        "`alias` buscan coincidencia parcial sin distinguir tildes ni mayúsculas."
     ),
     responses={
         400: {"model": RespuestaError, "description": "Filtros o paginación no válidos."},
@@ -95,17 +95,13 @@ async def _detalle(
 )
 async def listar_personajes(
     servicio: Annotated[ServicioPersonajes, Depends(obtener_servicio_personajes)],
-    q: Annotated[
-        str | None, Query(description="Coincidencia parcial en el nombre o en los alias.")
-    ] = None,
+    nombre: Annotated[str | None, Query(description="Coincidencia parcial en el nombre.")] = None,
     casa: Annotated[NombreCasa | None, Query(description="Casa concreta.")] = None,
     rol: Annotated[str | None, Query(description="Rol exacto, sin distinguir mayúsculas.")] = None,
     especie: Annotated[
         str | None, Query(description="Especie exacta, sin distinguir mayúsculas.")
     ] = None,
-    alias: Annotated[
-        str | None, Query(description="Alias exacto, sin distinguir tildes ni mayúsculas.")
-    ] = None,
+    alias: Annotated[str | None, Query(description="Coincidencia parcial en los alias.")] = None,
     page: Annotated[int, Query(ge=1, description="Página solicitada, desde 1.")] = 1,
     size: Annotated[
         int,
@@ -114,7 +110,7 @@ async def listar_personajes(
 ) -> PaginaPersonajes:
     """Lista las fichas que cumplen los filtros indicados."""
     filtros = FiltrosPersonajes(
-        q=q, casa=casa, rol=rol, especie=especie, alias=alias, pagina=page, tamano=size
+        nombre=nombre, casa=casa, rol=rol, especie=especie, alias=alias, pagina=page, tamano=size
     )
     personajes, total = await servicio.listar(filtros)
     return PaginaPersonajes.desde_dominio(personajes, total, page, size)

@@ -91,11 +91,11 @@ estén sanos antes de arrancar). Los datos viven en los volúmenes
 
 | Parámetro | Efecto |
 | --- | --- |
-| `q` | Coincidencia parcial en **nombre y alias**, sin distinguir tildes ni mayúsculas (`q=nino` encuentra `El niño que vivió`) |
+| `nombre` | Coincidencia parcial en el **nombre**, sin distinguir tildes ni mayúsculas (`nombre=drac` encuentra `Draco Lucius Malfoy`) |
 | `casa` | `Gryffindor`, `Hufflepuff`, `Ravenclaw` o `Slytherin` |
 | `rol` | Rol del personaje (profesor, estudiante…) |
 | `especie` | Especie del personaje |
-| `alias` | Alias concreto, con la misma tolerancia a tildes y mayúsculas |
+| `alias` | Coincidencia parcial en los **alias**, con la misma tolerancia (`alias=nino` encuentra `El niño que vivió`) |
 | `page` / `size` | Paginación; la respuesta añade `total` y `total_pages` |
 
 El listado devuelve `PersonajeResumen` (sin descripción ni alias); la ficha
@@ -326,7 +326,8 @@ escuchando en `0.0.0.0:8000` mediante `python -m app.servidor`.
 | `/docs`, `/redoc`, `/openapi.json` | `200` |
 | `GET /api/v1/personajes` | `200`; 3 fichas, `page=1`, `size=5`, `total_pages=1` |
 | `GET /api/v1/personajes/{id}` | `200` con `ETag: "1"`, `magia: null`, `multimedia` vacía y `X-Request-ID` |
-| `q=drac` y `q=DRAC` | `200` y 1 coincidencia en ambos casos |
+| `nombre=drac` y `nombre=DRAC` | `200` y 1 coincidencia en ambos casos |
+| `alias=SQUIB` | `200` y 1 coincidencia (el alias se busca de forma parcial) |
 | `POST /api/v1/personajes` | `201` con `Location` y `ETag: "1"` |
 | `PATCH` con `If-Match` obsoleto / no numérico | `409 CONFLICTO_DATOS` / `400 DATOS_INVALIDOS` |
 | `PATCH` con `If-Match` correcto | `200` y `ETag` incrementado a `"2"` |

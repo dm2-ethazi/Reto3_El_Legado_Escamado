@@ -77,7 +77,7 @@ _COLUMNAS_ESCRITURA = """
 class FiltrosPersonajes:
     """Criterios del listado; los filtros vacíos no restringen la consulta."""
 
-    q: str | None = None
+    nombre: str | None = None
     casa: str | None = None
     rol: str | None = None
     especie: str | None = None
@@ -92,7 +92,7 @@ class FiltrosPersonajes:
             raise DatosInvalidosException(
                 f"El tamaño de página debe estar entre 1 y {MAXIMO_TAMANO_PAGINA}."
             )
-        for campo in ("q", "casa", "rol", "especie", "alias"):
+        for campo in ("nombre", "casa", "rol", "especie", "alias"):
             valor = getattr(self, campo)
             if valor is not None:
                 object.__setattr__(self, campo, valor.strip() or None)
@@ -162,14 +162,9 @@ def _condiciones(filtros: FiltrosPersonajes) -> tuple[list[str], list[object]]:
     """Compone las condiciones combinables del listado."""
     condiciones: list[str] = []
     parametros: list[object] = []
-    if filtros.q is not None:
-        patron = f"%{normalizar_texto(filtros.q)}%"
-        condiciones.append(
-            "(unaccent(lower(p.nombre)) LIKE %s"
-            " OR EXISTS (SELECT 1 FROM alias_personajes ap"
-            " WHERE ap.personaje_id = p.id AND unaccent(lower(ap.alias)) LIKE %s))"
-        )
-        parametros.extend([patron, patron])
+    if filtros.nombre is not None:
+        condiciones.append("unaccent(lower(p.nombre)) LIKE %s")
+        parametros.append(f"%{normalizar_texto(filtros.nombre)}%")
     if filtros.casa is not None:
         condiciones.append("c.nombre = %s")
         parametros.append(filtros.casa)
@@ -182,9 +177,9 @@ def _condiciones(filtros: FiltrosPersonajes) -> tuple[list[str], list[object]]:
     if filtros.alias is not None:
         condiciones.append(
             "EXISTS (SELECT 1 FROM alias_personajes ap WHERE ap.personaje_id = p.id"
-            " AND unaccent(lower(ap.alias)) = %s)"
+            " AND unaccent(lower(ap.alias)) LIKE %s)"
         )
-        parametros.append(normalizar_texto(filtros.alias))
+        parametros.append(f"%{normalizar_texto(filtros.alias)}%")
     return condiciones, parametros
 
 
