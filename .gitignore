@@ -10,6 +10,8 @@ htmlcov/
 *.egg-info/
 /api/build/
 /api/dist/
+# Almacenamiento local de la API: lotes de importación y medios subidos
+/api/storage/
 .venv/
 venv/
 ENV/
