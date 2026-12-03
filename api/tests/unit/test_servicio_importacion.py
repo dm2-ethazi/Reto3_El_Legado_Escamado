@@ -10,9 +10,11 @@ import pytest
 from app.core.config import Configuracion
 from app.core.exceptions import APIExternaException, PersistenciaException
 from app.importacion import binario
+from app.importacion.csv_lote import CSVLoteInvalidoError
 from app.importacion.huellas import huella_bytes, huella_texto
 from app.importacion.normalizacion import ESPACIO_UUID
 from app.models.sincronizacion import RecuentoLote
+from app.services import importacion as modulo_importacion
 from app.services.importacion import ServicioImportacion
 from tests.fixtures.importacion import (
     AlmacenXMLFalso,
@@ -139,6 +141,28 @@ def test_un_fallo_de_pagina_deja_el_lote_fallido_y_no_escribe_fichas(
     assert "APIExternaException" in (lote.detalle or "")
     assert repositorio.confirmaciones == []
     assert repositorio.personajes == {}
+
+
+def test_una_cabecera_csv_invalida_no_confirma_el_lote(
+    configuracion: Configuracion, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def comprobar_cabecera_invalida(*_argumentos: object) -> None:
+        raise CSVLoteInvalidoError(
+            "La cabecera del CSV debe ser exactamente id, fuente_id; se encontró id, nombre."
+        )
+
+    monkeypatch.setattr(modulo_importacion, "comprobar_csv_tecnico", comprobar_cabecera_invalida)
+    servicio, repositorio, almacen = _servicio(configuracion, _paginas_de_ejemplo())
+
+    with pytest.raises(CSVLoteInvalidoError):
+        asyncio.run(servicio.importar())
+
+    (lote,) = repositorio.lotes.values()
+    assert lote.estado == "fallido"
+    assert "cabecera" in (lote.detalle or "")
+    assert repositorio.confirmaciones == []
+    assert repositorio.personajes == {}
+    assert almacen.documentos == {}
 
 
 def test_un_fallo_al_validar_el_xml_no_confirma_el_lote(
