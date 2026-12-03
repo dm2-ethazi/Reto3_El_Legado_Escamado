@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Esquema del documento de un lote de importación (R3-15).
+
+  BaseX guarda un documento por lote en `importaciones/<uuid>.xml`. El documento
+  se construye a partir del CSV técnico ya releído, de modo que lo que se valida
+  aquí es exactamente lo que quedó en disco y lo que después firma el binario.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" version="1.0">
+
+  <xs:simpleType name="textoNoVacio">
+    <xs:restriction base="xs:string">
+      <xs:whiteSpace value="collapse"/>
+      <xs:minLength value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="textoNombre">
+    <xs:restriction base="textoNoVacio">
+      <xs:maxLength value="160"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="textoDescripcion">
+    <xs:restriction base="textoNoVacio">
+      <xs:maxLength value="10000"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="identificadorUUID">
+    <xs:restriction base="xs:string">
+      <xs:pattern
+        value="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="huellaSHA256">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[0-9a-f]{64}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="personajeImportado">
+    <xs:sequence>
+      <xs:element name="nombre" type="textoNombre"/>
+      <xs:element name="slug" type="textoNombre"/>
+      <xs:element name="casa" type="textoNoVacio" minOccurs="0"/>
+      <xs:element name="rol" type="textoNoVacio" minOccurs="0"/>
+      <xs:element name="descripcion" type="textoDescripcion" minOccurs="0"/>
+      <xs:element name="nacimiento" type="textoNoVacio" minOccurs="0"/>
+      <xs:element name="nacionalidad" type="textoNoVacio" minOccurs="0"/>
+      <xs:element name="alias" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="alias" type="textoNombre" minOccurs="0" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="id" type="identificadorUUID" use="required"/>
+    <xs:attribute name="fuente_id" type="identificadorUUID" use="required"/>
+    <xs:attribute name="huella" type="huellaSHA256" use="required"/>
+  </xs:complexType>
+
+  <xs:element name="personajes">
+    <xs:complexType>
+      <xs:sequence>
+        <!-- Un lote puede terminar sin ninguna ficha aceptada, pero el
+             documento existe igualmente y deja constancia de los rechazos. -->
+        <xs:element name="personaje" type="personajeImportado" minOccurs="0"
+                    maxOccurs="unbounded"/>
+      </xs:sequence>
+      <xs:attribute name="lote" type="identificadorUUID" use="required"/>
+      <xs:attribute name="registros" type="xs:nonNegativeInteger" use="required"/>
+      <xs:attribute name="generado" type="xs:dateTime" use="required"/>
+    </xs:complexType>
+  </xs:element>
+
+</xs:schema>

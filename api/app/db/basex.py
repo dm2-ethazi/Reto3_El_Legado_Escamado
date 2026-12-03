@@ -343,6 +343,25 @@ class AdaptadorBaseX:
             _CONSULTA_VALIDAR, {"doc": documento, "esquema": self._esquema}, contexto=False
         )
 
+    async def guardar_documento_validado(
+        self, ruta: str, documento: str, *, esquema: str | None = None
+    ) -> None:
+        """Valida un documento contra un XSD y lo guarda en la ruta indicada.
+
+        Lo usa la importación para depositar el XML de cada lote en
+        `importaciones/<uuid>.xml`: la validación y la escritura viajan en la
+        misma consulta, así que un documento inválido nunca llega a la base.
+        """
+        await self._consultar(
+            _CONSULTA_GUARDAR,
+            {
+                "bd": self._bd,
+                "ruta": ruta,
+                "doc": documento,
+                "esquema": self._esquema if esquema is None else esquema,
+            },
+        )
+
     async def _guardar(self, complemento: ComplementoXML) -> None:
         """Valida y guarda el documento completo en la misma consulta."""
         await self._consultar(
