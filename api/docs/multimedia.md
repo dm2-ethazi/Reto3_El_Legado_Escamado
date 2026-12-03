@@ -16,8 +16,9 @@ imagen se sube y se recupera con un MIME coherente).
 | Metadatos en PostgreSQL y bytes en disco | La base no se llena de binarios y el listado no lee archivos |
 | Sin Pillow ni libmagic | La inspección es la misma en local, Docker y CI, sin dependencias nativas |
 
-La subida de vídeo queda para R3-18: `Video`, `VideoEsquema` y la duración
-máxima de 60 s ya existen en el dominio, pero ningún endpoint los acepta aún.
+La subida de vídeo queda para R3-25 (*Validar medios y GPS en servidor*):
+`Video`, `VideoEsquema` y la duración máxima de 60 s ya existen en el dominio,
+pero ningún endpoint los acepta aún.
 
 ## 2. Flujo de una subida
 
@@ -143,8 +144,8 @@ Ejecutada el 3 de diciembre de 2026 contra una API temporal en
 
 ## 10. Fuera de alcance
 
-- Subida de vídeo y comprobación de su duración: R3-18.
-- Borrado individual de un medio y limpieza de archivos al dar de baja la ficha:
-  coordinación de R3-21. Hoy la fila desaparece en cascada y el archivo queda en
+- Subida de vídeo, comprobación de su duración y limpieza de huérfanos: R3-25,
+  que depende de R3-17. Hoy la fila desaparece en cascada y el archivo queda en
   el almacén.
+- Borrado individual de un medio: R3-25.
 - Endpoints de complementos XML: R3-20.

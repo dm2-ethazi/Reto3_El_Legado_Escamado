@@ -295,10 +295,10 @@ archivo y el índice parcial `medios_un_perfil_por_personaje`
 (`WHERE tipo = 'perfil'`) garantiza un único retrato vigente; el reemplazo borra
 el anterior y lo inserta en la misma transacción. La clave foránea en cascada
 deja la ficha sin filas de medios al darla de baja (los archivos del almacén se
-retiran en la coordinación de R3-21).
+retiran en la limpieza de huérfanos de R3-25).
 
 ## 9. Fuera de alcance de este issue
 
 La tabla `control_campos` no hace falta para la importación: la política de
 `COALESCE` del `upsert` ya conserva lo que el usuario rellenó.
-`operaciones_pendientes` se crea con la coordinación de R3-21.
+`operaciones_pendientes` se crea con la coordinación entre almacenes de R3-25.

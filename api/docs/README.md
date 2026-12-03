@@ -345,7 +345,8 @@ psycopg no admite el `ProactorEventLoop`.
 | R3-14 | Contrato HTTP completo y ampliación de CI/CD | Pendiente |
 | R3-15 | Importación PotterDB, CSV, BaseX, binario y PostgreSQL | Implementado en `feature/importacion-potterdb-api` |
 | R3-17 | Subida y lectura inicial de medios | Implementado en `feature/multimedia-api` |
-| R3-20 / R3-21 | Endpoints XML y coordinación PostgreSQL–BaseX | Pendiente |
+| R3-20 | Endpoints XML y verificación de la ficha combinada | Pendiente |
+| R3-25 | Validación de medios y GPS, y recuperación de lotes | Pendiente |
 
 ## 9. Verificación ejecutada
 
@@ -411,7 +412,7 @@ terminar:
 | `ruff check` / `ruff format --check` | sin errores / formato correcto |
 
 El archivo en disco no se borra al dar de baja la ficha: la limpieza del
-almacén acompaña a la coordinación de R3-21. El detalle del flujo está en
+almacén acompaña a la validación de medios de R3-25. El detalle del flujo está en
 [multimedia.md](multimedia.md).
 
 ## 10. Documentación relacionada

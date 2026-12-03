@@ -67,7 +67,7 @@ fecha. `Imagen` añade `tipo` (`perfil` o `galeria`) y dimensiones opcionales;
 solo admite `image/jpeg` e `image/png`. `Video` añade `duracion_segundos` y
 `comprobar_duracion()`: rechaza duraciones no positivas y cualquier valor
 superior a 60 segundos con `VideoDuracionException` (HTTP 422). Solo admite
-`video/mp4` y `video/webm`; su subida llega con R3-18.
+`video/mp4` y `video/webm`; su subida llega con R3-25.
 
 En R3-17 la entidad `Imagen` se construye con el MIME y las dimensiones que
 devuelve `inspeccionar_imagen` (`app/medios/imagen.py`), que lee la firma PNG y
@@ -188,7 +188,7 @@ lo que los routers se prueban sin arrancar PostgreSQL ni BaseX.
 ficha; si no existe, `magia` es `null`. `multimedia` trae desde R3-17 el retrato
 vigente (`tipo: perfil`, como mucho uno) y la galería (`tipo: galeria`), con los
 metadatos de cada archivo pero sin su ruta interna. Los endpoints XML pertenecen
-a R3-20 y la subida de vídeo a R3-18.
+a R3-20 y la subida de vídeo a R3-25.
 
 ### Bloqueo optimista con `ETag` e `If-Match`
 
@@ -243,7 +243,5 @@ con HMAC y PostgreSQL— se documenta en [importacion.md](importacion.md).
 
 ## 8. Fuera de alcance
 
-- Subida de vídeo y su duración real: R3-18.
-- Borrado individual de medios y limpieza de sus archivos al dar de baja la
-  ficha: coordinación de R3-21.
-- Endpoints de complementos XML y coordinación con PostgreSQL: R3-20 y R3-21.
+- Subida de vídeo, duración real y limpieza de huérfanos: R3-25.
+- Endpoints de complementos XML: R3-20. Coordinación entre almacenes: R3-25.
