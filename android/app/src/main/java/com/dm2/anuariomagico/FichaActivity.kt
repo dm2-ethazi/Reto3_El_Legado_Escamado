@@ -2,13 +2,17 @@ package com.dm2.anuariomagico
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import kotlin.math.roundToInt
 
 /**
  * Ficha de un personaje. Pinta el resumen que ya trajo el listado y, nada más
@@ -42,6 +46,8 @@ class FichaActivity : BaseScreen() {
     private lateinit var nombre: TextView
     private lateinit var casa: TextView
     private lateinit var foto: ImageView
+    private lateinit var btnCamara: ImageButton
+    private lateinit var btnMultimedia: View
     private lateinit var fichaRol: TextView
     private lateinit var fichaEspecie: TextView
     private lateinit var fichaGenero: TextView
@@ -52,8 +58,6 @@ class FichaActivity : BaseScreen() {
     private lateinit var fichaAlias: TextView
     private lateinit var bloqueDescripcion: View
     private lateinit var fichaDescripcion: TextView
-    private lateinit var bloqueMedios: View
-    private lateinit var fichaMedios: TextView
     private lateinit var cargando: View
     private lateinit var puntos: View
     private lateinit var fichaError: TextView
@@ -63,6 +67,12 @@ class FichaActivity : BaseScreen() {
     private var casaActual: String? = null
     private var imagenActual: String? = null
     private var pidiendo = false
+
+    /** Imagen elegida con el botón de cámara: se sube como retrato de la ficha. */
+    private val selectorImagenes =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) subirPerfil(uri)
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +84,21 @@ class FichaActivity : BaseScreen() {
         nombre = findViewById(R.id.nombreFicha)
         casa = findViewById(R.id.casaFicha)
         foto = findViewById(R.id.foto)
+        btnCamara = findViewById(R.id.btnCamara)
+        btnCamara.setOnClickListener { abrirMenuFoto() }
+
+        btnMultimedia = findViewById(R.id.btnMultimedia)
+        btnMultimedia.setOnClickListener {
+            startActivity(
+                MultimediaActivity.intent(
+                    this,
+                    intent.getStringExtra(EXTRA_ID),
+                    nombreActual,
+                    casaActual,
+                    imagenActual
+                )
+            )
+        }
         fichaRol = findViewById(R.id.fichaRol)
         fichaEspecie = findViewById(R.id.fichaEspecie)
         fichaGenero = findViewById(R.id.fichaGenero)
@@ -84,8 +109,6 @@ class FichaActivity : BaseScreen() {
         fichaAlias = findViewById(R.id.fichaAlias)
         bloqueDescripcion = findViewById(R.id.bloqueDescripcion)
         fichaDescripcion = findViewById(R.id.fichaDescripcion)
-        bloqueMedios = findViewById(R.id.bloqueMedios)
-        fichaMedios = findViewById(R.id.fichaMedios)
         cargando = findViewById(R.id.cargando)
         puntos = findViewById(R.id.puntos)
         fichaError = findViewById(R.id.fichaError)
@@ -113,7 +136,6 @@ class FichaActivity : BaseScreen() {
         fichaNacionalidad.text = valor(null)
         fichaAlias.text = valor(null)
         bloqueDescripcion.visibility = View.GONE
-        bloqueMedios.visibility = View.GONE
     }
 
     private fun cargar() {
@@ -191,30 +213,56 @@ class FichaActivity : BaseScreen() {
             fichaDescripcion.text = detalle.descripcion
         }
 
-        pintarMedios(detalle.imagenes, detalle.videos)
     }
 
-    /** Medios disponibles: imágenes de galería y vídeos con su duración. */
-    private fun pintarMedios(imagenes: List<ImagenMedia>, videos: List<VideoMedia>) {
-        if (imagenes.isEmpty() && videos.isEmpty()) {
-            bloqueMedios.visibility = View.GONE
+    /** Menú del botón de cámara: hacer la foto o buscar una en el dispositivo. */
+    private fun abrirMenuFoto() {
+        val opciones = arrayOf(
+            getString(R.string.ficha_take_photo),
+            getString(R.string.ficha_pick_gallery)
+        )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.ficha_camera)
+            .setItems(opciones) { _, cual ->
+                when (cual) {
+                    // Todavía no hay captura con la cámara: se avisa y no se hace nada.
+                    0 -> Toast.makeText(this, R.string.ficha_photo_soon, Toast.LENGTH_SHORT).show()
+                    1 -> selectorImagenes.launch("image/*")
+                }
+            }
+            .show()
+    }
+
+    /** POST al retrato de la ficha y, si va bien, se repinta la cabecera. */
+    private fun subirPerfil(uri: Uri) {
+        val id = intent.getStringExtra(EXTRA_ID).orEmpty().trim()
+        if (id.isBlank()) {
+            Toast.makeText(this, R.string.subida_error, Toast.LENGTH_LONG).show()
             return
         }
 
-        bloqueMedios.visibility = View.VISIBLE
-        val lineas = ArrayList<String>()
-        imagenes.forEach { imagen ->
-            lineas += getString(R.string.ficha_media_image, imagen.mime, tamano(imagen.bytes))
-        }
-        videos.forEach { video ->
-            lineas += getString(
-                R.string.ficha_media_video,
-                video.mime,
-                duracion(video.duracionSegundos),
-                tamano(video.bytes)
-            )
-        }
-        fichaMedios.text = lineas.joinToString("\n")
+        btnCamara.isEnabled = false
+        Toast.makeText(this, R.string.subida_en_curso, Toast.LENGTH_SHORT).show()
+
+        Thread {
+            val resultado = runCatching { ApiClient.subirImagen(this, id, uri, perfil = true) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                btnCamara.isEnabled = true
+                resultado.onSuccess { imagen ->
+                    imagenActual = imagen.url ?: imagenActual
+                    pintarEncabezado()
+                    Toast.makeText(this, R.string.subida_perfil_ok, Toast.LENGTH_SHORT).show()
+                    cargar()
+                }.onFailure { fallo ->
+                    Toast.makeText(
+                        this,
+                        fallo.message ?: getString(R.string.subida_error),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }.start()
     }
 
     private fun pintarEncabezado() {
@@ -235,7 +283,6 @@ class FichaActivity : BaseScreen() {
         )
         // Reintentar solo sirve si la consulta falló, no si el personaje no existe.
         fichaReintentar.visibility = if (estado == Estado.ERROR) View.VISIBLE else View.GONE
-        if (cargandoAhora) bloqueMedios.visibility = View.GONE
     }
 
     /** La API devuelve ISO (1979-09-19); se muestra como 19/09/1979. */
@@ -244,19 +291,6 @@ class FichaActivity : BaseScreen() {
         return runCatching {
             LocalDate.parse(valor.take(10)).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
         }.getOrDefault(valor)
-    }
-
-    /** Tamaño del archivo que informa la API, en KB o MB. */
-    private fun tamano(bytes: Long): String = when {
-        bytes >= 1_000_000 -> "%.1f MB".format(bytes / 1_000_000.0)
-        bytes >= 1_000 -> "%.0f KB".format(bytes / 1_000.0)
-        else -> "$bytes B"
-    }
-
-    /** Duración del vídeo en minutos y segundos (0:42). */
-    private fun duracion(segundos: Double): String {
-        val total = segundos.roundToInt()
-        return "%d:%02d".format(total / 60, total % 60)
     }
 
     private fun valor(texto: String?): String =

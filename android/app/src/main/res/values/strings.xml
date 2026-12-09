@@ -93,6 +93,69 @@
 
     <!-- Medios de la ficha -->
     <string name="ficha_media_title">Medios disponibles</string>
+    <string name="ficha_camera">Cambiar la foto de perfil</string>
+    <string name="ficha_take_photo">Hacer foto</string>
+    <string name="ficha_pick_gallery">Elegir de galería</string>
+    <string name="ficha_photo_soon">La cámara todavía no está disponible</string>
+    <string name="ficha_multimedia">Multimedia</string>
+    <string name="multimedia_title_name">Multimedia del %1$s</string>
+    <string name="multimedia_tab_images">Imágenes (%1$d)</string>
+    <string name="multimedia_tab_videos">Vídeos (%1$d)</string>
+    <string name="multimedia_tab_places">Lugares (%1$d)</string>
+    <string name="multimedia_add_image">Añadir imagen</string>
+    <string name="multimedia_add_video">Añadir vídeo</string>
+    <string name="multimedia_add_place">Añadir lugar</string>
+    <string name="multimedia_empty_images">Todavía no hay imágenes</string>
+    <string name="multimedia_empty_videos">Todavía no hay vídeos</string>
+    <string name="multimedia_empty_places">Todavía no hay lugares guardados</string>
+    <string name="multimedia_menu">Opciones del medio</string>
+    <string name="multimedia_delete">Eliminar</string>
+    <string name="multimedia_removed">Medio eliminado</string>
+    <string name="multimedia_api_locked">Este medio viene de la API y no se puede quitar desde la app.</string>
+
+    <!-- Añadir imagen -->
+    <string name="agregar_imagen_title">Añadir imagen</string>
+    <string name="agregar_select_image">Selecciona una imagen</string>
+    <string name="agregar_select_image_hint">JPG, PNG (máx. 25 MB)</string>
+    <string name="agregar_gallery">Elegir de galería</string>
+    <string name="agregar_camera">Hacer foto</string>
+    <string name="agregar_save_image">Guardar en el almacén</string>
+    <string name="agregar_no_image">Elige una imagen primero</string>
+    <string name="agregar_imagen_guardada">Imagen añadida a la galería</string>
+    <string name="subida_en_curso">Subiendo la imagen…</string>
+    <string name="subida_perfil_ok">Foto de perfil actualizada</string>
+    <string name="subida_error">No se pudo subir la imagen</string>
+
+    <!-- Añadir vídeo -->
+    <string name="agregar_video_title">Añadir vídeo</string>
+    <string name="agregar_select_video">Selecciona un vídeo</string>
+    <string name="agregar_select_video_hint">MP4 (máx. 60 s)</string>
+    <string name="agregar_video_selected">Vídeo seleccionado: %1$s</string>
+    <string name="agregar_duration">Duración</string>
+    <string name="agregar_size">Tamaño</string>
+    <string name="agregar_valid">Válida</string>
+    <string name="agregar_too_long">Demasiado largo</string>
+    <string name="agregar_video_rule">El vídeo debe tener una duración máxima de 60 segundos.</string>
+    <string name="agregar_save_video">Guardar en el almacén</string>
+    <string name="agregar_no_video">Elige un vídeo primero</string>
+    <string name="agregar_video_largo">El vídeo pasa de 60 segundos</string>
+    <string name="agregar_video_guardado">Vídeo guardado en el almacén</string>
+    <string name="agregar_play">Reproducir el vídeo</string>
+
+    <!-- Añadir ubicación -->
+    <string name="agregar_ubicacion_title">Añadir ubicación</string>
+    <string name="agregar_place_name">Nombre del lugar</string>
+    <string name="agregar_place_hint">Ej.: Lago Esmeralda</string>
+    <string name="agregar_lat">Latitud</string>
+    <string name="agregar_lng">Longitud</string>
+    <string name="agregar_save_place">Guardar ubicación</string>
+    <string name="agregar_place_no_name">Escribe el nombre del lugar</string>
+    <string name="agregar_place_no_point">Toca el mapa para marcar el lugar</string>
+    <string name="agregar_place_saved">Ubicación guardada: %1$s</string>
+    <string name="agregar_place_here">Todavía no se lee tu ubicación</string>
+    <string name="agregar_map">Mapa del lugar</string>
+
+    <string name="ficha_video_local">Vídeo del dispositivo</string>
     <string name="ficha_media_image">Imagen · %1$s · %2$s</string>
     <string name="ficha_media_video">Vídeo · %1$s · %2$s · %3$s</string>
 </resources>

@@ -5,10 +5,26 @@ import org.json.JSONObject
 
 /** Imagen de perfil o de galería de la ficha. */
 data class ImagenMedia(
+    val id: String?,
     val mime: String,
     val bytes: Long,
-    val tipo: String?
-)
+    val tipo: String?,
+    val url: String?
+) {
+    companion object {
+        /** Respuesta de subir el retrato o una imagen de galería. */
+        fun interpretar(cuerpo: String): ImagenMedia {
+            val raiz = JSONObject(cuerpo.trim())
+            return ImagenMedia(
+                id = raiz.optString("id", "").ifBlank { null },
+                mime = raiz.optString("mime", "imagen"),
+                bytes = raiz.optLong("bytes", 0L),
+                tipo = raiz.optString("tipo", "").ifBlank { null },
+                url = raiz.optString("url", "").ifBlank { null }
+            )
+        }
+    }
+}
 
 /** Vídeo de la galería, con su duración real. */
 data class VideoMedia(
@@ -44,6 +60,9 @@ data class DetallePersonaje(
         fun interpretar(cuerpo: String): DetallePersonaje {
             val raiz = JSONObject(cuerpo.trim())
             val multimedia = raiz.optJSONObject("multimedia")
+            val imagenes = imagenes(multimedia?.optJSONArray("imagenes"))
+            // El retrato subido a la API manda sobre la imagen externa del listado.
+            val retrato = imagenes.firstOrNull { it.tipo == "perfil" && it.url != null }?.url
             return DetallePersonaje(
                 id = texto(raiz, "id", "uuid", "personaje_id"),
                 nombre = texto(raiz, "nombre", "name"),
@@ -57,8 +76,8 @@ data class DetallePersonaje(
                 nacionalidadProvisional = texto(raiz, "nacionalidad_provisional"),
                 alias = lista(raiz.opt("alias")),
                 descripcion = texto(raiz, "descripcion", "description", "biografia"),
-                imagen = texto(raiz, "imagen_url", "imagen", "foto", "image"),
-                imagenes = imagenes(multimedia?.optJSONArray("imagenes")),
+                imagen = retrato ?: texto(raiz, "imagen_url", "imagen", "foto", "image"),
+                imagenes = imagenes,
                 videos = videos(multimedia?.optJSONArray("videos"))
             )
         }
@@ -68,9 +87,11 @@ data class DetallePersonaje(
             return (0 until array.length()).mapNotNull { indice ->
                 val objeto = array.optJSONObject(indice) ?: return@mapNotNull null
                 ImagenMedia(
+                    id = texto(objeto, "id"),
                     mime = texto(objeto, "mime") ?: "imagen",
                     bytes = objeto.optLong("bytes", 0L),
-                    tipo = texto(objeto, "tipo")
+                    tipo = texto(objeto, "tipo"),
+                    url = texto(objeto, "url")
                 )
             }
         }

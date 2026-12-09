@@ -55,6 +55,50 @@ object ApiClient {
     fun urlFicha(contexto: Context, id: String): String =
         urlPersonajes(contexto) + "/" + id
 
+    /** URL del archivo de un medio (retrato o imagen de galería). */
+    fun urlMedio(contexto: Context, id: String): String =
+        Ajustes.apiUrl(contexto) + "/api/v1/multimedia/" + id + "/contenido"
+
+    /** Retrato de la ficha: POST multipart con el campo `archivo`. */
+    fun urlPerfil(contexto: Context, id: String): String =
+        urlFicha(contexto, id) + "/multimedia/perfil"
+
+    /** Galería de la ficha: POST multipart con el campo `archivo`. */
+    fun urlGaleria(contexto: Context, id: String): String =
+        urlFicha(contexto, id) + "/multimedia/imagenes"
+
+    /** Límite de la API por archivo: 25 MiB. */
+    private const val MAXIMO_IMAGEN = 25 * 1024 * 1024
+
+    /**
+     * Sube una imagen JPG o PNG: el retrato ([perfil] a true) o una imagen más de
+     * la galería. El servidor detecta el tipo real leyendo el archivo y responde
+     * con sus metadatos, incluida la URL para mostrarla.
+     */
+    fun subirImagen(contexto: Context, id: String, uri: Uri, perfil: Boolean): ImagenMedia {
+        val datos = contexto.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw IOException("No se pudo leer la imagen elegida")
+        if (datos.isEmpty()) throw IOException("El archivo está vacío")
+        if (datos.size > MAXIMO_IMAGEN) throw IOException("La imagen pasa de 25 MB")
+
+        val origen = tipoImagen(datos)
+            ?: throw IOException("Solo se admiten imágenes JPG o PNG")
+        val nombre = "imagen." + if (origen == "image/png") "png" else "jpg"
+        val url = if (perfil) urlPerfil(contexto, id) else urlGaleria(contexto, id)
+
+        return ImagenMedia.interpretar(postArchivo(url, "archivo", nombre, origen, datos))
+    }
+
+    /** Tipo real de la imagen por sus primeros bytes: JPG, PNG o nada. */
+    private fun tipoImagen(datos: ByteArray): String? {
+        if (datos.size < 8) return null
+        val png = datos[0] == 0x89.toByte() && datos[1] == 'P'.code.toByte() &&
+            datos[2] == 'N'.code.toByte() && datos[3] == 'G'.code.toByte()
+        if (png) return "image/png"
+        val jpg = datos[0] == 0xFF.toByte() && datos[1] == 0xD8.toByte()
+        return if (jpg) "image/jpeg" else null
+    }
+
     fun salud(contexto: Context): Salud =
         Salud.interpretar(get(urlSalud(contexto), codigosAceptados = ACEPTA_PARCIAL))
 
@@ -159,6 +203,49 @@ object ApiClient {
             total = raiz.optInt("total", items.size),
             totalPaginas = raiz.optInt("total_pages", 1).coerceAtLeast(1)
         )
+    }
+
+    /** POST `multipart/form-data` con un solo campo de archivo. */
+    private fun postArchivo(
+        url: String,
+        campo: String,
+        nombre: String,
+        mime: String,
+        datos: ByteArray
+    ): String {
+        val marca = "----anuariomagico" + System.nanoTime()
+        val cuerpo = java.io.ByteArrayOutputStream(datos.size + 512)
+        val cabecera = (
+            "--$marca\r\n" +
+                "Content-Disposition: form-data; name=\"$campo\"; filename=\"$nombre\"\r\n" +
+                "Content-Type: $mime\r\n\r\n"
+            ).toByteArray(Charsets.UTF_8)
+        cuerpo.write(cabecera)
+        cuerpo.write(datos)
+        cuerpo.write("\r\n--$marca--\r\n".toByteArray(Charsets.UTF_8))
+        val enviar = cuerpo.toByteArray()
+
+        val conexion = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Content-Type", "multipart/form-data; boundary=$marca")
+            setFixedLengthStreamingMode(enviar.size)
+            connectTimeout = TIEMPO_LIMITE_MS
+            readTimeout = 30_000
+            useCaches = false
+        }
+
+        try {
+            conexion.outputStream.use { it.write(enviar) }
+            val codigo = conexion.responseCode
+            val flujo = if (codigo in 200..299) conexion.inputStream else conexion.errorStream
+            val respuesta = flujo?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (codigo !in 200..299) throw ErrorHttp(codigo, mensajeError(codigo, respuesta))
+            return respuesta
+        } finally {
+            conexion.disconnect()
+        }
     }
 
     private fun get(url: String, codigosAceptados: Set<Int> = emptySet()): String {

@@ -36,6 +36,15 @@
             android:exported="false" />
 
         <activity
+            android:name=".MultimediaActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".AgregarActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".ConexionActivity"
             android:exported="false" />
     </application>
