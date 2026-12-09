@@ -92,7 +92,9 @@ async def _detalle(
     description=(
         "Devuelve una página de fichas ordenada alfabéticamente. Los filtros se "
         "combinan con AND y la paginación se resuelve en PostgreSQL. `nombre` y "
-        "`alias` buscan coincidencia parcial sin distinguir tildes ni mayúsculas."
+        "`alias` buscan coincidencia parcial sin distinguir tildes ni mayúsculas. "
+        "`imagen_url` trae el retrato subido (`perfil`) y, si la ficha no tiene, "
+        "la imagen del catálogo."
     ),
     responses={
         400: {"model": RespuestaError, "description": "Filtros o paginación no válidos."},
@@ -100,6 +102,7 @@ async def _detalle(
     },
 )
 async def listar_personajes(
+    peticion: Request,
     servicio: Annotated[ServicioPersonajes, Depends(obtener_servicio_personajes)],
     nombre: Annotated[str | None, Query(description="Coincidencia parcial en el nombre.")] = None,
     casa: Annotated[NombreCasa | None, Query(description="Casa concreta.")] = None,
@@ -119,7 +122,12 @@ async def listar_personajes(
         nombre=nombre, casa=casa, rol=rol, especie=especie, alias=alias, pagina=page, tamano=size
     )
     personajes, total = await servicio.listar(filtros)
-    return PaginaPersonajes.desde_dominio(personajes, total, page, size)
+    retratos = await servicio.retratos(
+        [personaje.id for personaje in personajes if personaje.id is not None]
+    )
+    return PaginaPersonajes.desde_dominio(
+        personajes, total, page, size, base=url_base(peticion), retratos=retratos
+    )
 
 
 @router.get(

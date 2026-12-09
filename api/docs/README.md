@@ -105,7 +105,8 @@ estén sanos antes de arrancar). Los datos viven en los volúmenes
 | `page` / `size` | Paginación; la respuesta añade `total` y `total_pages` |
 
 El listado devuelve `PersonajeResumen` (sin descripción ni alias); la ficha
-completa solo se entrega en el detalle.
+completa solo se entrega en el detalle. `imagen_url` es la imagen que se muestra
+del personaje: el retrato subido (`perfil`) si existe y, si no, la del catálogo.
 
 ### Ubicación GPS
 

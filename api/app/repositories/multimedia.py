@@ -8,7 +8,7 @@ se incumple y la API devuelve la ruta antigua para retirar su archivo.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from typing import Any, Protocol
 from uuid import UUID
@@ -36,6 +36,9 @@ class RepositorioMultimedia(Protocol):
 
     async def guardar(self, imagen: Imagen) -> tuple[Imagen, str | None]:
         """Guarda el medio y devuelve la entidad y la ruta del retrato sustituido."""
+
+    async def retratos(self, personajes: Iterable[UUID]) -> dict[UUID, Imagen]:
+        """Devuelve el retrato vigente de cada ficha, indexado por personaje."""
 
 
 def _desde_fila(fila: Mapping[str, Any]) -> Imagen:
@@ -81,6 +84,22 @@ class RepositorioMultimediaPostgreSQL(RepositorioPostgreSQL):
             await cursor.execute(f"{_SELECCION} WHERE id = %s", (medio_id,))
             fila = await cursor.fetchone()
         return None if fila is None else _desde_fila(fila)
+
+    async def retratos(self, personajes: Iterable[UUID]) -> dict[UUID, Imagen]:
+        """Devuelve el retrato vigente de cada ficha en una sola consulta."""
+        identificadores = list(personajes)
+        if not identificadores:
+            return {}
+        async with (
+            self._conexion() as conexion,
+            conexion.cursor(row_factory=dict_row) as cursor,
+        ):
+            await cursor.execute(
+                f"{_SELECCION} WHERE tipo = 'perfil' AND personaje_id = ANY(%s)",
+                (identificadores,),
+            )
+            filas = await cursor.fetchall()
+        return {fila["personaje_id"]: _desde_fila(fila) for fila in filas}
 
     async def guardar(self, imagen: Imagen) -> tuple[Imagen, str | None]:
         """Inserta el medio; si es un retrato, sustituye el vigente en la transacción."""

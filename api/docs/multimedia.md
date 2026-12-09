@@ -67,6 +67,11 @@ mostrar la imagen: `GET` sobre esa URL devuelve los bytes con su `Content-Type`.
 Sale absoluta con el host que ve el cliente, o con `URL_PUBLICA` si está
 configurada (por ejemplo, detrás de un túnel de ngrok).
 
+El retrato subido también aparece en `imagen_url` del listado y del detalle de
+la ficha, así que la miniatura del listado cambia al sustituir el retrato. Si la
+ficha no tiene retrato, `imagen_url` conserva la imagen del catálogo; el valor
+guardado en PostgreSQL no cambia.
+
 ```json
 {
   "id": "0c6a9a1e-5d1a-4fa2-9625-b4b31ea0f882",

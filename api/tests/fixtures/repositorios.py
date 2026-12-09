@@ -122,6 +122,15 @@ class RepositorioMultimediaMemoria:
         """Devuelve los metadatos guardados, si existen."""
         return self._medios.get(medio_id)
 
+    async def retratos(self, personajes: Iterable[UUID]) -> dict[UUID, Imagen]:
+        """Devuelve el retrato vigente de cada ficha pedida."""
+        buscados = set(personajes)
+        return {
+            medio.personaje_id: medio
+            for medio in self._medios.values()
+            if medio.tipo == "perfil" and medio.personaje_id in buscados
+        }
+
     async def guardar(self, imagen: Imagen) -> tuple[Imagen, str | None]:
         """Inserta el medio y devuelve la ruta del retrato que sustituye."""
         anterior: str | None = None

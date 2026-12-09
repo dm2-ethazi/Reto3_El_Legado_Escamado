@@ -29,7 +29,7 @@ from app.models.personaje import (
     normalizar_texto,
 )
 from app.schemas.complemento import ComplementoEsquema
-from app.schemas.multimedia import ImagenEsquema, MultimediaEsquema
+from app.schemas.multimedia import ImagenEsquema, MultimediaEsquema, url_contenido
 from app.schemas.ubicacion import UbicacionEsquema
 from app.xml.complemento import ComplementoXML
 
@@ -128,6 +128,15 @@ class PersonajeActualizacion(PersonajeAlta):
     """Cuerpo de `PUT /api/v1/personajes/{id}`: reemplaza la ficha completa."""
 
 
+def imagen_del_personaje(
+    personaje: Personaje, *, base: str = "", retrato: Imagen | None = None
+) -> str | None:
+    """Imagen visible de la ficha: el retrato subido manda sobre el del catálogo."""
+    if retrato is not None and retrato.id is not None:
+        return url_contenido(retrato.id, base)
+    return personaje.imagen_url
+
+
 class PersonajeResumen(BaseModel):
     """Datos mínimos de un personaje en los listados."""
 
@@ -137,11 +146,19 @@ class PersonajeResumen(BaseModel):
     casa: NombreCasa | None = None
     rol: str | None = None
     especie: str | None = None
-    imagen_url: str | None = None
+    imagen_url: str | None = Field(
+        default=None,
+        description=(
+            "Imagen que representa al personaje: el retrato subido (`perfil`) si "
+            "existe; si no, la imagen del catálogo."
+        ),
+    )
     version: int
 
     @classmethod
-    def desde_dominio(cls, personaje: Personaje) -> PersonajeResumen:
+    def desde_dominio(
+        cls, personaje: Personaje, *, base: str = "", retrato: Imagen | None = None
+    ) -> PersonajeResumen:
         """Convierte la entidad en su representación de listado."""
         if personaje.id is None:
             raise ValueError("El personaje debe tener identificador para serializarse.")
@@ -152,7 +169,7 @@ class PersonajeResumen(BaseModel):
             casa=personaje.casa.nombre if personaje.casa is not None else None,
             rol=personaje.rol,
             especie=personaje.especie,
-            imagen_url=personaje.imagen_url,
+            imagen_url=imagen_del_personaje(personaje, base=base, retrato=retrato),
             version=personaje.version,
         )
 
@@ -185,6 +202,8 @@ class PersonajeDetalle(PersonajeResumen):
         """Combina la ficha, su complemento y sus imágenes, que comparten UUID."""
         if personaje.id is None:
             raise ValueError("El personaje debe tener identificador para serializarse.")
+        coleccion = list(imagenes)
+        retrato = next((imagen for imagen in coleccion if imagen.tipo == "perfil"), None)
         return cls(
             id=personaje.id,
             nombre=personaje.nombre,
@@ -192,7 +211,7 @@ class PersonajeDetalle(PersonajeResumen):
             casa=personaje.casa.nombre if personaje.casa is not None else None,
             rol=personaje.rol,
             especie=personaje.especie,
-            imagen_url=personaje.imagen_url,
+            imagen_url=imagen_del_personaje(personaje, base=base, retrato=retrato),
             version=personaje.version,
             descripcion=personaje.descripcion,
             nacimiento=personaje.nacimiento,
@@ -212,7 +231,7 @@ class PersonajeDetalle(PersonajeResumen):
                 else None
             ),
             multimedia=MultimediaEsquema(
-                imagenes=[ImagenEsquema.desde_dominio(imagen, base=base) for imagen in imagenes]
+                imagenes=[ImagenEsquema.desde_dominio(imagen, base=base) for imagen in coleccion]
             ),
             creado_en=personaje.creado_en,
             actualizado_en=personaje.actualizado_en,
@@ -235,10 +254,21 @@ class PaginaPersonajes(BaseModel):
         total: int,
         pagina: int,
         tamano: int,
+        *,
+        base: str = "",
+        retratos: dict[UUID, Imagen] | None = None,
     ) -> PaginaPersonajes:
         """Construye la página a partir de las entidades y el total."""
+        vigentes = retratos or {}
         return cls(
-            items=[PersonajeResumen.desde_dominio(personaje) for personaje in personajes],
+            items=[
+                PersonajeResumen.desde_dominio(
+                    personaje,
+                    base=base,
+                    retrato=vigentes.get(personaje.id) if personaje.id is not None else None,
+                )
+                for personaje in personajes
+            ],
             page=pagina,
             size=tamano,
             total=total,

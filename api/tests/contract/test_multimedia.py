@@ -69,6 +69,38 @@ def test_subir_el_retrato_devuelve_metadatos_y_la_ficha_lo_marca(
     assert detalle["multimedia"]["imagenes"][0]["url"] == cuerpo["url"]
 
 
+def test_el_retrato_subido_pasa_a_ser_la_imagen_visible_de_la_ficha(
+    cliente_con_personajes: TestClient,
+) -> None:
+    antes = cliente_con_personajes.get("/api/v1/personajes").json()["items"][0]["imagen_url"]
+
+    retrato = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/perfil",
+        png_minimo(),
+    ).json()
+
+    listado = cliente_con_personajes.get("/api/v1/personajes").json()["items"][0]
+    detalle = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}").json()
+
+    assert antes == "https://potterdb.example/harry.png"
+    assert listado["imagen_url"] == retrato["url"]
+    assert detalle["imagen_url"] == retrato["url"]
+
+    nuevo = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/perfil",
+        png_minimo(ancho=8, alto=8),
+    ).json()
+
+    listado = cliente_con_personajes.get("/api/v1/personajes").json()["items"][0]
+    detalle = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}").json()
+
+    assert listado["imagen_url"] == nuevo["url"]
+    assert detalle["imagen_url"] == nuevo["url"]
+    assert nuevo["url"] != retrato["url"]
+
+
 def test_la_url_publica_configurada_manda_sobre_la_del_servidor(
     servicio_personajes: ServicioPersonajes,
     servicio_multimedia: ServicioMultimedia,

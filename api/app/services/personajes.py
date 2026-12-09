@@ -8,6 +8,7 @@ arrancar bases de datos.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 from uuid import UUID
 
@@ -76,6 +77,12 @@ class ServicioPersonajes:
         if self._multimedia is None:
             return []
         return await self._multimedia.listar(identificador)
+
+    async def retratos(self, identificadores: Iterable[UUID]) -> dict[UUID, Imagen]:
+        """Devuelve el retrato vigente de cada ficha del listado (R3-17)."""
+        if self._multimedia is None:
+            return {}
+        return await self._multimedia.retratos(identificadores)
 
     async def crear(self, datos: PersonajeAlta) -> Personaje:
         """Crea una ficha nueva a partir de los datos validados por Pydantic."""
