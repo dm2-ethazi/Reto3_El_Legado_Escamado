@@ -30,18 +30,25 @@ object Casas {
         return reserva[Math.floorMod(clave.hashCode(), reserva.size)]
     }
 
-    /** Píldora pequeña con relleno tenue y contorno del color de la casa. */
+    /**
+     * Píldora pequeña con relleno tenue y contorno del color de la casa. La
+     * casa es un campo opcional: si falta, se dice «Sin casa» en vez de dejar
+     * el hueco vacío.
+     */
     fun pintarPildora(pildora: TextView, casa: String?) {
-        val contexto = pildora.context
         if (casa.isNullOrBlank()) {
-            pildora.visibility = TextView.GONE
+            pintar(pildora, pildora.context.getString(R.string.alumnado_no_house), R.color.magic_taupe)
             return
         }
+        pintar(pildora, casa, colorRes(casa))
+    }
 
+    private fun pintar(pildora: TextView, texto: String, tono: Int) {
+        val contexto = pildora.context
         pildora.visibility = TextView.VISIBLE
-        pildora.text = casa
+        pildora.text = texto
 
-        val color = ContextCompat.getColor(contexto, colorRes(casa))
+        val color = ContextCompat.getColor(contexto, tono)
         val densidad = contexto.resources.displayMetrics.density
         val relleno = (color and 0x00FFFFFF) or 0x1A000000
 

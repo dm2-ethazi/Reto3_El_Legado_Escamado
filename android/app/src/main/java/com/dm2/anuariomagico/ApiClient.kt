@@ -8,6 +8,9 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** Fallo HTTP con su código, para separar un 404 de un fallo de red. */
+class ErrorHttp(val codigo: Int, mensaje: String) : IOException(mensaje)
+
 /** Una página del listado, con el total real de coincidencias. */
 data class PaginaPersonajes(
     val items: List<Personaje>,
@@ -29,11 +32,8 @@ object ApiClient {
 
     private const val TIEMPO_LIMITE_MS = 8_000
 
-    /** La API admite hasta 100 fichas por página; con 50 se pagina más fino. */
-    const val TAMANO_PAGINA = 50
-
-    /** Tope de seguridad de la búsqueda: 10 páginas por cada filtro. */
-    private const val MAXIMO_PAGINAS = 10
+    /** La API admite hasta 100 fichas por página; con 20 se pagina más fino. */
+    const val TAMANO_PAGINA = 20
 
     /** La API no acepta nombre y alias a la vez: se piden por separado. */
     private val CAMPOS_BUSQUEDA = listOf("nombre", "alias")
@@ -55,35 +55,124 @@ object ApiClient {
     fun urlFicha(contexto: Context, id: String): String =
         urlPersonajes(contexto) + "/" + id
 
+    /** URL del archivo de un medio (retrato o imagen de galería). */
+    fun urlMedio(contexto: Context, id: String): String =
+        Ajustes.apiUrl(contexto) + "/api/v1/multimedia/" + id + "/contenido"
+
+    /** Retrato de la ficha: POST multipart con el campo `archivo`. */
+    fun urlPerfil(contexto: Context, id: String): String =
+        urlFicha(contexto, id) + "/multimedia/perfil"
+
+    /** Galería de la ficha: POST multipart con el campo `archivo`. */
+    fun urlGaleria(contexto: Context, id: String): String =
+        urlFicha(contexto, id) + "/multimedia/imagenes"
+
+    /** Límite de la API por archivo: 25 MiB. */
+    private const val MAXIMO_IMAGEN = 25 * 1024 * 1024
+
+    /**
+     * Sube una imagen JPG o PNG: el retrato ([perfil] a true) o una imagen más de
+     * la galería. El servidor detecta el tipo real leyendo el archivo y responde
+     * con sus metadatos, incluida la URL para mostrarla.
+     */
+    fun subirImagen(contexto: Context, id: String, uri: Uri, perfil: Boolean): ImagenMedia {
+        val datos = contexto.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw IOException("No se pudo leer la imagen elegida")
+        if (datos.isEmpty()) throw IOException("El archivo está vacío")
+        if (datos.size > MAXIMO_IMAGEN) throw IOException("La imagen pasa de 25 MB")
+
+        val origen = tipoImagen(datos)
+            ?: throw IOException("Solo se admiten imágenes JPG o PNG")
+        val nombre = "imagen." + if (origen == "image/png") "png" else "jpg"
+        val url = if (perfil) urlPerfil(contexto, id) else urlGaleria(contexto, id)
+
+        return ImagenMedia.interpretar(postArchivo(url, "archivo", nombre, origen, datos))
+    }
+
+    /** Tipo real de la imagen por sus primeros bytes: JPG, PNG o nada. */
+    private fun tipoImagen(datos: ByteArray): String? {
+        if (datos.size < 8) return null
+        val png = datos[0] == 0x89.toByte() && datos[1] == 'P'.code.toByte() &&
+            datos[2] == 'N'.code.toByte() && datos[3] == 'G'.code.toByte()
+        if (png) return "image/png"
+        val jpg = datos[0] == 0xFF.toByte() && datos[1] == 0xD8.toByte()
+        return if (jpg) "image/jpeg" else null
+    }
+
     fun salud(contexto: Context): Salud =
         Salud.interpretar(get(urlSalud(contexto), codigosAceptados = ACEPTA_PARCIAL))
 
-    /**
-     * Página del listado. Si [consulta] no está vacía, la API no combina nombre
-     * y alias en una sola petición: se piden las dos búsquedas paginadas y se
-     * unen las coincidencias sin repetir. Si no, devuelve solo la página pedida.
-     */
-    fun paginaListado(
-        contexto: Context,
-        consulta: String,
-        casa: String?,
-        pagina: Int
-    ): PaginaPersonajes {
-        if (consulta.isBlank()) return paginaCon(contexto, pagina, casa, null)
+    /** Una página real del listado, ya filtrada por [casa]. */
+    fun paginaListado(contexto: Context, casa: String?, pagina: Int): PaginaPersonajes =
+        paginaCon(contexto, pagina, casa, null)
 
-        val unidos = LinkedHashMap<String, Personaje>()
-        CAMPOS_BUSQUEDA.forEach { campo ->
-            var actual = 1
-            while (actual <= MAXIMO_PAGINAS) {
-                val datos = paginaCon(contexto, actual, casa, campo to consulta.trim())
-                datos.items.forEach { unidos[it.id] = it }
-                if (actual >= datos.totalPaginas) break
-                actual++
-            }
+    /**
+     * Búsqueda paginada por texto. La API no combina `nombre` y `alias` en una
+     * sola petición, así que se piden por separado y se van uniendo sus páginas:
+     * cada campo llega ordenado por nombre y se sacan las fichas sin repetir.
+     */
+    class Busqueda(contexto: Context, private val consulta: String, private val casa: String?) {
+
+        private class Fuente(val campo: String) {
+            var pagina = 0
+            var totalPaginas = 0
+            val restantes = ArrayDeque<Personaje>()
+            var agotada = false
         }
 
-        val ordenados = unidos.values.sortedBy { Texto.normalizar(it.nombre) }
-        return PaginaPersonajes(ordenados, 1, ordenados.size, 1)
+        private val contexto = contexto.applicationContext
+        private val fuentes = CAMPOS_BUSQUEDA.map { Fuente(it) }
+        private val vistos = HashSet<String>()
+        private val paginas = ArrayList<List<Personaje>>()
+        private var terminada = false
+
+        /** Página [numero] del listado unido; si ya se cargó, no se repite. */
+        fun pagina(numero: Int, tamano: Int): List<Personaje> {
+            while (!terminada && paginas.size < numero) {
+                val items = leer(tamano)
+                if (items.size < tamano) terminada = true
+                paginas += items
+            }
+            return paginas.getOrElse(numero - 1) { emptyList() }
+        }
+
+        /** Páginas cargadas; cuando [terminada], es el total real. */
+        fun totalPaginas(): Int = paginas.size
+
+        /** Fichas únicas recorridas: el total real cuando [terminada]. */
+        fun total(): Int = paginas.sumOf { it.size }
+
+        /** Ya se recorrieron todas las coincidencias. */
+        fun terminada(): Boolean = terminada
+
+        /** Siguiente tanda del listado unido, con las fichas repetidas fuera. */
+        private fun leer(tamano: Int): List<Personaje> {
+            val salida = ArrayList<Personaje>(tamano)
+            while (salida.size < tamano) {
+                fuentes.forEach { rellenar(it) }
+                val vivas = fuentes.filter { it.restantes.isNotEmpty() }
+                if (vivas.isEmpty()) break
+                // Cada fuente va ordenada por nombre: se saca la menor de todas.
+                val primera = vivas.minByOrNull { Texto.normalizar(it.restantes.first().nombre) }!!
+                val ficha = primera.restantes.removeFirst()
+                if (vistos.add(ficha.id)) salida += ficha
+            }
+            return salida
+        }
+
+        private fun rellenar(fuente: Fuente) {
+            if (fuente.restantes.isNotEmpty() || fuente.agotada) return
+            if (fuente.totalPaginas > 0 && fuente.pagina >= fuente.totalPaginas) {
+                fuente.agotada = true
+                return
+            }
+
+            val datos = paginaCon(contexto, fuente.pagina + 1, casa, fuente.campo to consulta)
+            fuente.pagina = datos.pagina
+            fuente.totalPaginas = datos.totalPaginas
+            datos.items.forEach { fuente.restantes.addLast(it) }
+            if (datos.items.isEmpty()) fuente.agotada = true
+        }
     }
 
     /** Ficha completa: GET /api/v1/personajes/{identificador}. */
@@ -116,6 +205,49 @@ object ApiClient {
         )
     }
 
+    /** POST `multipart/form-data` con un solo campo de archivo. */
+    private fun postArchivo(
+        url: String,
+        campo: String,
+        nombre: String,
+        mime: String,
+        datos: ByteArray
+    ): String {
+        val marca = "----anuariomagico" + System.nanoTime()
+        val cuerpo = java.io.ByteArrayOutputStream(datos.size + 512)
+        val cabecera = (
+            "--$marca\r\n" +
+                "Content-Disposition: form-data; name=\"$campo\"; filename=\"$nombre\"\r\n" +
+                "Content-Type: $mime\r\n\r\n"
+            ).toByteArray(Charsets.UTF_8)
+        cuerpo.write(cabecera)
+        cuerpo.write(datos)
+        cuerpo.write("\r\n--$marca--\r\n".toByteArray(Charsets.UTF_8))
+        val enviar = cuerpo.toByteArray()
+
+        val conexion = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Content-Type", "multipart/form-data; boundary=$marca")
+            setFixedLengthStreamingMode(enviar.size)
+            connectTimeout = TIEMPO_LIMITE_MS
+            readTimeout = 30_000
+            useCaches = false
+        }
+
+        try {
+            conexion.outputStream.use { it.write(enviar) }
+            val codigo = conexion.responseCode
+            val flujo = if (codigo in 200..299) conexion.inputStream else conexion.errorStream
+            val respuesta = flujo?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (codigo !in 200..299) throw ErrorHttp(codigo, mensajeError(codigo, respuesta))
+            return respuesta
+        } finally {
+            conexion.disconnect()
+        }
+    }
+
     private fun get(url: String, codigosAceptados: Set<Int> = emptySet()): String {
         val conexion = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -130,7 +262,7 @@ object ApiClient {
             val flujo = if (codigo in 200..299) conexion.inputStream else conexion.errorStream
             val cuerpo = flujo?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (codigo !in 200..299 && codigo !in codigosAceptados) {
-                throw IOException(mensajeError(codigo, cuerpo))
+                throw ErrorHttp(codigo, mensajeError(codigo, cuerpo))
             }
             return cuerpo
         } finally {

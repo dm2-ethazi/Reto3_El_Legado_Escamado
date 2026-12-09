@@ -12,12 +12,15 @@ data class Salud(
     val disponible: Boolean
         get() = estado.lowercase() in ESTADOS_DISPONIBLES
 
-    /** La API sigue respondiendo, pero alguno de sus servicios dependientes no. */
+    /**
+     * La API sigue respondiendo y aún puede dar datos: queda algún servicio
+     * dependiente en pie, o health no informa de servicios. Si informa de
+     * servicios y no queda ninguno, no es parcial: no se puede leer nada.
+     */
     val parcial: Boolean
-        get() = !disponible && (
-            estado.lowercase() in ESTADOS_PARCIALES ||
-                (servicios.any { it.disponible } && servicios.any { !it.disponible })
-            )
+        get() = !disponible &&
+            (servicios.isEmpty() || servicios.any { it.disponible }) &&
+            (estado.lowercase() in ESTADOS_PARCIALES || servicios.any { !it.disponible })
 
     /** Nombres de los servicios que no responden en este momento. */
     val caidos: List<String>

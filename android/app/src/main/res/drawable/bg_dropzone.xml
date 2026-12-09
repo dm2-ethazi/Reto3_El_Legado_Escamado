@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zona de selección con borde discontinuo, como el boceto. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#00F7EFE4" />
+    <corners android:radius="18dp" />
+    <stroke
+        android:width="1.4dp"
+        android:color="#809D8773"
+        android:dashWidth="7dp"
+        android:dashGap="5dp" />
+</shape>

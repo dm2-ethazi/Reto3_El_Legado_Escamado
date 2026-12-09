@@ -17,9 +17,9 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
 /**
- * Listado de alumnado paginado contra la API: pide la página siguiente al
- * llegar al final y deja la búsqueda y el filtro de casa al servidor, para no
- * descargar todas las fichas de golpe.
+ * Listado de alumnado paginado contra la API: cada página trae sus fichas y se
+ * cambia con Anterior/Siguiente, sin ir acumulando lo ya visto al bajar. La
+ * búsqueda y el filtro de casa se resuelven en el servidor.
  */
 class AlumnadoActivity : BaseScreen() {
 
@@ -40,14 +40,21 @@ class AlumnadoActivity : BaseScreen() {
     private lateinit var reintentar: TextView
     private lateinit var actualizar: ImageButton
     private lateinit var resumen: TextView
+    private lateinit var paginado: View
+    private lateinit var paginaAnterior: TextView
+    private lateinit var paginaActual: TextView
+    private lateinit var paginaSiguiente: TextView
 
     private val alumnos = ArrayList<Personaje>()
     private var casaSeleccionada: String? = null
     private var consulta = ""
-    private var pagina = 0
+    private var pagina = 1
     private var total = 0
     private var totalPaginas = 0
     private var cargando = false
+
+    /** Estado de la búsqueda por texto; se conserva mientras no se recargue. */
+    private var busqueda: ApiClient.Busqueda? = null
 
     /** Cambia al recargar para descartar respuestas de una consulta anterior. */
     private var generacion = 0
@@ -67,15 +74,6 @@ class AlumnadoActivity : BaseScreen() {
         lista.layoutManager = LinearLayoutManager(this)
         lista.adapter = adapter
         lista.addItemDecoration(SeparadorFilas(this))
-        lista.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recicla: RecyclerView, dx: Int, dy: Int) {
-                if (dy <= 0 || cargando || adapter.itemCount == 0) return
-                val gestor = recicla.layoutManager as? LinearLayoutManager ?: return
-                if (gestor.findLastVisibleItemPosition() >= adapter.itemCount - 4) {
-                    cargarSiguiente()
-                }
-            }
-        })
 
         filtros = findViewById(R.id.filtros)
         estados = findViewById(R.id.estado)
@@ -84,11 +82,18 @@ class AlumnadoActivity : BaseScreen() {
         estadoTexto = findViewById(R.id.estadoTexto)
         reintentar = findViewById(R.id.reintentar)
         resumen = findViewById(R.id.resumen)
+        paginado = findViewById(R.id.paginado)
+        paginaAnterior = findViewById(R.id.paginaAnterior)
+        paginaActual = findViewById(R.id.paginaActual)
+        paginaSiguiente = findViewById(R.id.paginaSiguiente)
 
-        reintentar.setOnClickListener { recargar() }
+        reintentar.setOnClickListener { cargar(pagina) }
         actualizar = findViewById(R.id.btnRefresh)
         actualizar.visibility = View.VISIBLE
         actualizar.setOnClickListener { recargar() }
+
+        paginaAnterior.setOnClickListener { cargar(pagina - 1) }
+        paginaSiguiente.setOnClickListener { cargar(pagina + 1) }
 
         val busqueda = findViewById<EditText>(R.id.busqueda)
         busqueda.addTextChangedListener(object : TextWatcher {
@@ -150,58 +155,73 @@ class AlumnadoActivity : BaseScreen() {
         }
     }
 
-    /** Vuelve a empezar desde la primera página (texto, casa o Reintentar). */
+    /** Vuelve a la primera página (texto, casa o Actualizar). */
     private fun recargar() {
         espera.removeCallbacks(lanzarBusqueda)
         generacion++
         cargando = false
-        pagina = 0
+        pagina = 1
         total = 0
         totalPaginas = 0
+        busqueda = if (consulta.isBlank()) {
+            null
+        } else {
+            ApiClient.Busqueda(this, consulta.trim(), casaSeleccionada)
+        }
         alumnos.clear()
         adapter.submit(emptyList())
         resumen.visibility = View.GONE
-        cargarSiguiente()
+        paginado.visibility = View.GONE
+        cargar(1)
     }
 
     /**
-     * Pide la página siguiente. Con texto de búsqueda, la API devuelve todas las
-     * coincidencias de nombre y alias de una vez, así que no hay más páginas.
+     * Pide la página [destino] y sustituye la que hubiera. Sin texto pagina
+     * directamente la API; con texto se unen las páginas de nombre y alias sin
+     * repetir fichas.
      */
-    private fun cargarSiguiente() {
-        if (cargando) return
-        if (pagina > 0 && pagina >= totalPaginas) return
+    private fun cargar(destino: Int) {
+        if (cargando || destino < 1) return
+        if (busqueda == null && totalPaginas > 0 && destino > totalPaginas) return
 
         cargando = true
         val actual = generacion
-        val texto = consulta.trim()
         val casa = casaSeleccionada
-        val siguiente = pagina + 1
-        val primera = pagina == 0
+        val buscando = busqueda
 
-        if (primera) mostrarEstado(Estado.CARGANDO) else pintarCargando()
+        mostrarEstado(Estado.CARGANDO)
 
         Thread {
-            val resultado = runCatching { ApiClient.paginaListado(this, texto, casa, siguiente) }
+            val resultado = runCatching {
+                if (buscando == null) {
+                    ApiClient.paginaListado(this, casa, destino)
+                } else {
+                    PaginaPersonajes(
+                        buscando.pagina(destino, ApiClient.TAMANO_PAGINA),
+                        destino,
+                        0,
+                        0
+                    )
+                }
+            }
             runOnUiThread {
                 if (actual != generacion || isFinishing || isDestroyed) return@runOnUiThread
                 cargando = false
                 resultado.onSuccess { datos ->
-                    pagina = datos.pagina
+                    pagina = destino
                     total = datos.total
-                    totalPaginas = datos.totalPaginas
-                    if (primera) adapter.submit(datos.items) else adapter.agregar(datos.items)
+                    totalPaginas =
+                        if (buscando == null) datos.totalPaginas else buscando.totalPaginas()
+                    alumnos.clear()
                     alumnos.addAll(datos.items)
+                    adapter.submit(datos.items)
+                    lista.scrollToPosition(0)
                     aplicarFiltro()
                 }.onFailure {
-                    if (primera) {
-                        alumnos.clear()
-                        adapter.submit(emptyList())
-                        mostrarEstado(Estado.ERROR)
-                    } else {
-                        // Se conserva lo cargado y se deja reintentar esa página.
-                        pintarErrorPie()
-                    }
+                    pagina = destino
+                    alumnos.clear()
+                    adapter.submit(emptyList())
+                    mostrarEstado(Estado.ERROR)
                 }
             }
         }.start()
@@ -214,31 +234,43 @@ class AlumnadoActivity : BaseScreen() {
             alumnos.isEmpty() -> mostrarEstado(Estado.VACIO)
             else -> {
                 mostrarEstado(Estado.LISTA)
+                pintarPaginado()
                 pintarResumen()
             }
         }
     }
 
-    private fun pintarResumen() {
-        resumen.setOnClickListener(null)
-        resumen.visibility = View.VISIBLE
-        resumen.text = when {
-            consulta.isNotBlank() -> getString(R.string.alumnado_matches, alumnos.size)
-            pagina >= totalPaginas -> getString(R.string.alumnado_count_all, total)
-            else -> getString(R.string.alumnado_count, alumnos.size, total)
+    /** En qué página estamos y a cuáles se puede ir desde ella. */
+    private fun pintarPaginado() {
+        val buscando = busqueda
+        val fin = if (buscando == null) pagina >= totalPaginas else buscando.terminada()
+
+        paginado.visibility = View.VISIBLE
+        paginaActual.text = if (buscando == null || fin) {
+            getString(R.string.alumnado_page_count, pagina, maxOf(totalPaginas, pagina))
+        } else {
+            // En la búsqueda el total no se conoce hasta llegar a la última página.
+            getString(R.string.alumnado_page_single, pagina)
         }
+        pintarPaso(paginaAnterior, pagina > 1)
+        pintarPaso(paginaSiguiente, !fin)
     }
 
-    private fun pintarCargando() {
-        resumen.setOnClickListener(null)
-        resumen.visibility = View.VISIBLE
-        resumen.text = getString(R.string.alumnado_more_loading, alumnos.size, total)
+    private fun pintarPaso(paso: TextView, activo: Boolean) {
+        paso.isEnabled = activo
+        paso.alpha = if (activo) 1f else 0.4f
     }
 
-    private fun pintarErrorPie() {
-        resumen.visibility = View.VISIBLE
-        resumen.text = getString(R.string.alumnado_more_error)
-        resumen.setOnClickListener { cargarSiguiente() }
+    /** Total de fichas del filtro; en la búsqueda solo cuando ya no queda más. */
+    private fun pintarResumen() {
+        val buscando = busqueda
+        val oculto = buscando != null && !buscando.terminada()
+        resumen.visibility = if (oculto) View.GONE else View.VISIBLE
+        resumen.text = if (buscando != null) {
+            getString(R.string.alumnado_matches, buscando.total())
+        } else {
+            getString(R.string.alumnado_count_all, total)
+        }
     }
 
     private fun mostrarEstado(estado: Estado) {
@@ -249,7 +281,10 @@ class AlumnadoActivity : BaseScreen() {
         reintentar.visibility = if (estado == Estado.ERROR) View.VISIBLE else View.GONE
         actualizar.isEnabled = estado != Estado.CARGANDO
         actualizar.alpha = if (estado == Estado.CARGANDO) 0.55f else 1f
-        if (conAviso) resumen.visibility = View.GONE
+        if (conAviso) {
+            resumen.visibility = View.GONE
+            paginado.visibility = View.GONE
+        }
 
         when (estado) {
             Estado.CARGANDO -> {

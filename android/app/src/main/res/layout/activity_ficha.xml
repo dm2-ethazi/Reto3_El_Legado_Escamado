@@ -24,10 +24,15 @@
             android:paddingEnd="22dp"
             android:paddingBottom="28dp">
 
+            <!-- Retrato con el botón de cámara encima, en la esquina -->
+            <FrameLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal">
+
             <FrameLayout
                 android:layout_width="104dp"
                 android:layout_height="104dp"
-                android:layout_gravity="center_horizontal"
                 android:background="@drawable/bg_avatar_placeholder"
                 android:clipToOutline="true">
 
@@ -48,6 +53,17 @@
                     android:contentDescription="@null"
                     android:importantForAccessibility="no"
                     android:scaleType="centerCrop" />
+            </FrameLayout>
+
+                <ImageButton
+                    android:id="@+id/btnCamara"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_gravity="bottom|end"
+                    android:background="@drawable/bg_camara"
+                    android:contentDescription="@string/ficha_camera"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_camera" />
             </FrameLayout>
 
             <TextView
@@ -408,38 +424,39 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
-            <!-- Medios disponibles: solo se ve si la API trae imágenes o vídeos -->
+            <!-- Acceso a la pantalla de contenido del alumno -->
             <LinearLayout
-                android:id="@+id/bloqueMedios"
+                android:id="@+id/btnMultimedia"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:background="@drawable/bg_card"
-                android:orientation="vertical"
-                android:padding="18dp"
-                android:visibility="gone">
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingTop="13dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="13dp">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_image" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
                     android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
-                    android:letterSpacing="0.22"
-                    android:text="@string/ficha_media_title"
-                    android:textAllCaps="true"
-                    android:textColor="@color/magic_taupe"
-                    android:textSize="10sp" />
-
-                <TextView
-                    android:id="@+id/fichaMedios"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="9dp"
-                    android:fontFamily="sans-serif"
-                    android:includeFontPadding="false"
-                    android:lineSpacingExtra="4dp"
+                    android:text="@string/ficha_multimedia"
                     android:textColor="@color/magic_carbon"
-                    android:textSize="13sp" />
+                    android:textSize="14sp" />
             </LinearLayout>
 
             <TextView

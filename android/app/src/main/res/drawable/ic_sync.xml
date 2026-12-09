@@ -12,13 +12,13 @@
     <path
         android:fillColor="#00000000"
         android:pathData="M15.86,16.60A6,6 0 1,1 17.80,10.45"
-        android:strokeColor="@color/magic_carbon"
+        android:strokeColor="@color/magic_parchment"
         android:strokeLineCap="butt"
         android:strokeLineJoin="round"
         android:strokeWidth="2.0" />
 
     <!-- Punta de flecha: cierra el arco y marca el sentido del giro -->
     <path
-        android:fillColor="@color/magic_carbon"
+        android:fillColor="@color/magic_parchment"
         android:pathData="M15.68,11.02L19.93,9.88L18.55,13.25Z" />
 </vector>
