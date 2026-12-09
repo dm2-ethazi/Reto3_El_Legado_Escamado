@@ -46,7 +46,7 @@ fallo de la base.
 | POST | `/api/v1/personajes/{id}/multimedia/imagenes` | `multipart/form-data`, campo `archivo` | `201` con `ImagenEsquema` y `Location` |
 | GET | `/api/v1/personajes/{id}/multimedia` | — | `MultimediaEsquema` (`imagenes`, `videos`) |
 | GET | `/api/v1/multimedia/{id}` | — | `ImagenEsquema` sin ruta interna |
-| GET | `/api/v1/multimedia/{id}/contenido` | — | Bytes con `Content-Type` real |
+| GET | `/api/v1/multimedia/{id}/contenido` | — | Bytes con `Content-Type` real, listos para pintar |
 
 Ejemplo con `curl`:
 
@@ -58,9 +58,27 @@ curl -OJ http://127.0.0.1:8000/api/v1/multimedia/<uuid>/contenido
 ```
 
 `ImagenEsquema` publica `id`, `mime`, `bytes`, `fecha`, `tipo` (`perfil` o
-`galeria`), `ancho` y `alto`. La descarga añade
+`galeria`), `ancho`, `alto` y `url`. La descarga añade
 `Content-Disposition: inline; filename="<uuid>.<ext>"` y
 `Cache-Control: private, max-age=300`.
+
+`url` es la dirección de descarga que Android y JavaFX usan tal cual para
+mostrar la imagen: `GET` sobre esa URL devuelve los bytes con su `Content-Type`.
+Sale absoluta con el host que ve el cliente, o con `URL_PUBLICA` si está
+configurada (por ejemplo, detrás de un túnel de ngrok).
+
+```json
+{
+  "id": "0c6a9a1e-5d1a-4fa2-9625-b4b31ea0f882",
+  "mime": "image/png",
+  "bytes": 333059,
+  "fecha": "2026-12-09T08:23:18.515371Z",
+  "tipo": "galeria",
+  "ancho": 1024,
+  "alto": 1024,
+  "url": "https://uncivil-kindred-clock.ngrok-free.dev/api/v1/multimedia/0c6a9a1e-5d1a-4fa2-9625-b4b31ea0f882/contenido"
+}
+```
 
 ## 4. Detección real del MIME
 
@@ -113,6 +131,7 @@ Todos los errores usan el cuerpo homogéneo con `status`, `error`, `message` y
 | --- | --- |
 | `DIRECTORIO_ALMACENAMIENTO` | Raíz de los archivos; los medios van a `medios/` |
 | `MAXIMO_SUBIDA_BYTES` | Tamaño máximo por archivo (25 MiB por defecto) |
+| `URL_PUBLICA` | Host público con el que se construyen las `url` de las imágenes; vacío usa el de la petición |
 
 `python-multipart==0.0.20` es la dependencia que permite a FastAPI leer
 `multipart/form-data`; está en `requirements.txt`.

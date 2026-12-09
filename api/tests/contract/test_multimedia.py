@@ -11,8 +11,11 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from app.core.config import Configuracion
+from app.main import crear_aplicacion
 from app.repositories.almacen import AlmacenLocal
 from app.services.multimedia import ServicioMultimedia
+from app.services.personajes import ServicioPersonajes
 from fastapi.testclient import TestClient
 
 from tests.fixtures.imagenes import jpeg_minimo, png_minimo
@@ -52,10 +55,42 @@ def test_subir_el_retrato_devuelve_metadatos_y_la_ficha_lo_marca(
     assert cuerpo["bytes"] == len(png_minimo(ancho=640, alto=480))
     assert (cuerpo["ancho"], cuerpo["alto"]) == (640, 480)
     assert respuesta.headers["Location"] == f"/api/v1/multimedia/{cuerpo['id']}"
+    assert cuerpo["url"] == f"http://testserver/api/v1/multimedia/{cuerpo['id']}/contenido"
+
+    descarga = cliente_con_personajes.get(cuerpo["url"])
+
+    assert descarga.status_code == 200
+    assert descarga.headers["content-type"] == "image/png"
+    assert descarga.content == png_minimo(ancho=640, alto=480)
 
     detalle = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}").json()
     assert [imagen["id"] for imagen in detalle["multimedia"]["imagenes"]] == [cuerpo["id"]]
     assert detalle["multimedia"]["imagenes"][0]["tipo"] == "perfil"
+    assert detalle["multimedia"]["imagenes"][0]["url"] == cuerpo["url"]
+
+
+def test_la_url_publica_configurada_manda_sobre_la_del_servidor(
+    servicio_personajes: ServicioPersonajes,
+    servicio_multimedia: ServicioMultimedia,
+) -> None:
+    configuracion = Configuracion(
+        entorno="pruebas", url_publica="https://anuario.example.com/", _env_file=None
+    )
+    with TestClient(crear_aplicacion(configuracion)) as cliente:
+        cliente.app.state.servicio_personajes = servicio_personajes
+        cliente.app.state.servicio_multimedia = servicio_multimedia
+        creado = _subir(
+            cliente,
+            f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/perfil",
+            png_minimo(),
+        ).json()
+        coleccion = cliente.get(f"/api/v1/personajes/{ID_PERSONAJE}/multimedia").json()
+        detalle = cliente.get(f"/api/v1/personajes/{ID_PERSONAJE}").json()
+
+    esperada = f"https://anuario.example.com/api/v1/multimedia/{creado['id']}/contenido"
+    assert creado["url"] == esperada
+    assert coleccion["imagenes"][0]["url"] == esperada
+    assert detalle["multimedia"]["imagenes"][0]["url"] == esperada
 
 
 def test_la_imagen_adicional_va_a_la_galeria_sin_tocar_el_retrato(
@@ -81,6 +116,9 @@ def test_la_imagen_adicional_va_a_la_galeria_sin_tocar_el_retrato(
 
     assert [imagen["tipo"] for imagen in coleccion["imagenes"]] == ["perfil", "galeria"]
     assert coleccion["imagenes"][0]["id"] == retrato["id"]
+    assert coleccion["imagenes"][1]["url"] == (
+        f"http://testserver/api/v1/multimedia/{adicional.json()['id']}/contenido"
+    )
     assert coleccion["videos"] == []
 
 

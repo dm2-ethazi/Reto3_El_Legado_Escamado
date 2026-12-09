@@ -15,6 +15,14 @@ from pydantic import BaseModel, Field
 
 from app.models.multimedia import Imagen, Video
 
+RUTA_CONTENIDO = "/api/v1/multimedia/{identificador}/contenido"
+
+
+def url_contenido(medio_id: UUID, base: str = "") -> str:
+    """URL de descarga del medio, absoluta si se indica la base pública."""
+    ruta = RUTA_CONTENIDO.format(identificador=medio_id)
+    return f"{base.rstrip('/')}{ruta}" if base else ruta
+
 
 class MedioEsquema(BaseModel):
     """Metadatos comunes de un archivo multimedia."""
@@ -31,9 +39,15 @@ class ImagenEsquema(MedioEsquema):
     tipo: Literal["perfil", "galeria"] = Field(description="Uso de la imagen.")
     ancho: int | None = Field(default=None, description="Ancho en píxeles.")
     alto: int | None = Field(default=None, description="Alto en píxeles.")
+    url: str = Field(
+        description=(
+            "URL para descargar y mostrar la imagen. Es absoluta cuando la "
+            "respuesta sale por HTTP; los clientes la usan tal cual."
+        )
+    )
 
     @classmethod
-    def desde_dominio(cls, imagen: Imagen) -> ImagenEsquema:
+    def desde_dominio(cls, imagen: Imagen, *, base: str = "") -> ImagenEsquema:
         """Convierte la entidad de dominio en su representación HTTP."""
         if imagen.id is None:
             raise ValueError("La imagen debe tener identificador para serializarse.")
@@ -45,6 +59,7 @@ class ImagenEsquema(MedioEsquema):
             tipo=imagen.tipo,
             ancho=imagen.ancho,
             alto=imagen.alto,
+            url=url_contenido(imagen.id, base),
         )
 
 

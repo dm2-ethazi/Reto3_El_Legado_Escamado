@@ -20,6 +20,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Request, Response, UploadFile, status
 
+from app.core.urls import url_base
 from app.schemas.error import RespuestaError
 from app.schemas.multimedia import ImagenEsquema, MultimediaEsquema
 from app.services.multimedia import ServicioMultimedia
@@ -62,17 +63,22 @@ def obtener_servicio_multimedia(peticion: Request) -> ServicioMultimedia:
     description=(
         "Devuelve las imágenes de la ficha: el retrato vigente (`tipo: perfil`, "
         "como mucho uno) y las imágenes adicionales de la galería (`tipo: "
-        "galeria`). La colección de vídeos queda vacía hasta R3-25."
+        "galeria`). Cada imagen trae `url`, la dirección absoluta para "
+        "descargarla y mostrarla. La colección de vídeos queda vacía hasta R3-25."
     ),
     responses=_RESPUESTAS_LECTURA,
 )
 async def listar_multimedia(
     identificador: UUID,
+    peticion: Request,
     servicio: Annotated[ServicioMultimedia, Depends(obtener_servicio_multimedia)],
 ) -> MultimediaEsquema:
     """Lista los medios de la ficha indicada."""
     imagenes = await servicio.listar(identificador)
-    return MultimediaEsquema(imagenes=[ImagenEsquema.desde_dominio(imagen) for imagen in imagenes])
+    base = url_base(peticion)
+    return MultimediaEsquema(
+        imagenes=[ImagenEsquema.desde_dominio(imagen, base=base) for imagen in imagenes]
+    )
 
 
 @router.post(
@@ -93,12 +99,13 @@ async def subir_retrato(
     identificador: UUID,
     respuesta: Response,
     archivo: Annotated[UploadFile, File(description="Imagen JPG o PNG del retrato.")],
+    peticion: Request,
     servicio: Annotated[ServicioMultimedia, Depends(obtener_servicio_multimedia)],
 ) -> ImagenEsquema:
     """Guarda la imagen como retrato vigente de la ficha."""
     imagen = await servicio.subir_imagen(identificador, await archivo.read(), tipo="perfil")
     respuesta.headers["Location"] = f"/api/v1/multimedia/{imagen.id}"
-    return ImagenEsquema.desde_dominio(imagen)
+    return ImagenEsquema.desde_dominio(imagen, base=url_base(peticion))
 
 
 @router.post(
@@ -118,12 +125,13 @@ async def subir_imagen_galeria(
     identificador: UUID,
     respuesta: Response,
     archivo: Annotated[UploadFile, File(description="Imagen JPG o PNG de la galería.")],
+    peticion: Request,
     servicio: Annotated[ServicioMultimedia, Depends(obtener_servicio_multimedia)],
 ) -> ImagenEsquema:
     """Añade la imagen a la galería de la ficha."""
     imagen = await servicio.subir_imagen(identificador, await archivo.read(), tipo="galeria")
     respuesta.headers["Location"] = f"/api/v1/multimedia/{imagen.id}"
-    return ImagenEsquema.desde_dominio(imagen)
+    return ImagenEsquema.desde_dominio(imagen, base=url_base(peticion))
 
 
 @router.get(
@@ -132,17 +140,19 @@ async def subir_imagen_galeria(
     summary="Consultar los metadatos de un medio",
     description=(
         "Devuelve el MIME real, el tamaño, la fecha, el tipo (`perfil` o "
-        "`galeria`) y las dimensiones de la imagen. No expone la ruta interna del "
-        "almacenamiento."
+        "`galeria`), las dimensiones y `url`, la dirección de descarga de la "
+        "imagen. No expone la ruta interna del almacenamiento."
     ),
     responses=_RESPUESTAS_LECTURA,
 )
 async def consultar_medio(
     identificador: UUID,
+    peticion: Request,
     servicio: Annotated[ServicioMultimedia, Depends(obtener_servicio_multimedia)],
 ) -> ImagenEsquema:
     """Devuelve los metadatos del medio consultado."""
-    return ImagenEsquema.desde_dominio(await servicio.obtener(identificador))
+    imagen = await servicio.obtener(identificador)
+    return ImagenEsquema.desde_dominio(imagen, base=url_base(peticion))
 
 
 @router.get(

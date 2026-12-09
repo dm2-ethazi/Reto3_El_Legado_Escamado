@@ -142,6 +142,10 @@ curl -F "archivo=@retrato.png" \
   borra su archivo: el UUID antiguo pasa a responder `404`.
 - Una ficha inexistente devuelve `404 PERSONAJE_NO_ENCONTRADO` antes de escribir
   nada, así que no quedan filas ni archivos.
+- Cada imagen trae `url`, la dirección completa de descarga: un `GET` a esa
+  URL devuelve los bytes con su `Content-Type` real. Android y JavaFX la usan
+  tal cual para pintar el retrato o la galería, sin construir rutas. Detrás de
+  un túnel o proxy, `URL_PUBLICA` fija el host de esas URL.
 - `multimedia` en `GET /api/v1/personajes/{id}` trae el retrato primero y luego
   la galería por fecha; los metadatos no exponen la ruta interna.
 

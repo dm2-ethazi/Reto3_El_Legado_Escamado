@@ -15,6 +15,7 @@ from uuid import UUID
 from fastapi import APIRouter, Body, Depends, Query, Request, Response, status
 
 from app.core.exceptions import DatosInvalidosException
+from app.core.urls import url_base
 from app.models.casa import NombreCasa
 from app.models.personaje import Personaje
 from app.repositories.personajes import MAXIMO_TAMANO_PAGINA, FiltrosPersonajes
@@ -71,14 +72,17 @@ def _version_de_if_match(peticion: Request) -> int | None:
 
 
 async def _detalle(
-    servicio: ServicioPersonajes, personaje: Personaje
+    servicio: ServicioPersonajes, personaje: Personaje, peticion: Request
 ) -> tuple[PersonajeDetalle, int]:
     """Devuelve la ficha combinada con su complemento y la versión vigente."""
     if personaje.id is None:
         raise DatosInvalidosException("La ficha no tiene identificador interno.")
     actual, complemento = await servicio.obtener(personaje.id)
     imagenes = await servicio.imagenes(personaje.id)
-    return PersonajeDetalle.desde_dominio(actual, complemento, imagenes), actual.version
+    return (
+        PersonajeDetalle.desde_dominio(actual, complemento, imagenes, base=url_base(peticion)),
+        actual.version,
+    )
 
 
 @router.get(
@@ -125,8 +129,9 @@ async def listar_personajes(
     description=(
         "Combina la ficha de PostgreSQL con su complemento mágico de BaseX, que "
         "comparte el UUID del personaje. `multimedia` trae el retrato vigente "
-        "(`tipo: perfil`) y la galería (`tipo: galeria`). La cabecera `ETag` "
-        "devuelve la versión que se puede enviar en `If-Match`."
+        "(`tipo: perfil`) y la galería (`tipo: galeria`), cada imagen con `url` "
+        "para mostrarla. La cabecera `ETag` devuelve la versión que se puede "
+        "enviar en `If-Match`."
     ),
     responses={
         404: {"model": RespuestaError, "description": "El personaje no existe."},
@@ -136,13 +141,14 @@ async def listar_personajes(
 async def obtener_personaje(
     identificador: UUID,
     respuesta: Response,
+    peticion: Request,
     servicio: Annotated[ServicioPersonajes, Depends(obtener_servicio_personajes)],
 ) -> PersonajeDetalle:
     """Devuelve la ficha completa del personaje consultado."""
     personaje, complemento = await servicio.obtener(identificador)
     imagenes = await servicio.imagenes(identificador)
     respuesta.headers[CABECERA_ETAG] = f'"{personaje.version}"'
-    return PersonajeDetalle.desde_dominio(personaje, complemento, imagenes)
+    return PersonajeDetalle.desde_dominio(personaje, complemento, imagenes, base=url_base(peticion))
 
 
 @router.post(
@@ -160,11 +166,12 @@ async def obtener_personaje(
 async def crear_personaje(
     datos: PersonajeAlta,
     respuesta: Response,
+    peticion: Request,
     servicio: Annotated[ServicioPersonajes, Depends(obtener_servicio_personajes)],
 ) -> PersonajeDetalle:
     """Crea una ficha nueva y devuelve su representación completa."""
     creado = await servicio.crear(datos)
-    detalle, version = await _detalle(servicio, creado)
+    detalle, version = await _detalle(servicio, creado, peticion)
     respuesta.headers["Location"] = f"/api/v1/personajes/{detalle.id}"
     respuesta.headers[CABECERA_ETAG] = f'"{version}"'
     return detalle
@@ -191,7 +198,7 @@ async def reemplazar_personaje(
     """Sustituye la ficha y devuelve la representación resultante."""
     version_esperada = _version_de_if_match(peticion)
     personaje = await servicio.reemplazar(identificador, datos, version_esperada=version_esperada)
-    detalle, version = await _detalle(servicio, personaje)
+    detalle, version = await _detalle(servicio, personaje, peticion)
     respuesta.headers[CABECERA_ETAG] = f'"{version}"'
     return detalle
 
@@ -216,7 +223,7 @@ async def parchear_personaje(
     """Aplica los cambios enviados y devuelve la ficha actualizada."""
     version_esperada = _version_de_if_match(peticion)
     personaje = await servicio.parchear(identificador, datos, version_esperada=version_esperada)
-    detalle, version = await _detalle(servicio, personaje)
+    detalle, version = await _detalle(servicio, personaje, peticion)
     respuesta.headers[CABECERA_ETAG] = f'"{version}"'
     return detalle
 
@@ -246,7 +253,7 @@ async def guardar_ubicacion(
     personaje = await servicio.guardar_ubicacion(
         identificador, ubicacion, version_esperada=version_esperada
     )
-    detalle, version = await _detalle(servicio, personaje)
+    detalle, version = await _detalle(servicio, personaje, peticion)
     respuesta.headers[CABECERA_ETAG] = f'"{version}"'
     return detalle
 

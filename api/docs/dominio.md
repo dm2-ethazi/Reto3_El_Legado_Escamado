@@ -85,7 +85,7 @@ el tamaño y el tipo, de modo que la regla no depende del router.
 | `PersonajeDetalle` | Ficha combinada con `magia` y `multimedia` |
 | `UbicacionEsquema` | GPS con las mismas reglas que el dominio y PostgreSQL |
 | `ComplementoEsquema` | Patronus, varitas, historia y revisión |
-| `MedioEsquema` / `ImagenEsquema` / `VideoEsquema` | Metadatos de un medio; la imagen añade `tipo` y dimensiones |
+| `MedioEsquema` / `ImagenEsquema` / `VideoEsquema` | Metadatos de un medio; la imagen añade `tipo`, dimensiones y la `url` de descarga |
 | `MultimediaEsquema` | Listas de imágenes y vídeos de la ficha |
 | `PaginaPersonajes` | `items`, `page`, `size`, `total`, `total_pages` |
 | `RespuestaError` | `status`, `error`, `message`, `request_id` |

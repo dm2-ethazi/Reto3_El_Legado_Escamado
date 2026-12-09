@@ -58,6 +58,10 @@ class Configuracion(BaseSettings):
     potterdb_timeout: float = Field(default=10.0, gt=0, le=120)
     potterdb_reintentos: int = Field(default=3, ge=0, le=10)
 
+    # URL con la que los clientes ven la API (por ejemplo, un túnel de ngrok).
+    # Vacía: se usa la del servidor que atiende la petición.
+    url_publica: str = ""
+
     # Almacenamiento
     directorio_almacenamiento: Path = DIRECTORIO_API / "storage"
     maximo_subida_bytes: int = Field(default=25 * 1024 * 1024, gt=0)
@@ -71,6 +75,14 @@ class Configuracion(BaseSettings):
         if not valor.startswith(("http://", "https://")):
             raise ValueError("La URL debe comenzar por http:// o https://")
         return valor.rstrip("/")
+
+    @field_validator("url_publica")
+    @classmethod
+    def _validar_url_publica(cls, valor: str) -> str:
+        limpio = valor.strip().rstrip("/")
+        if limpio and not limpio.startswith(("http://", "https://")):
+            raise ValueError("La URL pública debe comenzar por http:// o https://")
+        return limpio
 
     @property
     def parametros_postgres(self) -> dict[str, object]:

@@ -179,6 +179,8 @@ class PersonajeDetalle(PersonajeResumen):
         personaje: Personaje,
         complemento: ComplementoXML | None = None,
         imagenes: Iterable[Imagen] = (),
+        *,
+        base: str = "",
     ) -> PersonajeDetalle:
         """Combina la ficha, su complemento y sus imágenes, que comparten UUID."""
         if personaje.id is None:
@@ -210,7 +212,7 @@ class PersonajeDetalle(PersonajeResumen):
                 else None
             ),
             multimedia=MultimediaEsquema(
-                imagenes=[ImagenEsquema.desde_dominio(imagen) for imagen in imagenes]
+                imagenes=[ImagenEsquema.desde_dominio(imagen, base=base) for imagen in imagenes]
             ),
             creado_en=personaje.creado_en,
             actualizado_en=personaje.actualizado_en,
