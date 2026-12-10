@@ -1,9 +1,10 @@
 """Jerarquía de dominio de los archivos multimedia.
 
 `Multimedia` concentra las reglas comunes (UUID del personaje, ruta segura,
-MIME real admitido, tamaño y fecha) y las especializaciones añaden lo propio de
-cada formato. `Imagen` distingue la fotografía de perfil de la galería y
-`Video` comprueba que la duración real no supera los 60 segundos.
+MIME real admitido, tamaño, huella y fecha) y las especializaciones añaden lo
+propio de cada formato. `Imagen` distingue la fotografía de perfil de la galería
+y `Video` comprueba que la duración real no supera los 60 segundos. `Medio` es
+la unión de ambos, que es lo que guarda la tabla `medios`.
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ class Multimedia:
     bytes: int
     fecha: datetime
     id: UUID | None = None
+    huella: str | None = None
 
     MIMES_ADMITIDOS: ClassVar[frozenset[str]] = frozenset()
 
@@ -75,6 +77,13 @@ class Multimedia:
             )
         if not isinstance(self.fecha, datetime):
             raise ArchivoInvalidoException("La fecha del archivo no es válida.")
+        if self.huella is not None:
+            huella = self.huella.strip().lower()
+            object.__setattr__(self, "huella", huella)
+            if len(huella) != 64 or any(caracter not in "0123456789abcdef" for caracter in huella):
+                raise ArchivoInvalidoException(
+                    "La huella del archivo debe ser un SHA-256 en hexadecimal."
+                )
 
     def _validar_especifico(self) -> None:
         """Gancho de validación que sobrescriben las especializaciones."""
@@ -102,7 +111,7 @@ class Imagen(Multimedia):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Video(Multimedia):
-    """Vídeo MP4 o WebM con una duración máxima de 60 segundos."""
+    """Vídeo MP4 o WebM con una duración real máxima de 60 segundos."""
 
     duracion_segundos: float
 
@@ -120,3 +129,7 @@ class Video(Multimedia):
 
     def _validar_especifico(self) -> None:
         self.comprobar_duracion()
+
+
+Medio = Imagen | Video
+"""Un medio publicado de la ficha: una imagen o un vídeo."""

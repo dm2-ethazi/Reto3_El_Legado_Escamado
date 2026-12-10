@@ -79,8 +79,11 @@ async def _detalle(
         raise DatosInvalidosException("La ficha no tiene identificador interno.")
     actual, complemento = await servicio.obtener(personaje.id)
     imagenes = await servicio.imagenes(personaje.id)
+    videos = await servicio.videos(personaje.id)
     return (
-        PersonajeDetalle.desde_dominio(actual, complemento, imagenes, base=url_base(peticion)),
+        PersonajeDetalle.desde_dominio(
+            actual, complemento, imagenes, videos, base=url_base(peticion)
+        ),
         actual.version,
     )
 
@@ -137,9 +140,9 @@ async def listar_personajes(
     description=(
         "Combina la ficha de PostgreSQL con su complemento mágico de BaseX, que "
         "comparte el UUID del personaje. `multimedia` trae el retrato vigente "
-        "(`tipo: perfil`) y la galería (`tipo: galeria`), cada imagen con `url` "
-        "para mostrarla. La cabecera `ETag` devuelve la versión que se puede "
-        "enviar en `If-Match`."
+        "(`tipo: perfil`), la galería (`tipo: galeria`) y los vídeos con su "
+        "duración, cada medio con `url` para mostrarlo. La cabecera `ETag` "
+        "devuelve la versión que se puede enviar en `If-Match`."
     ),
     responses={
         404: {"model": RespuestaError, "description": "El personaje no existe."},
@@ -155,8 +158,11 @@ async def obtener_personaje(
     """Devuelve la ficha completa del personaje consultado."""
     personaje, complemento = await servicio.obtener(identificador)
     imagenes = await servicio.imagenes(identificador)
+    videos = await servicio.videos(identificador)
     respuesta.headers[CABECERA_ETAG] = f'"{personaje.version}"'
-    return PersonajeDetalle.desde_dominio(personaje, complemento, imagenes, base=url_base(peticion))
+    return PersonajeDetalle.desde_dominio(
+        personaje, complemento, imagenes, videos, base=url_base(peticion)
+    )
 
 
 @router.post(

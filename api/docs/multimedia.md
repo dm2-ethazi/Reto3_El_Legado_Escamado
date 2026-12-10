@@ -1,9 +1,10 @@
 # Multimedia en R3-17 — retrato, galería y descarga
 
-Documentación del intercambio inicial de medios entre los clientes y la API:
-subida multipart, separación entre el retrato vigente y la galería, metadatos y
-descarga por UUID. Cubre las tareas del issue R3-17 y el criterio A-08 (una
-imagen se sube y se recupera con un MIME coherente).
+Documentación de los medios de la ficha: subida multipart, separación entre el
+retrato vigente y la galería, metadatos y descarga por UUID. Cubre el issue
+R3-17 y el criterio A-08 (una imagen se sube y se recupera con un MIME
+coherente). R3-25 añade los vídeos con su duración real, la huella SHA-256 de
+cada archivo y la limpieza de referencias huérfanas.
 
 ## 1. Alcance y decisiones
 
@@ -16,9 +17,10 @@ imagen se sube y se recupera con un MIME coherente).
 | Metadatos en PostgreSQL y bytes en disco | La base no se llena de binarios y el listado no lee archivos |
 | Sin Pillow ni libmagic | La inspección es la misma en local, Docker y CI, sin dependencias nativas |
 
-La subida de vídeo queda para R3-25 (*Validar medios y GPS en servidor*):
-`Video`, `VideoEsquema` y la duración máxima de 60 s ya existen en el dominio,
-pero ningún endpoint los acepta aún.
+R3-25 (*Validar medios y GPS en servidor*) añade la subida de vídeo con MIME y
+duración reales, la huella SHA-256 en cada fila y el informe de archivos y filas
+huérfanas. Los vídeos comparten tabla con las imágenes y se distinguen por
+`tipo = 'video'`.
 
 ## 2. Flujo de una subida
 
@@ -44,8 +46,9 @@ fallo de la base.
 | --- | --- | --- | --- |
 | POST | `/api/v1/personajes/{id}/multimedia/perfil` | `multipart/form-data`, campo `archivo` | `201` con `ImagenEsquema` y `Location` |
 | POST | `/api/v1/personajes/{id}/multimedia/imagenes` | `multipart/form-data`, campo `archivo` | `201` con `ImagenEsquema` y `Location` |
+| POST | `/api/v1/personajes/{id}/multimedia/videos` | `multipart/form-data`, campo `archivo` | `201` con `VideoEsquema` y `Location` |
 | GET | `/api/v1/personajes/{id}/multimedia` | — | `MultimediaEsquema` (`imagenes`, `videos`) |
-| GET | `/api/v1/multimedia/{id}` | — | `ImagenEsquema` sin ruta interna |
+| GET | `/api/v1/multimedia/{id}` | — | `ImagenEsquema` o `VideoEsquema`, sin ruta interna |
 | GET | `/api/v1/multimedia/{id}/contenido` | — | Bytes con `Content-Type` real, listos para pintar |
 
 Ejemplo con `curl`:
@@ -101,6 +104,21 @@ El MIME detectado decide la extensión del archivo, el valor de `medios.mime` y
 el `Content-Type` de la descarga: un JPEG enviado como `foto.png` se guarda con
 extensión `.jpg` y se descarga como `image/jpeg`.
 
+### Vídeo
+
+`app/medios/video.py` lee la duración real de la cabecera del archivo, sin
+ffmpeg:
+
+- **MP4**: recorre las cajas de nivel superior hasta `moov` y, dentro, `mvhd`;
+  la duración es `duration / timescale`.
+- **WebM**: recorre los elementos EBML hasta el bloque `Info` y lee
+  `TimecodeScale` y `Duration`.
+- Un archivo que no es MP4 ni WebM, o cuya duración no se puede leer, devuelve
+  `415`: sin duración no se puede comprobar el límite ni guardar el metadato.
+- Más de 60 s devuelve `422 VIDEO_DURACION_EXCEDIDA`. La comprobación ocurre
+  antes de escribir en el almacén, así que un vídeo rechazado no deja archivo ni
+  fila publicada.
+
 ## 5. Metadatos y almacenamiento
 
 La tabla `medios` (migración 005) guarda `personaje_id`, `tipo`, `mime`, `bytes`,
@@ -109,9 +127,16 @@ La tabla `medios` (migración 005) guarda `personaje_id`, `tipo`, `mime`, `bytes
 
 Los archivos viven en `DIRECTORIO_ALMACENAMIENTO/medios/<personaje>/<uuid>.<ext>`.
 `AlmacenLocal` rechaza rutas absolutas o con `..` y escribe en un hilo aparte
-para no bloquear el bucle de eventos. El servicio depende del protocolo
-`AlmacenArchivos`, así que las pruebas usan un directorio temporal y un futuro
-almacén de objetos solo cambia la construcción.
+para no bloquear el bucle de eventos. Cada escritura pasa por un temporal en el
+mismo directorio y `os.replace`, de modo que un corte no deja un archivo
+truncado. El servicio depende del protocolo `AlmacenArchivos`, así que las
+pruebas usan un directorio temporal y un futuro almacén de objetos solo cambia
+la construcción.
+
+Cada fila guarda el SHA-256 del contenido en `medios.huella`, y el vídeo añade
+`duracion_segundos`. `python -m app.medios.limpieza` coteja el almacén con la
+tabla: informa de los archivos sin fila y de las filas sin archivo, y con
+`--eliminar` borra los archivos sin fila (nunca las filas).
 
 ## 6. Errores
 
@@ -122,6 +147,7 @@ almacén de objetos solo cambia la construcción.
 | `404` | `MEDIO_NO_ENCONTRADO` | El UUID del medio no existe (incluido un retrato sustituido) |
 | `413` | `ARCHIVO_DEMASIADO_GRANDE` | Supera `MAXIMO_SUBIDA_BYTES` (25 MiB) |
 | `415` | `ARCHIVO_INVALIDO` | El contenido real no es JPG ni PNG |
+| `422` | `VIDEO_DURACION_EXCEDIDA` | El vídeo dura más de 60 segundos |
 | `422` | `ERROR_VALIDACION` | Falta el campo `archivo` o el UUID de la ruta no es válido |
 | `500` | `ERROR_PERSISTENCIA` | El archivo no está en el almacén |
 | `503` | `SERVICIO_NO_DISPONIBLE` | PostgreSQL no responde |
@@ -146,7 +172,8 @@ Todos los errores usan el cuerpo homogéneo con `status`, `error`, `message` y
 | Grupo | Qué cubre |
 | --- | --- |
 | `tests/unit/test_medios.py` | Firma y dimensiones de PNG/JPEG, rechazo de otros formatos, almacén local y rutas inseguras, sustitución del retrato con borrado del archivo anterior, compensación si falla PostgreSQL, ficha inexistente sin archivos |
-| `tests/contract/test_multimedia.py` | Subida de perfil y galería, MIME coherente frente al declarado, descarga por UUID, `404` de ficha y de medio, `413`, `415`, `422` y OpenAPI |
+| `tests/contract/test_multimedia.py` | Subida de perfil, galería y vídeo, MIME coherente frente al declarado, descarga por UUID, `404` de ficha y de medio, `413`, `415`, `422` de duración y OpenAPI |
+| `tests/unit/test_videos.py` | MIME y duración reales de MP4 y WebM, vídeo de 61 s rechazado sin publicar nada, huella del medio, archivos sin fila y filas sin archivo |
 | `tests/integracion/test_repositorios_multimedia.py` | PostgreSQL real: inserción, orden del listado, reemplazo del retrato y borrado en cascada |
 
 ## 9. Verificación manual
@@ -166,10 +193,22 @@ Ejecutada el 3 de diciembre de 2026 contra una API temporal en
 | Ficha inexistente | `404 PERSONAJE_NO_ENCONTRADO` sin escribir nada |
 | Baja de la ficha | `204`; sus medios responden `404` (filas en cascada) |
 
+### Vídeo, huella y huérfanos (10 de diciembre de 2026)
+
+Contra la API de `127.0.0.1:8000` y la base `anuario` con la migración 006:
+
+| Comprobación | Resultado |
+| --- | --- |
+| MP4 de 61 s por `multipart` | `422 VIDEO_DURACION_EXCEDIDA`; la ficha sigue con 0 vídeos |
+| Archivo vacío en `/multimedia/videos` | `415 ARCHIVO_INVALIDO` |
+| MP4 de 3 s | `201`, `tipo: video`, `duracion_segundos: 3.0` y `url` |
+| Descarga del vídeo | `200 video/mp4`, 140 bytes |
+| `GET /api/v1/multimedia/{id}` | `200` con `tipo: video` y su duración |
+| Baja de la ficha de prueba | `204`; la fila desaparece y el archivo queda para la limpieza |
+| `python -m app.medios.limpieza` | informa del archivo sin fila; con `--eliminar` lo borra |
+
 ## 10. Fuera de alcance
 
-- Subida de vídeo, comprobación de su duración y limpieza de huérfanos: R3-25,
-  que depende de R3-17. Hoy la fila desaparece en cascada y el archivo queda en
-  el almacén.
-- Borrado individual de un medio: R3-25.
+- Borrado individual de un medio por HTTP: no hay endpoint, la limpieza de
+  huérfanos borra archivos sin fila, no filas.
 - Endpoints de complementos XML: R3-20.

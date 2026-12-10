@@ -21,7 +21,7 @@ from app.core.exceptions import (
 )
 from app.db.basex import AdaptadorBaseX
 from app.models.casa import Casa
-from app.models.multimedia import Imagen
+from app.models.multimedia import Imagen, Video
 from app.models.personaje import Personaje, generar_slug
 from app.models.ubicacion import Ubicacion
 from app.repositories.complementos import (
@@ -76,7 +76,21 @@ class ServicioPersonajes:
         """Devuelve las imágenes de la ficha para el detalle (R3-17)."""
         if self._multimedia is None:
             return []
-        return await self._multimedia.listar(identificador)
+        return [
+            medio
+            for medio in await self._multimedia.listar(identificador)
+            if isinstance(medio, Imagen)
+        ]
+
+    async def videos(self, identificador: UUID) -> list[Video]:
+        """Devuelve los vídeos de la ficha para el detalle (R3-25)."""
+        if self._multimedia is None:
+            return []
+        return [
+            medio
+            for medio in await self._multimedia.listar(identificador)
+            if isinstance(medio, Video)
+        ]
 
     async def retratos(self, identificadores: Iterable[UUID]) -> dict[UUID, Imagen]:
         """Devuelve el retrato vigente de cada ficha del listado (R3-17)."""

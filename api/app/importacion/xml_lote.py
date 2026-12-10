@@ -71,3 +71,20 @@ def construir_xml(
 def ruta_documento(lote_id: UUID) -> str:
     """Ruta del documento del lote dentro de la base XML."""
     return f"importaciones/{lote_id}.xml"
+
+
+def leer_cabecera(documento: str) -> tuple[UUID, int]:
+    """Lee el lote y el recuento declarados en la raíz del documento.
+
+    La usa la recuperación para cotejar el XML con la cabecera firmada del
+    binario antes de aceptar sus fichas. Un documento sin esos atributos lanza
+    `ValueError`, que el servicio traduce a su error de lote.
+    """
+    raiz = ET.fromstring(documento)
+    if raiz.tag != ETIQUETA_RAIZ:
+        raise ValueError(f"La raíz del documento debe ser <{ETIQUETA_RAIZ}>.")
+    lote = raiz.get("lote")
+    registros = raiz.get("registros")
+    if lote is None or registros is None:
+        raise ValueError("El documento del lote no declara el lote o el recuento.")
+    return UUID(lote), int(registros)

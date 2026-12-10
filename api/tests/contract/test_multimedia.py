@@ -24,6 +24,7 @@ from tests.fixtures.repositorios import (
     RepositorioMultimediaMemoria,
     RepositorioPersonajesMemoria,
 )
+from tests.fixtures.videos import mp4_minimo, webm_minimo
 
 
 def _subir(
@@ -307,3 +308,90 @@ def test_openapi_publica_las_rutas_de_medios(cliente_con_personajes: TestClient)
     assert {"404", "413", "415"} <= set(perfil["responses"])
     assert {"404", "422"} <= set(descarga["responses"])
     assert "image/png" in descarga["responses"]["200"]["content"]
+    assert "/api/v1/personajes/{identificador}/multimedia/videos" in rutas
+    assert (
+        "422" in rutas["/api/v1/personajes/{identificador}/multimedia/videos"]["post"]["responses"]
+    )
+
+
+def test_subir_un_video_devuelve_duracion_y_url(
+    cliente_con_personajes: TestClient,
+) -> None:
+    respuesta = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/videos",
+        mp4_minimo(duracion_segundos=12),
+        nombre="clip.mp4",
+        tipo="video/mp4",
+    )
+
+    assert respuesta.status_code == 201
+    cuerpo = respuesta.json()
+    assert cuerpo["tipo"] == "video"
+    assert cuerpo["mime"] == "video/mp4"
+    assert cuerpo["duracion_segundos"] == 12
+    assert respuesta.headers["Location"] == f"/api/v1/multimedia/{cuerpo['id']}"
+    assert cuerpo["url"] == f"http://testserver/api/v1/multimedia/{cuerpo['id']}/contenido"
+
+    metadatos = cliente_con_personajes.get(f"/api/v1/multimedia/{cuerpo['id']}")
+    descarga = cliente_con_personajes.get(cuerpo["url"])
+
+    assert metadatos.status_code == 200
+    assert metadatos.json()["duracion_segundos"] == 12
+    assert descarga.status_code == 200
+    assert descarga.headers["Content-Type"] == "video/mp4"
+    assert descarga.content == mp4_minimo(duracion_segundos=12)
+
+
+def test_un_video_de_sesenta_y_un_segundos_devuelve_422_sin_publicarlo(
+    cliente_con_personajes: TestClient,
+) -> None:
+    respuesta = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/videos",
+        mp4_minimo(duracion_segundos=61),
+        nombre="largo.mp4",
+        tipo="video/mp4",
+    )
+    coleccion = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}/multimedia").json()
+    detalle = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}").json()
+
+    assert respuesta.status_code == 422
+    assert respuesta.json()["error"] == "VIDEO_DURACION_EXCEDIDA"
+    assert coleccion["videos"] == []
+    assert detalle["multimedia"]["videos"] == []
+
+
+def test_un_archivo_que_no_es_video_devuelve_415(
+    cliente_con_personajes: TestClient,
+) -> None:
+    respuesta = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/videos",
+        b"no soy un video",
+        nombre="falso.mp4",
+        tipo="video/mp4",
+    )
+
+    assert respuesta.status_code == 415
+    assert respuesta.json()["error"] == "ARCHIVO_INVALIDO"
+
+
+def test_el_video_aparece_en_la_coleccion_y_en_el_detalle(
+    cliente_con_personajes: TestClient,
+) -> None:
+    creado = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/videos",
+        webm_minimo(duracion_segundos=4),
+        nombre="escena.webm",
+        tipo="video/webm",
+    ).json()
+
+    coleccion = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}/multimedia").json()
+    detalle = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}").json()
+
+    assert [video["id"] for video in coleccion["videos"]] == [creado["id"]]
+    assert coleccion["videos"][0]["mime"] == "video/webm"
+    assert [video["id"] for video in detalle["multimedia"]["videos"]] == [creado["id"]]
+    assert detalle["multimedia"]["imagenes"] == []

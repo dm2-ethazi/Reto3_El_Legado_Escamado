@@ -48,6 +48,10 @@ _CONSULTA_EXISTE_DOCUMENTO = (
     'declare variable $bd external; declare variable $id external; db:exists($bd, $id || ".xml")'
 )
 
+_CONSULTA_EXISTE_RUTA = (
+    "declare variable $bd external; declare variable $ruta external; db:exists($bd, $ruta)"
+)
+
 _CONSULTA_OBTENER = (
     "declare variable $bd external; "
     "declare variable $id external; "
@@ -231,6 +235,13 @@ class AdaptadorBaseX:
         # Sin contexto: `db:exists` responde `false` aunque la base no exista.
         respuesta = await self._consultar(
             _CONSULTA_EXISTE_DOCUMENTO, {"bd": self._bd, "id": documento}, contexto=False
+        )
+        return respuesta.strip() == "true"
+
+    async def existe_ruta(self, ruta: str) -> bool:
+        """Comprueba si existe un documento en una ruta concreta de la base."""
+        respuesta = await self._consultar(
+            _CONSULTA_EXISTE_RUTA, {"bd": self._bd, "ruta": ruta}, contexto=False
         )
         return respuesta.strip() == "true"
 

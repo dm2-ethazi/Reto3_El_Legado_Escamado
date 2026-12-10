@@ -221,7 +221,9 @@ def test_el_upsert_conserva_los_cambios_locales(
            SET descripcion = 'Descripción escrita a mano',
                rol = 'Profesor',
                casa_id = (SELECT id FROM casas WHERE nombre = 'Slytherin'),
-               ubicacion_muggle = ROW(51.507351, -0.127758, 'Londres')::tipo_ubicacion,
+               ubicacion_muggle = ROW(
+                   51.507351, -0.127758, 'Londres', now(), 'local'
+               )::tipo_ubicacion,
                fechanac_confirmada = DATE '1980-07-31'
          WHERE fuente_id = %s
         """,

@@ -142,6 +142,10 @@ class AlmacenXMLFalso:
             raise self._error
         self.documentos[lote_id] = documento
 
+    async def existe_lote(self, lote_id: UUID) -> bool:
+        """Indica si el documento del lote está guardado."""
+        return lote_id in self.documentos
+
 
 class RepositorioImportacionMemoria:
     """Repositorio en memoria con las mismas garantías que el real."""
@@ -208,6 +212,13 @@ class RepositorioImportacionMemoria:
     async def obtener_lote(self, lote_id: UUID) -> Lote | None:
         """Devuelve el lote registrado."""
         return self.lotes.get(lote_id)
+
+    async def identificadores_del_lote(self, lote_id: UUID) -> set[UUID]:
+        """Devuelve los UUID que el lote confirmó en el doble."""
+        for lote, _paginas, personajes in self.confirmaciones:
+            if lote.id == lote_id:
+                return {personaje.id for personaje in personajes if personaje.id is not None}
+        return set()
 
 
 def rechazo(motivo: str = "motivo") -> Rechazo:

@@ -109,12 +109,18 @@ class RepositorioImportacion(Protocol):
     async def obtener_lote(self, lote_id: UUID) -> Lote | None:
         """Devuelve el lote registrado o `None` si no existe."""
 
+    async def identificadores_del_lote(self, lote_id: UUID) -> set[UUID]:
+        """Devuelve los UUID de las fichas que el lote dejó en PostgreSQL."""
+
 
 class AlmacenXMLLote(Protocol):
     """Contrato del almacén del documento XML del lote."""
 
     async def guardar_lote(self, lote_id: UUID, documento: str) -> None:
         """Valida el documento contra su XSD y lo guarda."""
+
+    async def existe_lote(self, lote_id: UUID) -> bool:
+        """Indica si el documento del lote está en la base XML."""
 
 
 def _lote_desde_fila(fila: dict[str, Any]) -> Lote:
@@ -313,6 +319,17 @@ class RepositorioImportacionPostgreSQL(RepositorioPostgreSQL):
             fila = await cursor.fetchone()
         return None if fila is None else _lote_desde_fila(fila)
 
+    async def identificadores_del_lote(self, lote_id: UUID) -> set[UUID]:
+        """Devuelve los UUID de las fichas sincronizadas por el lote."""
+        async with (
+            self._conexion() as conexion,
+            conexion.cursor() as cursor,
+        ):
+            await cursor.execute(
+                "SELECT personaje_id FROM sincronizaciones WHERE lote_id = %s", (lote_id,)
+            )
+            return {fila[0] for fila in await cursor.fetchall()}
+
     @staticmethod
     async def _casas(cursor: Any) -> dict[str, UUID]:
         """Carga el catálogo de casas para resolver el nombre a su clave."""
@@ -353,3 +370,7 @@ class AlmacenXMLLoteBaseX:
         await self._adaptador.guardar_documento_validado(
             ruta_documento(lote_id), documento, esquema=self._esquema
         )
+
+    async def existe_lote(self, lote_id: UUID) -> bool:
+        """Comprueba si el documento del lote está en la base XML."""
+        return await self._adaptador.existe_ruta(ruta_documento(lote_id))

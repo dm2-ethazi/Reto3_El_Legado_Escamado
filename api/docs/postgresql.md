@@ -15,6 +15,7 @@ nuevo.
 | Versión | Archivo | Contenido |
 | --- | --- | --- |
 | 001 | `001_esquema_inicial.sql` | Tipo `tipo_ubicacion`, tablas `casas`, `personajes` y `nacionalidades_confirmadas`, restricciones, índices y disparadores |
+| 006 | `006_medios_gps_recuperacion.sql` | GPS con fecha y origen, vídeos con duración y huella en `medios` (R3-25) |
 | 002 | `002_casas_iniciales.sql` | Las cuatro casas válidas con UUID fijos |
 | 003 | `003_alias_busqueda_sin_tildes.sql` | Extensión `unaccent` y tabla `alias_personajes` (R3-12) |
 | 004 | `004_importacion_lotes.sql` | Tablas `lotes`, `lote_paginas` y `sincronizaciones` de la importación (R3-15) |
@@ -129,9 +130,17 @@ Flujo acordado con el equipo:
 CREATE TYPE tipo_ubicacion AS (
     latitud NUMERIC(9, 6),
     longitud NUMERIC(9, 6),
-    nombre_lugar VARCHAR(100)
+    nombre_lugar VARCHAR(100),
+    actualizada_en TIMESTAMPTZ,
+    origen VARCHAR(40)
 );
 ```
+
+Las dos últimas columnas las añade la migración 006 con
+`ALTER TYPE … ADD ATTRIBUTE … CASCADE`: `actualizada_en` guarda cuándo se
+escribió el GPS y `origen` dice de dónde salió (`local` lo escribe la API e
+`importacion` el importador). Una ubicación anterior a 006 conserva sus
+coordenadas y queda con `origen` nulo hasta que se vuelva a escribir.
 
 ### Por qué un compuesto y no una tabla auxiliar 1:1
 
@@ -167,8 +176,9 @@ register_composite(
 
 Con eso, `SELECT ubicacion_muggle` devuelve una instancia de `Ubicacion` y pasar
 una `Ubicacion` como parámetro la serializa como `(latitud, longitud,
-nombre_lugar)`, sin construir el `ROW` a mano. Si el tipo aún no existe (base sin
-migrar), `registrar_tipos` devuelve `False`.
+nombre_lugar, actualizada_en, origen)`, sin construir el `ROW` a mano. El orden
+importa: es el de `ALTER TYPE`. Si el tipo aún no existe (base sin migrar),
+`registrar_tipos` devuelve `False`.
 
 ## 5. Consultas de prueba
 
@@ -177,7 +187,7 @@ Inserción con GPS:
 ```sql
 INSERT INTO personajes (slug, nombre, rol, ubicacion_muggle)
 VALUES ('harry-potter', 'Harry Potter', 'alumno',
-        ROW(51.507351, -0.127758, 'Londres')::tipo_ubicacion);
+        ROW(51.507351, -0.127758, 'Londres', now(), 'local')::tipo_ubicacion);
 ```
 
 Lectura de subcampos:
@@ -192,7 +202,9 @@ Actualización de la ubicación completa:
 
 ```sql
 UPDATE personajes
-   SET ubicacion_muggle = ROW(41.387397, 2.168568, 'Barcelona')::tipo_ubicacion
+   SET ubicacion_muggle = ROW(
+           41.387397, 2.168568, 'Barcelona', now(), 'local'
+       )::tipo_ubicacion
  WHERE slug = 'harry-potter';
 ```
 
@@ -214,8 +226,8 @@ UPDATE personajes SET ubicacion_muggle = NULL WHERE slug = 'harry-potter';
 Diferencia entre compuesto nulo y compuesto parcial:
 
 ```sql
-SELECT ROW(NULL, NULL, NULL)::tipo_ubicacion IS NULL,  -- true
-       ROW(NULL, 1, 'Sitio')::tipo_ubicacion IS NULL;  -- false
+SELECT ROW(NULL, NULL, NULL, NULL, NULL)::tipo_ubicacion IS NULL,  -- true
+       ROW(NULL, 1, 'Sitio', NULL, 'local')::tipo_ubicacion IS NULL;  -- false
 ```
 
 Fechas y nacionalidades:
@@ -283,19 +295,27 @@ La subida de imágenes de R3-17 añade una tabla; el detalle del flujo está en
 | --- | --- | --- |
 | `id` | UUID | PK, `gen_random_uuid()`; es el UUID de los endpoints de lectura |
 | `personaje_id` | UUID | FK a `personajes` con `ON DELETE CASCADE` |
-| `tipo` | VARCHAR(10) | `perfil` (retrato vigente) o `galeria` |
-| `mime` | VARCHAR(60) | MIME real detectado: `image/jpeg` o `image/png` |
+| `tipo` | VARCHAR(10) | `perfil` (retrato vigente), `galeria` o `video` |
+| `mime` | VARCHAR(60) | MIME real detectado: `image/jpeg`, `image/png`, `video/mp4` o `video/webm` |
 | `bytes` | INTEGER | Positivo y como máximo 26 214 400 (25 MiB) |
 | `ruta` | TEXT | Relativa y sin `..`; nombre generado por la API |
-| `ancho`, `alto` | INTEGER | Opcionales, positivos si existen |
+| `ancho`, `alto` | INTEGER | Opcionales, positivos si existen; nulos en los vídeos |
+| `duracion_segundos` | NUMERIC(8, 3) | Duración real del vídeo, entre 0 y 60; nula en las imágenes |
+| `huella` | CHAR(64) | SHA-256 del contenido, en hexadecimal |
 | `creado_en` | TIMESTAMPTZ | Fecha del alta, que publica la API |
 
 Restricciones destacadas: `medios_ruta_unica` evita dos filas para el mismo
 archivo y el índice parcial `medios_un_perfil_por_personaje`
 (`WHERE tipo = 'perfil'`) garantiza un único retrato vigente; el reemplazo borra
 el anterior y lo inserta en la misma transacción. La clave foránea en cascada
-deja la ficha sin filas de medios al darla de baja (los archivos del almacén se
-retiran en la limpieza de huérfanos de R3-25).
+deja la ficha sin filas de medios al darla de baja; los archivos que quedan en el
+almacén los retira la limpieza de huérfanos de R3-25.
+
+La migración 006 añade `duracion_segundos` y `huella` y sustituye las
+dos restricciones de tipo y MIME por tres: `medios_tipo_valido`,
+`medios_mime_valido` y `medios_formato_coherente`, que exige que un vídeo traiga
+siempre duración y una imagen nunca. `medios_duracion_valida` repite el tope de
+60 s del dominio y `medios_huella_valida` exige 64 caracteres hexadecimales.
 
 ## 9. Fuera de alcance de este issue
 

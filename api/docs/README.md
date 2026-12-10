@@ -248,6 +248,7 @@ el servicio `migraciones` de Compose) y registradas en `migraciones_aplicadas`:
 | 003 | `003_alias_busqueda_sin_tildes.sql` | Extensión `unaccent` y tabla `alias_personajes` |
 | 004 | `004_importacion_lotes.sql` | `lotes`, `lote_paginas` y `sincronizaciones` de la importación (R3-15) |
 | 005 | `005_multimedia.sql` | `medios` con un único retrato vigente por ficha (R3-17) |
+| 006 | `006_medios_gps_recuperacion.sql` | GPS con fecha y origen, vídeos con duración y huella en `medios` (R3-25) |
 
 La suma de control se calcula sobre el contenido con saltos de línea LF, de modo
 que el mismo fichero produce la misma huella en un clon Windows (CRLF) y en
@@ -316,7 +317,7 @@ OpenAPI.
 ```bash
 cd api
 
-.venv/Scripts/python.exe -m pytest                        # 272 pruebas con PostgreSQL y BaseX levantados
+.venv/Scripts/python.exe -m pytest                        # 311 pruebas con PostgreSQL y BaseX levantados
 .venv/Scripts/python.exe -m pytest -m "not integracion"    # lo que valida el hook de pre-push
 .venv/Scripts/python.exe -m pytest --cov=app --cov-fail-under=80
 .venv/Scripts/ruff.exe check .
@@ -349,7 +350,8 @@ psycopg no admite el `ProactorEventLoop`.
 | R3-12 | CRUD, filtros, alias y paginación | Fusionado en `api` (PR #36) |
 | R3-14 | Contrato HTTP completo y ampliación de CI/CD | Pendiente |
 | R3-15 | Importación PotterDB, CSV, BaseX, binario y PostgreSQL | Implementado en `feature/importacion-potterdb-api` |
-| R3-17 | Subida y lectura inicial de medios | Implementado en `feature/multimedia-api` |
+| R3-17 | Subida y lectura inicial de medios | Implementado y mergeado en `api` (PR #44) |
+| R3-25 | Validar medios y GPS, recuperar un lote | Implementado en `feature/medios-gps-recuperacion-api` |
 | R3-20 | Endpoints XML y verificación de la ficha combinada | Pendiente |
 | R3-25 | Validación de medios y GPS, y recuperación de lotes | Pendiente |
 

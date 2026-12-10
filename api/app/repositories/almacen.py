@@ -4,15 +4,24 @@ La base guarda los metadatos y la ruta relativa; el contenido vive en disco. El
 servicio depende del protocolo, no de la clase, de modo que las pruebas usan un
 directorio temporal y una futura migración a un almacén de objetos solo cambia
 la construcción (`AlmacenLocal`).
+
+Cada escritura pasa por un temporal en el mismo directorio y `os.replace`: un
+corte a mitad de la subida nunca deja un archivo truncado con su fila publicada.
+`rutas()` lista lo que hay en `medios/` para poder detectar archivos sin fila.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import os
+import tempfile
 from pathlib import Path, PurePosixPath
 from typing import Protocol
 
 from app.core.exceptions import ArchivoInvalidoException, PersistenciaException
+
+SUBDIRECTORIO_MEDIOS = "medios"
 
 
 class AlmacenArchivos(Protocol):
@@ -27,11 +36,36 @@ class AlmacenArchivos(Protocol):
     async def eliminar(self, ruta: str) -> None:
         """Borra el archivo; no falla si ya no existe."""
 
+    async def rutas(self) -> list[str]:
+        """Lista las rutas relativas de los archivos de medios guardados."""
+
 
 def _escribir(destino: Path, contenido: bytes) -> None:
-    """Crea el directorio y escribe los bytes en un hilo aparte."""
+    """Escribe los bytes en un temporal y lo renombra de forma atómica."""
     destino.parent.mkdir(parents=True, exist_ok=True)
-    destino.write_bytes(contenido)
+    descriptor, temporal = tempfile.mkstemp(
+        dir=destino.parent, prefix=f".{destino.name}.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(descriptor, "wb") as fichero:
+            fichero.write(contenido)
+            fichero.flush()
+            os.fsync(fichero.fileno())
+        os.replace(temporal, destino)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(temporal)
+        raise
+
+
+def _listar(raiz: Path) -> list[str]:
+    """Devuelve las rutas relativas de los archivos bajo `medios/`."""
+    carpeta = raiz / SUBDIRECTORIO_MEDIOS
+    if not carpeta.is_dir():
+        return []
+    return sorted(
+        ruta.relative_to(raiz).as_posix() for ruta in carpeta.rglob("*") if ruta.is_file()
+    )
 
 
 class AlmacenLocal:
@@ -74,3 +108,7 @@ class AlmacenLocal:
             await asyncio.to_thread(destino.unlink, missing_ok=True)
         except OSError as exc:
             raise PersistenciaException("No se pudo borrar el archivo del medio.") from exc
+
+    async def rutas(self) -> list[str]:
+        """Lista las rutas relativas de los archivos de medios guardados."""
+        return await asyncio.to_thread(_listar, self._raiz)

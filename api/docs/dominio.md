@@ -53,11 +53,13 @@ pertenencia es opcional (`Personaje.casa is None`).
 
 ### `Ubicacion` (`app/models/ubicacion.py`)
 
-Latitud, longitud y nombre del lugar. `validar()` exige los tres componentes,
-latitud en [-90, 90], longitud en [-180, 180] y nombre no vacío de hasta 100
-caracteres. `a_secuencia()` mantiene el orden del compuesto `tipo_ubicacion` y
-`app/db/tipos.py` registra la clase en psycopg; la entidad es la misma que usa
-el dominio, no hay dos copias.
+Latitud, longitud, nombre del lugar, `actualizada_en` y `origen`. `validar()`
+exige los tres primeros componentes, latitud en [-90, 90], longitud en
+[-180, 180], nombre no vacío de hasta 100 caracteres y un origen admitido
+(`local` o `importacion`). `a_secuencia()` mantiene el orden de los cinco campos
+del compuesto `tipo_ubicacion` y `app/db/tipos.py` registra la clase en psycopg;
+la entidad es la misma que usa el dominio, no hay dos copias. La API fija la
+fecha y el origen al escribir, así que el cliente no los puede falsear.
 
 ### `Multimedia`, `Imagen` y `Video` (`app/models/multimedia.py`)
 
@@ -134,15 +136,16 @@ async def eliminar(id) -> bool
   `OperationalError` → 503 y el resto → 500.
 
 La conexión es asíncrona y se abre por operación; el compuesto GPS se escribe
-con `ROW(%s, %s, %s)::tipo_ubicacion` y se lee por subcampos, sin registrar
-adaptadores globales en el bucle asíncrono.
+con `ROW(%s, %s, %s, %s, %s)::tipo_ubicacion` y se lee por subcampos, sin
+registrar adaptadores globales en el bucle asíncrono.
 
 ### `RepositorioComplementosBaseX`
 
 Encapsula `AdaptadorBaseX` detrás de un protocolo con `existe`, `obtener`,
 `crear`, `actualizar` y `eliminar`. El servicio de personajes no conoce httpx ni
-el sobre REST; las pruebas lo sustituyen por un diccionario en memoria. La
-coordinación transaccional PostgreSQL–BaseX se añadirá en R3-25.
+el sobre REST; las pruebas lo sustituyen por un diccionario en memoria. R3-25
+añade la conciliación bajo demanda por UUID (`app.importacion.recuperacion`),
+sin una transacción distribuida entre los dos almacenes.
 
 ### `RepositorioMultimediaPostgreSQL` y el almacén de archivos
 

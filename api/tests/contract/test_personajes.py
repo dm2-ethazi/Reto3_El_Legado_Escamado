@@ -77,6 +77,8 @@ def test_ficha_completa_combina_postgresql_y_basex(
         "latitud": "51.507351",
         "longitud": "-0.127758",
         "nombre_lugar": "Londres",
+        "actualizada_en": None,
+        "origen": None,
     }
     assert cuerpo["nacionalidad"] == ["británica"]
 
@@ -242,9 +244,38 @@ def test_guardar_y_borrar_ubicacion(cliente_con_personajes: TestClient) -> None:
     )
 
     assert guardada.status_code == 200
-    assert guardada.json()["ubicacion_muggle"]["nombre_lugar"] == "Madrid"
+    ubicacion = guardada.json()["ubicacion_muggle"]
+    assert ubicacion["nombre_lugar"] == "Madrid"
+    assert ubicacion["origen"] == "local"
+    assert ubicacion["actualizada_en"] is not None
     assert borrada.status_code == 200
     assert borrada.json()["ubicacion_muggle"] is None
+
+
+def test_una_ubicacion_fuera_de_rango_se_rechaza(cliente_con_personajes: TestClient) -> None:
+    latitud = cliente_con_personajes.put(
+        f"/api/v1/personajes/{ID_PERSONAJE}/ubicacion",
+        json={"latitud": "90.000001", "longitud": "0", "nombre_lugar": "Polos"},
+    )
+    longitud = cliente_con_personajes.put(
+        f"/api/v1/personajes/{ID_PERSONAJE}/ubicacion",
+        json={"latitud": "0", "longitud": "-180.000001", "nombre_lugar": "Antimeridiano"},
+    )
+    sin_nombre = cliente_con_personajes.put(
+        f"/api/v1/personajes/{ID_PERSONAJE}/ubicacion",
+        json={"latitud": "40", "longitud": "-3", "nombre_lugar": "   "},
+    )
+
+    assert latitud.status_code == 422
+    assert longitud.status_code == 422
+    assert sin_nombre.status_code == 422
+    assert latitud.json()["error"] == "ERROR_VALIDACION"
+    assert (
+        cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}").json()["ubicacion_muggle"][
+            "nombre_lugar"
+        ]
+        == "Londres"
+    )
 
 
 def test_eliminar_devuelve_204_y_despues_404(cliente_con_personajes: TestClient) -> None:
