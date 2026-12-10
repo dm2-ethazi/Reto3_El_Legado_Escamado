@@ -18,6 +18,16 @@ public class PlayerMovement : MonoBehaviour
     private float mouseSensitivity = 0.1f;
 
     private float cameraPitch = 0f;
+
+    //Limite para mirar hacia arriba (valor negativo, por ejemplo -70)
+    [SerializeField]
+    [Range(-89f, 0f)]
+    private float limiteArriba = -70f;
+    //Limite para mirar hacia abajo (valor positivo, por ejemplo 70)
+    [SerializeField]
+    [Range(0f, 89f)]
+    private float limiteAbajo = 70f;
+
     //velocidad del jugador
     [SerializeField]
     private float speed = 5f;
@@ -124,7 +134,7 @@ public class PlayerMovement : MonoBehaviour
         transform.Rotate(Vector3.up * mouseX);
 
         cameraPitch -= mouseY;
-        cameraPitch = Mathf.Clamp(cameraPitch, -90f, 90f);
+        cameraPitch = Mathf.Clamp(cameraPitch, limiteArriba, limiteAbajo);
 
         playerCamera.transform.localRotation =
             Quaternion.Euler(cameraPitch, 0f, 0f);
@@ -139,10 +149,41 @@ public class PlayerMovement : MonoBehaviour
             Mathf.Sqrt(jumpHeight * -2f * gravity);
     }
     
+    //Orienta al jugador (yaw) y a la camara (pitch) hacia un punto del mundo.
+    //Lo usa el teletransporte para que el jugador siempre mire a su punto de mira.
+    public void MirarA(Vector3 puntoMundo)
+    {
+        Vector3 direccion = puntoMundo - playerCamera.transform.position;
+        Vector3 direccionPlana = new Vector3(direccion.x, 0f, direccion.z);
+
+        //Giro horizontal del jugador
+        if (direccionPlana.sqrMagnitude > 0.0001f)
+        {
+            transform.rotation = Quaternion.LookRotation(direccionPlana, Vector3.up);
+        }
+
+        //Inclinacion vertical de la camara, respetando los limites
+        if (direccion.sqrMagnitude < 0.0001f)
+            return;
+
+        float anguloVertical = Mathf.Atan2(-direccion.y, direccionPlana.magnitude) * Mathf.Rad2Deg;
+        cameraPitch = Mathf.Clamp(anguloVertical, limiteArriba, limiteAbajo);
+
+        playerCamera.transform.localRotation =
+            Quaternion.Euler(cameraPitch, 0f, 0f);
+    }
+
+    //Borra la entrada guardada al reactivar el script (por ejemplo, al cerrar el menú de pausa).
+    public void ReiniciarEntrada()
+    {
+        moveInput = Vector2.zero;
+        lookInput = Vector2.zero;
+    }
+
     public void SincronizarPitchCamara()
     {
         float anguloX = playerCamera.transform.localEulerAngles.x;
         if (anguloX > 180f) anguloX -= 360f;
-        cameraPitch = Mathf.Clamp(anguloX, -90f, 90f);
+        cameraPitch = Mathf.Clamp(anguloX, limiteArriba, limiteAbajo);
     }
 }
