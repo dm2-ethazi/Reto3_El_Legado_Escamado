@@ -87,6 +87,10 @@ estén sanos antes de arrancar). Los datos viven en los volúmenes
 | PATCH | `/api/v1/personajes/{id}` | Cambio solo de los campos enviados |
 | PUT | `/api/v1/personajes/{id}/ubicacion` | Reemplaza el GPS; un cuerpo `null` lo elimina |
 | DELETE | `/api/v1/personajes/{id}` | Baja; `204` sin cuerpo |
+| GET | `/api/v1/personajes/{id}/magia` | Complemento XML: patronus, varitas, historia y revisión |
+| PUT | `/api/v1/personajes/{id}/magia` | Crea (`201`) o reemplaza (`200`) el complemento |
+| PATCH | `/api/v1/personajes/{id}/magia` | Cambia solo los campos enviados |
+| DELETE | `/api/v1/personajes/{id}/magia` | Borra el complemento; `204` e idempotente |
 | GET | `/api/v1/personajes/{id}/multimedia` | Retrato vigente y galería de la ficha |
 | POST | `/api/v1/personajes/{id}/multimedia/perfil` | Sube o reemplaza el retrato (`multipart`) |
 | POST | `/api/v1/personajes/{id}/multimedia/imagenes` | Añade una imagen a la galería (`multipart`) |
@@ -265,6 +269,40 @@ los consulta con el mismo UUID y devuelve `magia: null` si no existe el
 documento. La API no cae si BaseX está vacía; el detalle simplemente no trae
 complemento. Ver [basex.md](basex.md).
 
+### Magia por HTTP (R3-20)
+
+El complemento tiene su propio CRUD bajo `/personajes/{id}/magia`: `GET` para
+leerlo, `PUT` para crearlo o reemplazarlo, `PATCH` para cambiar solo los campos
+enviados y `DELETE` para borrarlo. Antes de escribir se comprueba que la ficha
+existe en PostgreSQL, así que una ficha inexistente devuelve
+`PERSONAJE_NO_ENCONTRADO` y una ficha sin documento devuelve
+`COMPLEMENTO_XML_NO_ENCONTRADO`.
+
+```bash
+# Crear el complemento de una ficha (201, revisión 1)
+curl -X PUT http://127.0.0.1:8000/api/v1/personajes/<uuid>/magia \
+  -H 'Content-Type: application/json' \
+  -d '{"patronus":"Ciervo","varitas":["Acebo y pluma de fénix"],"historia":"Hijo de Lily y James Potter."}'
+
+# Cambiar solo las varitas, con la revisión leída (ETag del GET)
+curl -X PATCH http://127.0.0.1:8000/api/v1/personajes/<uuid>/magia \
+  -H 'Content-Type: application/json' -H 'If-Match: "1"' \
+  -d '{"varitas":["Espino y fibra de unicornio"]}'
+```
+
+Reglas del bloque:
+
+- `patronus` (1–100 caracteres) e `historia` (1–10000) son obligatorios; el
+  XSD no admite dejarlos vacíos, así que un `null` explícito devuelve `400`.
+- `varitas` es una lista de 0 a n elementos, cada uno de 1 a 300 caracteres.
+  `"varitas": []` borra la lista pero conserva el contenedor `<varitas/>`.
+- Un campo omitido en `PATCH` conserva su valor: editar el `patronus` no toca
+  las varitas ni la historia.
+- El `ETag` de estas rutas es la **revisión XML**, no la versión de la ficha.
+  `If-Match` con una revisión antigua devuelve `409` y no escribe nada.
+- `DELETE` es idempotente: repetirlo devuelve `204` y nunca borra la ficha, sus
+  medios ni su ubicación.
+
 ### PotterDB
 
 La importación está implementada y se lanza por línea de órdenes, como las
@@ -352,7 +390,7 @@ psycopg no admite el `ProactorEventLoop`.
 | R3-15 | Importación PotterDB, CSV, BaseX, binario y PostgreSQL | Implementado en `feature/importacion-potterdb-api` |
 | R3-17 | Subida y lectura inicial de medios | Implementado y mergeado en `api` (PR #44) |
 | R3-25 | Validar medios y GPS, recuperar un lote | Implementado en `feature/medios-gps-recuperacion-api` |
-| R3-20 | Endpoints XML y verificación de la ficha combinada | Pendiente |
+| R3-20 | Endpoints XML y verificación de la ficha combinada | Implementado en `feature/magia-crud-api` |
 | R3-25 | Validación de medios y GPS, y recuperación de lotes | Pendiente |
 
 ## 9. Verificación ejecutada

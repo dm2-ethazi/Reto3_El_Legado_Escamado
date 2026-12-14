@@ -37,13 +37,14 @@ from app.repositories.personajes import (
     RepositorioPersonajes,
     RepositorioPersonajesPostgreSQL,
 )
+from app.schemas.complemento import ComplementoAlta, ComplementoParche
 from app.schemas.personaje import (
     PersonajeActualizacion,
     PersonajeAlta,
     PersonajeParche,
 )
 from app.schemas.ubicacion import UbicacionEsquema
-from app.xml.complemento import ComplementoXML
+from app.xml.complemento import CambiosComplemento, ComplementoXML
 
 
 class ServicioPersonajes:
@@ -206,6 +207,101 @@ class ServicioPersonajes:
         version = self._version(actual, version_esperada)
         nueva: Ubicacion | None = ubicacion.a_dominio() if ubicacion is not None else None
         return await self._personajes.actualizar(actual.asignar_ubicacion(nueva), version)
+
+    async def obtener_complemento(self, identificador: UUID) -> ComplementoXML:
+        """Devuelve el complemento mágico de una ficha existente (R3-20).
+
+        Distingue los dos 404: la ficha no existe en PostgreSQL o la ficha
+        existe pero no tiene documento XML en BaseX.
+        """
+        await self._obtener_existente(identificador)
+        return await self._complementos.obtener(identificador)
+
+    async def reemplazar_complemento(
+        self,
+        identificador: UUID,
+        datos: ComplementoAlta,
+        *,
+        revision_esperada: int | None = None,
+    ) -> tuple[ComplementoXML, bool]:
+        """Crea el complemento si falta o reemplaza sus tres campos.
+
+        Devuelve el complemento guardado y si la operación lo ha creado, para
+        que el router responda 201 o 200.
+        """
+        await self._obtener_existente(identificador)
+        try:
+            actual = await self._complementos.obtener(identificador)
+        except ComplementoXMLNoEncontradoException:
+            if revision_esperada is not None:
+                raise ConflictoDatosException(
+                    "La ficha no tiene complemento mágico con esa revisión; "
+                    "envía `If-Match: *` o ninguna cabecera para crearlo."
+                ) from None
+            creado = await self._complementos.crear(
+                identificador,
+                patronus=datos.patronus,
+                historia=datos.historia,
+                varitas=tuple(datos.varitas),
+            )
+            return creado, True
+        return (
+            await self._complementos.actualizar(
+                identificador,
+                CambiosComplemento(
+                    patronus=datos.patronus,
+                    historia=datos.historia,
+                    varitas=tuple(datos.varitas),
+                ),
+                revision_esperada=(
+                    actual.revision if revision_esperada is None else revision_esperada
+                ),
+            ),
+            False,
+        )
+
+    async def parchear_complemento(
+        self,
+        identificador: UUID,
+        datos: ComplementoParche,
+        *,
+        revision_esperada: int | None = None,
+    ) -> ComplementoXML:
+        """Modifica solo los campos enviados y conserva el resto (R3-20)."""
+        await self._obtener_existente(identificador)
+        actual = await self._complementos.obtener(identificador)
+        if not datos.model_fields_set:
+            raise DatosInvalidosException(
+                "No se ha indicado ningún campo del complemento que actualizar."
+            )
+
+        cambios: dict[str, Any] = {}
+        for campo in datos.model_fields_set:
+            valor = getattr(datos, campo)
+            if valor is None:
+                raise DatosInvalidosException(
+                    f"El campo '{campo}' del complemento no se puede vaciar; "
+                    "para quedarse sin varitas envía una lista vacía."
+                )
+            cambios[campo] = tuple(valor) if campo == "varitas" else valor
+
+        return await self._complementos.actualizar(
+            identificador,
+            CambiosComplemento(**cambios),
+            revision_esperada=(actual.revision if revision_esperada is None else revision_esperada),
+        )
+
+    async def eliminar_complemento(self, identificador: UUID) -> None:
+        """Borra el complemento mágico sin tocar la ficha (R3-20).
+
+        Es idempotente: si la ficha no tiene complemento, la operación termina
+        sin error y la respuesta sigue siendo 204.
+        """
+        await self._obtener_existente(identificador)
+        try:
+            await self._complementos.eliminar(identificador)
+        except ComplementoXMLNoEncontradoException:
+            return
 
     async def _obtener_existente(self, identificador: UUID) -> Personaje:
         """Devuelve la ficha o lanza el 404 del contrato."""
