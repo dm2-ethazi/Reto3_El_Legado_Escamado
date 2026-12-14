@@ -181,6 +181,10 @@ lo que los routers se prueban sin arrancar PostgreSQL ni BaseX.
 | PATCH | `/api/v1/personajes/{id}` | Cambio de los campos enviados |
 | PUT | `/api/v1/personajes/{id}/ubicacion` | Reemplaza el GPS; cuerpo `null` lo elimina |
 | DELETE | `/api/v1/personajes/{id}` | Baja con 204 y sin cuerpo |
+| GET | `/api/v1/personajes/{id}/magia` | Complemento XML con su revisión |
+| PUT | `/api/v1/personajes/{id}/magia` | Crea (`201`) o reemplaza (`200`) la magia |
+| PATCH | `/api/v1/personajes/{id}/magia` | Cambia solo los campos enviados |
+| DELETE | `/api/v1/personajes/{id}/magia` | Borra la magia; `204` e idempotente |
 | GET | `/api/v1/personajes/{id}/multimedia` | Retrato vigente y galería |
 | POST | `/api/v1/personajes/{id}/multimedia/perfil` | Sube o reemplaza el retrato |
 | POST | `/api/v1/personajes/{id}/multimedia/imagenes` | Añade una imagen a la galería |
@@ -190,8 +194,19 @@ lo que los routers se prueban sin arrancar PostgreSQL ni BaseX.
 `GET /api/v1/personajes/{id}` consulta el complemento con el mismo UUID de la
 ficha; si no existe, `magia` es `null`. `multimedia` trae desde R3-17 el retrato
 vigente (`tipo: perfil`, como mucho uno) y la galería (`tipo: galeria`), con los
-metadatos de cada archivo pero sin su ruta interna. Los endpoints XML pertenecen
-a R3-20 y la subida de vídeo a R3-25.
+metadatos de cada archivo pero sin su ruta interna. La magia tiene su propio CRUD
+desde R3-20 (`/personajes/{id}/magia`) y la subida de vídeo es de R3-25.
+
+### Magia: dos revisiones separadas
+
+La ficha y su complemento XML llevan versiones distintas y no se mezclan. El
+`ETag` de `/personajes/{id}` es la `version` de PostgreSQL; el de
+`/personajes/{id}/magia` es la `revision` del documento XML. `PATCH` cambia solo
+los campos enviados, `varitas: []` vacía la lista y un `null` explícito se
+rechaza porque el XSD exige `patronus` e `historia`. La comprobación de
+`If-Match` viaja dentro del mismo XQuery que escribe: se compara y se guarda en
+una sola consulta, sin ventana entre la lectura y la escritura. `DELETE` de la
+magia es idempotente y no elimina la ficha, los medios ni la ubicación.
 
 ### Bloqueo optimista con `ETag` e `If-Match`
 
