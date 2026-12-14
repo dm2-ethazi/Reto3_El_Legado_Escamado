@@ -4,8 +4,9 @@ API REST del Reto 03, equipo **El Legado Escamado** (Iván Alonso, Kenneth Álva
 Henri Tejada). Es el núcleo común que consumen la aplicación de escritorio
 (JavaFX), la móvil (Android) y el escenario 3D (Unity).
 
-- **Estado:** versión 0.1.0, CRUD de personajes, importación de PotterDB y
-  medios de imagen completos; vídeo y complementos XML pendientes (ver
+- **Estado:** versión 0.1.0; CRUD de personajes, importación de PotterDB,
+  medios de imagen y vídeo, y magia en XML implementados. Falta el merge de
+  R3-15, R3-20 y R3-25 y el contrato HTTP completo (ver
   [estado](#8-estado-del-proyecto)).
 - **Integración continua:** `.github/workflows/ci-backend.yml` (Ruff, pytest con
   cobertura mínima del 80 % y arranque de la API).
@@ -94,6 +95,7 @@ estén sanos antes de arrancar). Los datos viven en los volúmenes
 | GET | `/api/v1/personajes/{id}/multimedia` | Retrato vigente y galería de la ficha |
 | POST | `/api/v1/personajes/{id}/multimedia/perfil` | Sube o reemplaza el retrato (`multipart`) |
 | POST | `/api/v1/personajes/{id}/multimedia/imagenes` | Añade una imagen a la galería (`multipart`) |
+| POST | `/api/v1/personajes/{id}/multimedia/videos` | Añade un vídeo de 60 s como máximo (`multipart`) |
 | GET | `/api/v1/multimedia/{id}` | Metadatos del medio |
 | GET | `/api/v1/multimedia/{id}/contenido` | Descarga el archivo con su MIME real |
 
@@ -139,8 +141,11 @@ curl -F "archivo=@retrato.png" \
 - El **MIME se detecta leyendo el archivo** (firma PNG o cabecera JPEG), no el
   `Content-Type` del multipart: un JPEG enviado como `foto.png` se guarda como
   `image/jpeg` y se descarga con ese tipo (A-08).
-- Solo se admiten `image/jpeg` e `image/png` hasta `MAXIMO_SUBIDA_BYTES`
-  (25 MiB). Otro contenido devuelve `415`; un archivo mayor, `413`.
+- Solo se admiten `image/jpeg` e `image/png` en imágenes, y `video/mp4` y
+  `video/webm` en vídeos. Otro contenido devuelve `415`.
+- El tope se mide por tipo: `MAXIMO_SUBIDA_BYTES` (25 MiB) en imágenes y
+  `MAXIMO_SUBIDA_VIDEO_BYTES` (50 MiB) en vídeos. Un archivo mayor devuelve
+  `413`, y un vídeo de más de 60 s, `422 VIDEO_DURACION_EXCEDIDA`.
 - El nombre lo genera la API (`medios/<personaje>/<uuid>.<ext>`); el nombre
   original del cliente nunca toca el disco.
 - Subir un perfil nuevo sustituye al anterior en la misma transacción y después
@@ -242,7 +247,7 @@ api/
 
 ### PostgreSQL
 
-Cinco migraciones idempotentes, aplicadas por `python -m app.db.migrador` (o por
+Siete migraciones idempotentes, aplicadas por `python -m app.db.migrador` (o por
 el servicio `migraciones` de Compose) y registradas en `migraciones_aplicadas`:
 
 | Versión | Fichero | Contenido |
@@ -253,6 +258,7 @@ el servicio `migraciones` de Compose) y registradas en `migraciones_aplicadas`:
 | 004 | `004_importacion_lotes.sql` | `lotes`, `lote_paginas` y `sincronizaciones` de la importación (R3-15) |
 | 005 | `005_multimedia.sql` | `medios` con un único retrato vigente por ficha (R3-17) |
 | 006 | `006_medios_gps_recuperacion.sql` | GPS con fecha y origen, vídeos con duración y huella en `medios` (R3-25) |
+| 007 | `007_medios_limite_video.sql` | Tope de tamaño por tipo: 25 MiB en imágenes y 50 MiB en vídeos |
 
 La suma de control se calcula sobre el contenido con saltos de línea LF, de modo
 que el mismo fichero produce la misma huella en un clon Windows (CRLF) y en
@@ -347,7 +353,8 @@ OpenAPI.
 | `BASEX_USUARIO` / `BASEX_CONTRASENA` / `BASEX_TIMEOUT` / `BASEX_REINTENTOS` | `admin` / `admin` / `3` / `3` | Acceso y reintentos |
 | `POTTERDB_URL` / `POTTERDB_TIMEOUT` / `POTTERDB_REINTENTOS` | API pública / `10` / `3` | Importación (R3-15) |
 | `DIRECTORIO_ALMACENAMIENTO` | `storage` | Ficheros subidos (`medios/<personaje>/…`) |
-| `MAXIMO_SUBIDA_BYTES` | `26214400` | 25 MiB por archivo |
+| `MAXIMO_SUBIDA_BYTES` | `26214400` | 25 MiB por imagen |
+| `MAXIMO_SUBIDA_VIDEO_BYTES` | `52428800` | 50 MiB por vídeo |
 | `CLAVE_HMAC` | vacía | Firma de los lotes binarios (obligatoria al importar) |
 
 ## 7. Pruebas y calidad
@@ -355,7 +362,7 @@ OpenAPI.
 ```bash
 cd api
 
-.venv/Scripts/python.exe -m pytest                        # 311 pruebas con PostgreSQL y BaseX levantados
+.venv/Scripts/python.exe -m pytest                        # 330 pruebas con PostgreSQL y BaseX levantados
 .venv/Scripts/python.exe -m pytest -m "not integracion"    # lo que valida el hook de pre-push
 .venv/Scripts/python.exe -m pytest --cov=app --cov-fail-under=80
 .venv/Scripts/ruff.exe check .
@@ -391,7 +398,6 @@ psycopg no admite el `ProactorEventLoop`.
 | R3-17 | Subida y lectura inicial de medios | Implementado y mergeado en `api` (PR #44) |
 | R3-25 | Validar medios y GPS, recuperar un lote | Implementado en `feature/medios-gps-recuperacion-api` |
 | R3-20 | Endpoints XML y verificación de la ficha combinada | Implementado en `feature/magia-crud-api` |
-| R3-25 | Validación de medios y GPS, y recuperación de lotes | Pendiente |
 
 ## 9. Verificación ejecutada
 

@@ -28,7 +28,13 @@ from app.core.exceptions import (
 from app.importacion.huellas import huella_bytes
 from app.medios.imagen import inspeccionar_imagen
 from app.medios.video import inspeccionar_video
-from app.models.multimedia import MAXIMO_BYTES, Imagen, Medio, Video
+from app.models.multimedia import (
+    MAXIMO_BYTES_IMAGEN,
+    MAXIMO_BYTES_VIDEO,
+    Imagen,
+    Medio,
+    Video,
+)
 from app.repositories.almacen import AlmacenArchivos, AlmacenLocal
 from app.repositories.multimedia import (
     RepositorioMultimedia,
@@ -60,12 +66,14 @@ class ServicioMultimedia:
         medios: RepositorioMultimedia,
         almacen: AlmacenArchivos,
         *,
-        maximo_bytes: int = MAXIMO_BYTES,
+        maximo_bytes: int = MAXIMO_BYTES_IMAGEN,
+        maximo_video_bytes: int = MAXIMO_BYTES_VIDEO,
     ) -> None:
         self._personajes = personajes
         self._medios = medios
         self._almacen = almacen
-        self._maximo_bytes = min(maximo_bytes, MAXIMO_BYTES)
+        self._maximo_bytes = min(maximo_bytes, MAXIMO_BYTES_IMAGEN)
+        self._maximo_video_bytes = min(maximo_video_bytes, MAXIMO_BYTES_VIDEO)
 
     async def listar(self, personaje_id: UUID) -> list[Medio]:
         """Devuelve los medios de la ficha, con el retrato vigente primero."""
@@ -91,7 +99,7 @@ class ServicioMultimedia:
         transacción y, ya confirmada, se retira su archivo.
         """
         await self._personaje_existente(personaje_id)
-        self._comprobar_tamano(contenido)
+        self._comprobar_tamano(contenido, self._maximo_bytes)
         inspeccion = inspeccionar_imagen(contenido)
         imagen = Imagen(
             personaje_id=personaje_id,
@@ -117,7 +125,7 @@ class ServicioMultimedia:
         deja archivo ni fila publicada.
         """
         await self._personaje_existente(personaje_id)
-        self._comprobar_tamano(contenido)
+        self._comprobar_tamano(contenido, self._maximo_video_bytes)
         inspeccion = inspeccionar_video(contenido)
         video = Video(
             personaje_id=personaje_id,
@@ -165,14 +173,12 @@ class ServicioMultimedia:
                 await self._almacen.eliminar(medio.ruta)
             raise
 
-    def _comprobar_tamano(self, contenido: bytes) -> None:
-        """Rechaza un archivo vacío (415) o mayor que el máximo (413)."""
+    def _comprobar_tamano(self, contenido: bytes, maximo: int) -> None:
+        """Rechaza un archivo vacío (415) o mayor que su máximo (413)."""
         if not contenido:
             raise ArchivoInvalidoException("El archivo enviado está vacío.")
-        if len(contenido) > self._maximo_bytes:
-            raise ArchivoDemasiadoGrandeException(
-                f"El archivo supera el límite de {self._maximo_bytes} bytes."
-            )
+        if len(contenido) > maximo:
+            raise ArchivoDemasiadoGrandeException(f"El archivo supera el límite de {maximo} bytes.")
 
     async def _personaje_existente(self, identificador: UUID) -> None:
         """Comprueba la ficha antes de escribir nada; lanza el 404 del contrato."""
@@ -189,4 +195,5 @@ def construir_servicio_multimedia(configuracion: Configuracion) -> ServicioMulti
         medios=RepositorioMultimediaPostgreSQL(configuracion),
         almacen=AlmacenLocal(configuracion.directorio_almacenamiento),
         maximo_bytes=configuracion.maximo_subida_bytes,
+        maximo_video_bytes=configuracion.maximo_subida_video_bytes,
     )

@@ -21,6 +21,7 @@ services:
       POTTERDB_URL: ${POTTERDB_URL:-https://api.potterdb.com/v1/characters}
       DIRECTORIO_ALMACENAMIENTO: /app/storage
       MAXIMO_SUBIDA_BYTES: ${MAXIMO_SUBIDA_BYTES:-26214400}
+      MAXIMO_SUBIDA_VIDEO_BYTES: ${MAXIMO_SUBIDA_VIDEO_BYTES:-52428800}
       CLAVE_HMAC: ${CLAVE_HMAC:-}
     ports:
       - "${API_PUERTO:-8000}:8000"

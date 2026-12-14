@@ -21,7 +21,8 @@ from app.core.exceptions import (
     VideoDuracionException,
 )
 
-MAXIMO_BYTES = 25 * 1024 * 1024
+MAXIMO_BYTES_IMAGEN = 25 * 1024 * 1024
+MAXIMO_BYTES_VIDEO = 50 * 1024 * 1024
 DURACION_MAXIMA_SEGUNDOS = 60.0
 TIPOS_IMAGEN = ("perfil", "galeria")
 
@@ -47,6 +48,8 @@ class Multimedia:
     huella: str | None = None
 
     MIMES_ADMITIDOS: ClassVar[frozenset[str]] = frozenset()
+    # Cada especialización fija su tope; la base no se instancia.
+    MAXIMO_BYTES: ClassVar[int | None] = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "personaje_id", _a_uuid(self.personaje_id, "personaje_id"))
@@ -71,10 +74,9 @@ class Multimedia:
             raise ArchivoInvalidoException(f"El formato '{self.mime}' no está admitido.")
         if isinstance(self.bytes, bool) or self.bytes <= 0:
             raise ArchivoInvalidoException("El tamaño del archivo debe ser positivo.")
-        if self.bytes > MAXIMO_BYTES:
-            raise ArchivoDemasiadoGrandeException(
-                f"El archivo supera el límite de {MAXIMO_BYTES} bytes."
-            )
+        maximo = self.MAXIMO_BYTES
+        if maximo is not None and self.bytes > maximo:
+            raise ArchivoDemasiadoGrandeException(f"El archivo supera el límite de {maximo} bytes.")
         if not isinstance(self.fecha, datetime):
             raise ArchivoInvalidoException("La fecha del archivo no es válida.")
         if self.huella is not None:
@@ -98,6 +100,7 @@ class Imagen(Multimedia):
     alto: int | None = None
 
     MIMES_ADMITIDOS: ClassVar[frozenset[str]] = frozenset({"image/jpeg", "image/png"})
+    MAXIMO_BYTES: ClassVar[int] = MAXIMO_BYTES_IMAGEN
 
     def _validar_especifico(self) -> None:
         if self.tipo not in TIPOS_IMAGEN:
@@ -116,6 +119,7 @@ class Video(Multimedia):
     duracion_segundos: float
 
     MIMES_ADMITIDOS: ClassVar[frozenset[str]] = frozenset({"video/mp4", "video/webm"})
+    MAXIMO_BYTES: ClassVar[int] = MAXIMO_BYTES_VIDEO
 
     def comprobar_duracion(self) -> None:
         """Rechaza duraciones no positivas o superiores al máximo del contrato."""

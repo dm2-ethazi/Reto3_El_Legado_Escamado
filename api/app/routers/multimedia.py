@@ -44,7 +44,11 @@ _RESPUESTAS_SUBIDA: dict[int | str, dict[str, object]] = {
     404: {"model": RespuestaError, "description": "La ficha del personaje no existe."},
     413: {
         "model": RespuestaError,
-        "description": "El archivo supera MAXIMO_SUBIDA_BYTES (25 MiB por defecto).",
+        "description": (
+            "El archivo supera su límite: 25 MiB en imágenes "
+            "(MAXIMO_SUBIDA_BYTES) y 50 MiB en vídeos "
+            "(MAXIMO_SUBIDA_VIDEO_BYTES)."
+        ),
     },
     415: {
         "model": RespuestaError,

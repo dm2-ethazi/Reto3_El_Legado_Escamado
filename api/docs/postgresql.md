@@ -297,7 +297,7 @@ La subida de imágenes de R3-17 añade una tabla; el detalle del flujo está en
 | `personaje_id` | UUID | FK a `personajes` con `ON DELETE CASCADE` |
 | `tipo` | VARCHAR(10) | `perfil` (retrato vigente), `galeria` o `video` |
 | `mime` | VARCHAR(60) | MIME real detectado: `image/jpeg`, `image/png`, `video/mp4` o `video/webm` |
-| `bytes` | INTEGER | Positivo y como máximo 26 214 400 (25 MiB) |
+| `bytes` | INTEGER | Positivo; hasta 26 214 400 (25 MiB) en imágenes y 52 428 800 (50 MiB) en vídeos (migración 007) |
 | `ruta` | TEXT | Relativa y sin `..`; nombre generado por la API |
 | `ancho`, `alto` | INTEGER | Opcionales, positivos si existen; nulos en los vídeos |
 | `duracion_segundos` | NUMERIC(8, 3) | Duración real del vídeo, entre 0 y 60; nula en las imágenes |

@@ -64,8 +64,9 @@ fecha y el origen al escribir, así que el cliente no los puede falsear.
 ### `Multimedia`, `Imagen` y `Video` (`app/models/multimedia.py`)
 
 `Multimedia` valida lo común: UUID del personaje, ruta relativa sin `..` ni
-rutas absolutas, MIME real admitido, tamaño positivo y máximo de 25 MiB, y
-fecha. `Imagen` añade `tipo` (`perfil` o `galeria`) y dimensiones opcionales;
+rutas absolutas, MIME real admitido, tamaño positivo y máximo de 25 MiB en
+imágenes y 50 MiB en vídeos, y fecha. `Imagen` añade `tipo` (`perfil` o
+`galeria`) y dimensiones opcionales;
 solo admite `image/jpeg` e `image/png`. `Video` añade `duracion_segundos` y
 `comprobar_duracion()`: rechaza duraciones no positivas y cualquier valor
 superior a 60 segundos con `VideoDuracionException` (HTTP 422). Solo admite

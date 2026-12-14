@@ -27,7 +27,8 @@ huérfanas. Los vídeos comparten tabla con las imágenes y se distinguen por
 1. `ServicioMultimedia` comprueba que la ficha existe. Si no, lanza
    `PersonajeNoEncontradoException` (404) **antes** de tocar disco o base: así
    una ficha inexistente no deja archivos ni filas.
-2. Rechaza un archivo vacío (415) o mayor que `MAXIMO_SUBIDA_BYTES` (413).
+2. Rechaza un archivo vacío (415) o mayor que su límite: `MAXIMO_SUBIDA_BYTES`
+   (25 MiB) en imágenes y `MAXIMO_SUBIDA_VIDEO_BYTES` (50 MiB) en vídeos (413).
 3. `inspeccionar_imagen` lee la firma del archivo y devuelve el MIME real, las
    dimensiones y la extensión canónica.
 4. Escribe el contenido en `medios/<personaje>/<uuid>.<ext>` con `AlmacenLocal`.
@@ -122,7 +123,9 @@ ffmpeg:
 ## 5. Metadatos y almacenamiento
 
 La tabla `medios` (migración 005) guarda `personaje_id`, `tipo`, `mime`, `bytes`,
-`ruta`, `ancho`, `alto` y `creado_en`. Las restricciones están descritas en
+`ruta`, `ancho`, `alto` y `creado_en`. La migración 007 fija el tope de `bytes`
+según el tipo: 25 MiB en imágenes y 50 MiB en vídeos. Las restricciones están
+descritas en
 [postgresql.md](postgresql.md#8-tabla-de-medios-migración-005).
 
 Los archivos viven en `DIRECTORIO_ALMACENAMIENTO/medios/<personaje>/<uuid>.<ext>`.
@@ -145,7 +148,7 @@ tabla: informa de los archivos sin fila y de las filas sin archivo, y con
 | `400` | `DATOS_INVALIDOS` / `ARCHIVO_INVALIDO` | Archivo vacío |
 | `404` | `PERSONAJE_NO_ENCONTRADO` | La ficha de la subida o del listado no existe |
 | `404` | `MEDIO_NO_ENCONTRADO` | El UUID del medio no existe (incluido un retrato sustituido) |
-| `413` | `ARCHIVO_DEMASIADO_GRANDE` | Supera `MAXIMO_SUBIDA_BYTES` (25 MiB) |
+| `413` | `ARCHIVO_DEMASIADO_GRANDE` | Supera el límite: 25 MiB en imágenes o 50 MiB en vídeos |
 | `415` | `ARCHIVO_INVALIDO` | El contenido real no es JPG ni PNG |
 | `422` | `VIDEO_DURACION_EXCEDIDA` | El vídeo dura más de 60 segundos |
 | `422` | `ERROR_VALIDACION` | Falta el campo `archivo` o el UUID de la ruta no es válido |
@@ -161,7 +164,8 @@ Todos los errores usan el cuerpo homogéneo con `status`, `error`, `message` y
 | Variable | Uso |
 | --- | --- |
 | `DIRECTORIO_ALMACENAMIENTO` | Raíz de los archivos; los medios van a `medios/` |
-| `MAXIMO_SUBIDA_BYTES` | Tamaño máximo por archivo (25 MiB por defecto) |
+| `MAXIMO_SUBIDA_BYTES` | Tamaño máximo de una imagen (25 MiB por defecto) |
+| `MAXIMO_SUBIDA_VIDEO_BYTES` | Tamaño máximo de un vídeo (50 MiB por defecto) |
 | `URL_PUBLICA` | Host público con el que se construyen las `url` de las imágenes; vacío usa el de la petición |
 
 `python-multipart==0.0.20` es la dependencia que permite a FastAPI leer

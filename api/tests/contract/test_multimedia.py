@@ -245,6 +245,31 @@ def test_rechaza_un_archivo_demasiado_grande(
     assert respuesta.json()["error"] == "ARCHIVO_DEMASIADO_GRANDE"
 
 
+def test_rechaza_un_video_demasiado_grande(
+    cliente_con_personajes: TestClient,
+    repositorio_personajes: RepositorioPersonajesMemoria,
+    repositorio_multimedia: RepositorioMultimediaMemoria,
+    almacen_medios: AlmacenLocal,
+) -> None:
+    cliente_con_personajes.app.state.servicio_multimedia = ServicioMultimedia(
+        repositorio_personajes,
+        repositorio_multimedia,
+        almacen_medios,
+        maximo_video_bytes=16,
+    )
+
+    respuesta = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/videos",
+        webm_minimo(),
+        nombre="clip.webm",
+        tipo="video/webm",
+    )
+
+    assert respuesta.status_code == 413
+    assert respuesta.json()["error"] == "ARCHIVO_DEMASIADO_GRANDE"
+
+
 def test_una_ficha_inexistente_produce_404_y_no_deja_referencias(
     cliente_con_personajes: TestClient,
     repositorio_multimedia: RepositorioMultimediaMemoria,

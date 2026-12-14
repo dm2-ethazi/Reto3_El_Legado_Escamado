@@ -27,7 +27,10 @@ from tests.fixtures.videos import mp4_minimo, mp4_sin_duracion, webm_minimo
 
 
 def _servicio(
-    tmp_path: Path, *, maximo_bytes: int = 25 * 1024 * 1024
+    tmp_path: Path,
+    *,
+    maximo_bytes: int = 25 * 1024 * 1024,
+    maximo_video_bytes: int = 50 * 1024 * 1024,
 ) -> tuple[ServicioMultimedia, RepositorioMultimediaMemoria]:
     """Servicio con la ficha de ejemplo y un almacén temporal."""
     medios = RepositorioMultimediaMemoria()
@@ -36,6 +39,7 @@ def _servicio(
         medios,
         AlmacenLocal(tmp_path),
         maximo_bytes=maximo_bytes,
+        maximo_video_bytes=maximo_video_bytes,
     )
     return servicio, medios
 
@@ -105,12 +109,20 @@ def test_un_video_de_sesenta_y_un_segundos_no_publica_nada(tmp_path: Path) -> No
 
 
 def test_un_video_demasiado_grande_se_rechaza_antes_de_escribir(tmp_path: Path) -> None:
-    servicio, _ = _servicio(tmp_path, maximo_bytes=16)
+    servicio, _ = _servicio(tmp_path, maximo_video_bytes=16)
 
     with pytest.raises(ArchivoDemasiadoGrandeException):
         asyncio.run(servicio.subir_video(ID_PERSONAJE, webm_minimo()))
 
     assert list(tmp_path.iterdir()) == []
+
+
+def test_el_limite_de_imagen_no_limita_el_video(tmp_path: Path) -> None:
+    servicio, _ = _servicio(tmp_path, maximo_bytes=1)
+
+    video = asyncio.run(servicio.subir_video(ID_PERSONAJE, webm_minimo()))
+
+    assert video.bytes == len(webm_minimo())
 
 
 def test_una_ficha_inexistente_no_guarda_el_video(tmp_path: Path) -> None:
