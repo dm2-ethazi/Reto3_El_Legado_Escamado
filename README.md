@@ -38,6 +38,7 @@ La app nativa (`android/`, paquete `com.dm2.anuariomagico`) consume la API comú
 - Subida de imágenes a la API (retrato y galería) con un indicador de carga mientras se envía el archivo.
 - Borrado de imágenes de la API desde el menú de cada imagen.
 - Pantalla de conexión con la dirección de la API y el estado de salud.
+- Área táctil de 48 dp en los botones, como recomienda Android.
 
 Para compilar el APK de depuración:
 
