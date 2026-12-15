@@ -8,6 +8,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -33,6 +34,32 @@ abstract class BaseScreen : AppCompatActivity() {
 
         findViewById<View>(R.id.btnBack)?.setOnClickListener { finish() }
         conectarNav(navActivo)
+    }
+
+    private var dialogoSubida: AlertDialog? = null
+
+    /** Diálogo bloqueante con rueda mientras se sube una imagen a la API. */
+    protected fun mostrarSubiendo() {
+        ocultarSubiendo()
+        val vista = layoutInflater.inflate(R.layout.dialog_subiendo, null)
+        val dialogo = AlertDialog.Builder(this)
+            .setView(vista)
+            .setCancelable(false)
+            .create()
+        dialogo.show()
+        dialogo.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialogoSubida = dialogo
+    }
+
+    /** Cierra el diálogo de subida si sigue abierto. */
+    protected fun ocultarSubiendo() {
+        dialogoSubida?.dismiss()
+        dialogoSubida = null
+    }
+
+    override fun onDestroy() {
+        ocultarSubiendo()
+        super.onDestroy()
     }
 
     private fun conectarNav(navActivo: Int?) {

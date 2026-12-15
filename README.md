@@ -29,6 +29,23 @@ El proyecto plantea un anuario digital para consultar y gestionar fichas de pers
 | `README.md` | Presentación del proyecto |
 | `.gitignore` | Exclusiones del control de versiones |
 
+## Aplicación Android
+
+La app nativa (`android/`, paquete `com.dm2.anuariomagico`) consume la API común y ya incluye:
+
+- Listado de alumnado paginado por páginas de 20, con **Anterior**/**Siguiente**, búsqueda por nombre o alias y filtro por casa.
+- Ficha completa con sus datos y su galería multimedia en pestañas (imágenes, vídeos y lugares).
+- Subida de imágenes a la API (retrato y galería) con un indicador de carga mientras se envía el archivo.
+- Borrado de imágenes de la API desde el menú de cada imagen.
+- Pantalla de conexión con la dirección de la API y el estado de salud.
+
+Para compilar el APK de depuración:
+
+```bash
+cd android
+./gradlew assembleDebug
+```
+
 ## Metodología de trabajo
 
 El desarrollo del proyecto se organizará mediante:

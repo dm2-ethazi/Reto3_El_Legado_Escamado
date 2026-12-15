@@ -117,11 +117,13 @@ class AgregarActivity : BaseScreen() {
         val boton = findViewById<TextView>(R.id.guardarImagen)
         boton.isEnabled = false
         boton.setText(R.string.subida_en_curso)
+        mostrarSubiendo()
 
         Thread {
             val resultado = runCatching { ApiClient.subirImagen(this, id, uri, perfil = false) }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
+                ocultarSubiendo()
                 boton.isEnabled = true
                 boton.setText(R.string.agregar_save_image)
                 resultado.onSuccess {

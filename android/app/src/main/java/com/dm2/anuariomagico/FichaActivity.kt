@@ -242,12 +242,13 @@ class FichaActivity : BaseScreen() {
         }
 
         btnCamara.isEnabled = false
-        Toast.makeText(this, R.string.subida_en_curso, Toast.LENGTH_SHORT).show()
+        mostrarSubiendo()
 
         Thread {
             val resultado = runCatching { ApiClient.subirImagen(this, id, uri, perfil = true) }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
+                ocultarSubiendo()
                 btnCamara.isEnabled = true
                 resultado.onSuccess { imagen ->
                     imagenActual = imagen.url ?: imagenActual
