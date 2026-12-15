@@ -29,6 +29,18 @@ El proyecto plantea un anuario digital para consultar y gestionar fichas de pers
 | `README.md` | Presentación del proyecto |
 | `.gitignore` | Exclusiones del control de versiones |
 
+## Estado del backend
+
+La API de `api/` es la pieza común ya implementada: fichas de personajes, importación
+del catálogo, GPS, medios de imagen y vídeo, y complementos de magia en XML.
+
+- Todas las rutas funcionales van bajo `/api/v1`; la guía completa está en
+  [`api/docs/README.md`](api/docs/README.md).
+- Cada imagen admite 25 MiB (`MAXIMO_SUBIDA_BYTES`) y cada vídeo 50 MiB
+  (`MAXIMO_SUBIDA_VIDEO_BYTES`), con una duración máxima de 60 segundos.
+- Las imágenes y los vídeos se eliminan por su identificador con
+  `DELETE /api/v1/multimedia/{id}`.
+
 ## Metodología de trabajo
 
 El desarrollo del proyecto se organizará mediante:

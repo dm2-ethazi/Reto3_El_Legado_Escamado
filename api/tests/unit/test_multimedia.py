@@ -13,7 +13,8 @@ from app.core.exceptions import (
 )
 from app.models.multimedia import (
     DURACION_MAXIMA_SEGUNDOS,
-    MAXIMO_BYTES,
+    MAXIMO_BYTES_IMAGEN,
+    MAXIMO_BYTES_VIDEO,
     Imagen,
     Multimedia,
     Video,
@@ -75,7 +76,20 @@ def test_rechaza_ruta_con_salto_de_directorio() -> None:
 
 def test_rechaza_tamano_excesivo() -> None:
     with pytest.raises(ArchivoDemasiadoGrandeException):
-        _imagen(bytes=MAXIMO_BYTES + 1)
+        _imagen(bytes=MAXIMO_BYTES_IMAGEN + 1)
+
+
+def test_acepta_imagen_de_veinticinco_mebibytes() -> None:
+    assert _imagen(bytes=MAXIMO_BYTES_IMAGEN).bytes == MAXIMO_BYTES_IMAGEN
+
+
+def test_acepta_video_de_cincuenta_mebibytes() -> None:
+    assert _video(bytes=MAXIMO_BYTES_VIDEO).bytes == MAXIMO_BYTES_VIDEO
+
+
+def test_rechaza_video_por_encima_de_su_limite() -> None:
+    with pytest.raises(ArchivoDemasiadoGrandeException):
+        _video(bytes=MAXIMO_BYTES_VIDEO + 1)
 
 
 def test_rechaza_tamano_no_positivo() -> None:

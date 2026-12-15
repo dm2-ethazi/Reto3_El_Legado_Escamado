@@ -198,7 +198,9 @@ class ServicioImportacion:
         await self._almacen.guardar_lote(lote.id, documento)
         huella_xml = huella_texto(documento)
 
-        _, huella_binario = escribir_binario(artefactos.binario, documento, self._clave_hmac)
+        _, huella_binario = escribir_binario(
+            artefactos.binario, documento, self._clave_hmac, lote=lote.id, registros=len(leidos)
+        )
         ruta_binario = artefactos.binario.relative_to(self._directorio).as_posix()
 
         recuento = RecuentoLote(

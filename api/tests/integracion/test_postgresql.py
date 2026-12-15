@@ -143,8 +143,8 @@ def test_rechaza_ubicaciones_incompletas_o_invalidas(
 def test_distingue_compuesto_nulo_de_compuesto_parcial(conexion: psycopg.Connection) -> None:
     todo_nulo, parcial = conexion.execute(
         """
-        SELECT ROW(NULL, NULL, NULL)::tipo_ubicacion IS NULL,
-               ROW(NULL, 1, 'Sitio')::tipo_ubicacion IS NULL
+        SELECT ROW(NULL, NULL, NULL, NULL, NULL)::tipo_ubicacion IS NULL,
+               ROW(NULL, 1, 'Sitio', NULL, 'local')::tipo_ubicacion IS NULL
         """
     ).fetchone()
 

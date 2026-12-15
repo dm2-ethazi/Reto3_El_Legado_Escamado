@@ -152,10 +152,16 @@ existe.
 | Desplazamiento | Tamaño | Contenido |
 | --- | --- | --- |
 | 0 | 6 | `ANUBIN` |
-| 6 | 1 | versión del formato (`1`) |
-| 7 | 8 | longitud del cuerpo (big-endian) |
-| 15 | n | cuerpo: el XML del lote en UTF-8 |
-| 15 + n | 32 | HMAC-SHA256 de la cabecera y el cuerpo con `CLAVE_HMAC` |
+| 6 | 1 | versión del formato (`2`) |
+| 7 | 16 | UUID del lote |
+| 23 | 4 | número de fichas del lote (aceptados) |
+| 27 | 8 | longitud del cuerpo (big-endian) |
+| 35 | n | cuerpo: el XML del lote en UTF-8 |
+| 35 + n | 32 | HMAC-SHA256 de la cabecera y el cuerpo con `CLAVE_HMAC` |
+
+La versión 1 no llevaba el lote ni el recuento; se sigue leyendo, pero no sirve
+para recuperar un lote. La versión 2 los mete en la cabecera firmada: la
+recuperación los comprueba **antes** de deserializar el XML.
 
 Al escribirlo se relee y se verifica: un byte alterado, otra clave, una longitud
 incoherente, una versión desconocida o un cuerpo que no es UTF-8 se rechazan con
@@ -199,7 +205,38 @@ Todo ocurre en **una transacción**: las fichas, los alias, las páginas, las
 sincronizaciones y el cambio del lote a `completado`. Si cualquier escritura
 falla, no queda nada a medias y el servicio marca el lote como `fallido`.
 
-## 8. Artefactos en disco
+## 8. Recuperación de un lote (R3-25)
+
+`python -m app.importacion.recuperar <uuid-del-lote>` reanuda un lote `en_curso`
+sin volver a consultar PotterDB. Las comprobaciones van en este orden:
+
+1. **Firma, versión, lote y recuento** del binario. Un fichero de otro lote, un
+   recuento distinto o un byte alterado se rechazan antes de leer el XML.
+2. **XML firmado contra su copia en disco**: deben ser idénticos y su raíz debe
+   declarar el mismo lote y el mismo recuento que la cabecera firmada.
+3. **CSV técnico contra el XML**: mismo número de filas y mismas huellas por
+   `id`.
+4. **Páginas** desde `paginas/pagina-00N.json`, con su huella SHA-256 y su
+   recuento; los rechazos, desde `rechazos.csv`.
+5. `aceptados + rechazados` debe sumar los registros descargados. Si no cuadra,
+   el lote no se toca.
+
+Solo entonces se guarda el XML en BaseX (validado contra el XSD) y se aplica el
+`upsert` de PostgreSQL con el mismo `confirmar_lote` de la importación. Los dos
+pasos son idempotentes (`db:put` por ruta y `ON CONFLICT (fuente_id)`), así que
+reanudar dos veces deja las mismas fichas y no duplica ninguna. Un lote ya
+`completado` solo se verifica.
+
+`--solo-comprobar` no escribe nada: coteja por UUID las fichas del CSV con
+PostgreSQL y con BaseX, e informa de las que faltan, las que sobran y si el
+documento XML existe. Un lote manipulado devuelve código de salida `1`.
+
+```bash
+python -m app.importacion.recuperar 6f1c3a52-0d1e-4b7a-9f00-123456789abc
+python -m app.importacion.recuperar 6f1c3a52-0d1e-4b7a-9f00-123456789abc --solo-comprobar
+```
+
+## 9. Artefactos en disco
 
 ```text
 storage/importaciones/<uuid-del-lote>/
@@ -214,7 +251,7 @@ storage/importaciones/<uuid-del-lote>/
 Todos se escriben de forma **atómica** (`temporal` + `os.replace`), así que un
 corte a mitad de escritura no deja un fichero truncado.
 
-## 9. Pruebas
+## 10. Pruebas
 
 ```bash
 cd api
@@ -234,7 +271,7 @@ flujo completo con un fallo en cada paso. Las de integración usan PostgreSQL y
 BaseX reales: upsert, UUID estable, cambios locales conservados, lote fallido sin
 fichas, XSD y persistencia del documento XML.
 
-## 10. Verificación ejecutada
+## 11. Verificación ejecutada
 
 Ejecución real contra `https://api.potterdb.com/v1/characters` el **3 de
 diciembre de 2026**, con PostgreSQL 16 en `127.0.0.1:5433` y BaseX 13 en
@@ -270,11 +307,11 @@ La primera pasada falló con `UniqueViolation`: los slugs de las fichas locales
 slug ocupado por una ficha local también recibe sufijo, y se añadió una prueba
 que lo cubre.
 
-## 11. Fuera de alcance
+## 12. Fuera de alcance
 
 - Endpoint HTTP de importación: el lote se lanza por línea de órdenes, igual que
-  las migraciones. Los endpoints XML son de R3-20.
-- Subida de vídeo, coordinación transaccional PostgreSQL–BaseX y
-  `OPERACIONES_PENDIENTES`: R3-25.
+  las migraciones y la recuperación. Los endpoints XML son de R3-20.
+- Reconciliación automática al arrancar: la recuperación es una orden explícita
+  (`app.importacion.recuperar`); BaseX y PostgreSQL se cotejan bajo demanda.
 - `CONTROL_CAMPOS` se sustituye por la política de `COALESCE` descrita en el
   apartado 7: no hace falta registrar campo a campo qué tocó el usuario.

@@ -43,6 +43,8 @@ SELECT p.id,
        (p.ubicacion_muggle).latitud AS latitud,
        (p.ubicacion_muggle).longitud AS longitud,
        (p.ubicacion_muggle).nombre_lugar AS nombre_lugar,
+       (p.ubicacion_muggle).actualizada_en AS ubicacion_actualizada_en,
+       (p.ubicacion_muggle).origen AS ubicacion_origen,
        p.version,
        p.creado_en,
        p.actualizado_en,
@@ -121,7 +123,15 @@ def _desde_fila(fila: Mapping[str, Any]) -> Personaje:
     """Reconstruye la entidad a partir de una fila de PostgreSQL."""
     latitud = fila["latitud"]
     ubicacion = (
-        Ubicacion(latitud, fila["longitud"], fila["nombre_lugar"]) if latitud is not None else None
+        Ubicacion(
+            latitud,
+            fila["longitud"],
+            fila["nombre_lugar"],
+            fila["ubicacion_actualizada_en"],
+            fila["ubicacion_origen"],
+        )
+        if latitud is not None
+        else None
     )
     return Personaje(
         id=fila["id"],
@@ -151,10 +161,12 @@ def _parametros_ubicacion(ubicacion: Ubicacion | None) -> tuple[str, list[object
     if ubicacion is None:
         return "NULL::tipo_ubicacion", []
     ubicacion.validar()
-    return "ROW(%s, %s, %s)::tipo_ubicacion", [
+    return "ROW(%s, %s, %s, %s, %s)::tipo_ubicacion", [
         ubicacion.latitud,
         ubicacion.longitud,
         ubicacion.nombre_lugar,
+        ubicacion.actualizada_en,
+        ubicacion.origen,
     ]
 
 

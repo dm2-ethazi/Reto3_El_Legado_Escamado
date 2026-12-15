@@ -245,3 +245,10 @@ envuelva en un repositorio y R3-20 lo integre en la ficha combinada. Tampoco se
 implementa aquí la tabla `OPERACIONES_PENDIENTES` ni los reintentos coordinados
 de R3-25: la escritura valida y guarda en una sola consulta, pero la atomicidad
 distribuida entre PostgreSQL y BaseX no existe por diseño.
+
+R3-20 publica el CRUD en `/api/v1/personajes/{id}/magia` (GET, PUT, PATCH y
+DELETE). Las dos escrituras comprueban el estado dentro de la propia consulta:
+`db:exists` antes de crear y la comparación de `@revision` antes de modificar,
+en el mismo XQuery que valida y guarda. Un choque devuelve `409` y no deja el
+documento a medias. Si el documento no existe al modificar, se responde
+`COMPLEMENTO_XML_NO_ENCONTRADO`.

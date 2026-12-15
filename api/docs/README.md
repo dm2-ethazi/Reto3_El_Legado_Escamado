@@ -4,8 +4,9 @@ API REST del Reto 03, equipo **El Legado Escamado** (Iván Alonso, Kenneth Álva
 Henri Tejada). Es el núcleo común que consumen la aplicación de escritorio
 (JavaFX), la móvil (Android) y el escenario 3D (Unity).
 
-- **Estado:** versión 0.1.0, CRUD de personajes, importación de PotterDB y
-  medios de imagen completos; vídeo y complementos XML pendientes (ver
+- **Estado:** versión 0.1.0; CRUD de personajes, importación de PotterDB,
+  medios de imagen y vídeo, y magia en XML implementados. Falta el merge de
+  R3-15, R3-20 y R3-25 y el contrato HTTP completo (ver
   [estado](#8-estado-del-proyecto)).
 - **Integración continua:** `.github/workflows/ci-backend.yml` (Ruff, pytest con
   cobertura mínima del 80 % y arranque de la API).
@@ -87,11 +88,17 @@ estén sanos antes de arrancar). Los datos viven en los volúmenes
 | PATCH | `/api/v1/personajes/{id}` | Cambio solo de los campos enviados |
 | PUT | `/api/v1/personajes/{id}/ubicacion` | Reemplaza el GPS; un cuerpo `null` lo elimina |
 | DELETE | `/api/v1/personajes/{id}` | Baja; `204` sin cuerpo |
+| GET | `/api/v1/personajes/{id}/magia` | Complemento XML: patronus, varitas, historia y revisión |
+| PUT | `/api/v1/personajes/{id}/magia` | Crea (`201`) o reemplaza (`200`) el complemento |
+| PATCH | `/api/v1/personajes/{id}/magia` | Cambia solo los campos enviados |
+| DELETE | `/api/v1/personajes/{id}/magia` | Borra el complemento; `204` e idempotente |
 | GET | `/api/v1/personajes/{id}/multimedia` | Retrato vigente y galería de la ficha |
 | POST | `/api/v1/personajes/{id}/multimedia/perfil` | Sube o reemplaza el retrato (`multipart`) |
 | POST | `/api/v1/personajes/{id}/multimedia/imagenes` | Añade una imagen a la galería (`multipart`) |
+| POST | `/api/v1/personajes/{id}/multimedia/videos` | Añade un vídeo de 60 s como máximo (`multipart`) |
 | GET | `/api/v1/multimedia/{id}` | Metadatos del medio |
 | GET | `/api/v1/multimedia/{id}/contenido` | Descarga el archivo con su MIME real |
+| DELETE | `/api/v1/multimedia/{id}` | Elimina una imagen o un vídeo; `204` sin cuerpo |
 
 ### Filtros del listado
 
@@ -135,12 +142,18 @@ curl -F "archivo=@retrato.png" \
 - El **MIME se detecta leyendo el archivo** (firma PNG o cabecera JPEG), no el
   `Content-Type` del multipart: un JPEG enviado como `foto.png` se guarda como
   `image/jpeg` y se descarga con ese tipo (A-08).
-- Solo se admiten `image/jpeg` e `image/png` hasta `MAXIMO_SUBIDA_BYTES`
-  (25 MiB). Otro contenido devuelve `415`; un archivo mayor, `413`.
+- Solo se admiten `image/jpeg` e `image/png` en imágenes, y `video/mp4` y
+  `video/webm` en vídeos. Otro contenido devuelve `415`.
+- El tope se mide por tipo: `MAXIMO_SUBIDA_BYTES` (25 MiB) en imágenes y
+  `MAXIMO_SUBIDA_VIDEO_BYTES` (50 MiB) en vídeos. Un archivo mayor devuelve
+  `413`, y un vídeo de más de 60 s, `422 VIDEO_DURACION_EXCEDIDA`.
 - El nombre lo genera la API (`medios/<personaje>/<uuid>.<ext>`); el nombre
   original del cliente nunca toca el disco.
 - Subir un perfil nuevo sustituye al anterior en la misma transacción y después
   borra su archivo: el UUID antiguo pasa a responder `404`.
+- `DELETE /api/v1/multimedia/{id}` borra una imagen (retrato o galería) o un
+  vídeo: quita la fila en PostgreSQL y después el archivo. Si el UUID no existe,
+  incluido un medio ya borrado, devuelve `404 MEDIO_NO_ENCONTRADO`.
 - Una ficha inexistente devuelve `404 PERSONAJE_NO_ENCONTRADO` antes de escribir
   nada, así que no quedan filas ni archivos.
 - Cada imagen trae `url`, la dirección completa de descarga: un `GET` a esa
@@ -184,7 +197,7 @@ su `X-Request-ID` en la cabecera:
 | Código | Cuándo |
 | --- | --- |
 | `400` | Cuerpo o cabecera mal formados (`DATOS_INVALIDOS`, `PETICION_INVALIDA`) |
-| `404` | La ficha no existe |
+| `404` | La ficha o el medio no existen |
 | `409` | Conflicto de versión o de unicidad (`CONFLICTO_DATOS`) |
 | `422` | Validación de Pydantic o del dominio |
 | `502` | Fallo de un servicio externo (reservado para PotterDB) |
@@ -238,7 +251,7 @@ api/
 
 ### PostgreSQL
 
-Cinco migraciones idempotentes, aplicadas por `python -m app.db.migrador` (o por
+Siete migraciones idempotentes, aplicadas por `python -m app.db.migrador` (o por
 el servicio `migraciones` de Compose) y registradas en `migraciones_aplicadas`:
 
 | Versión | Fichero | Contenido |
@@ -248,6 +261,8 @@ el servicio `migraciones` de Compose) y registradas en `migraciones_aplicadas`:
 | 003 | `003_alias_busqueda_sin_tildes.sql` | Extensión `unaccent` y tabla `alias_personajes` |
 | 004 | `004_importacion_lotes.sql` | `lotes`, `lote_paginas` y `sincronizaciones` de la importación (R3-15) |
 | 005 | `005_multimedia.sql` | `medios` con un único retrato vigente por ficha (R3-17) |
+| 006 | `006_medios_gps_recuperacion.sql` | GPS con fecha y origen, vídeos con duración y huella en `medios` (R3-25) |
+| 007 | `007_medios_limite_video.sql` | Tope de tamaño por tipo: 25 MiB en imágenes y 50 MiB en vídeos |
 
 La suma de control se calcula sobre el contenido con saltos de línea LF, de modo
 que el mismo fichero produce la misma huella en un clon Windows (CRLF) y en
@@ -263,6 +278,40 @@ XML en la base `anuario`, validados contra `xsd/` antes de escribirlos. La ficha
 los consulta con el mismo UUID y devuelve `magia: null` si no existe el
 documento. La API no cae si BaseX está vacía; el detalle simplemente no trae
 complemento. Ver [basex.md](basex.md).
+
+### Magia por HTTP (R3-20)
+
+El complemento tiene su propio CRUD bajo `/personajes/{id}/magia`: `GET` para
+leerlo, `PUT` para crearlo o reemplazarlo, `PATCH` para cambiar solo los campos
+enviados y `DELETE` para borrarlo. Antes de escribir se comprueba que la ficha
+existe en PostgreSQL, así que una ficha inexistente devuelve
+`PERSONAJE_NO_ENCONTRADO` y una ficha sin documento devuelve
+`COMPLEMENTO_XML_NO_ENCONTRADO`.
+
+```bash
+# Crear el complemento de una ficha (201, revisión 1)
+curl -X PUT http://127.0.0.1:8000/api/v1/personajes/<uuid>/magia \
+  -H 'Content-Type: application/json' \
+  -d '{"patronus":"Ciervo","varitas":["Acebo y pluma de fénix"],"historia":"Hijo de Lily y James Potter."}'
+
+# Cambiar solo las varitas, con la revisión leída (ETag del GET)
+curl -X PATCH http://127.0.0.1:8000/api/v1/personajes/<uuid>/magia \
+  -H 'Content-Type: application/json' -H 'If-Match: "1"' \
+  -d '{"varitas":["Espino y fibra de unicornio"]}'
+```
+
+Reglas del bloque:
+
+- `patronus` (1–100 caracteres) e `historia` (1–10000) son obligatorios; el
+  XSD no admite dejarlos vacíos, así que un `null` explícito devuelve `400`.
+- `varitas` es una lista de 0 a n elementos, cada uno de 1 a 300 caracteres.
+  `"varitas": []` borra la lista pero conserva el contenedor `<varitas/>`.
+- Un campo omitido en `PATCH` conserva su valor: editar el `patronus` no toca
+  las varitas ni la historia.
+- El `ETag` de estas rutas es la **revisión XML**, no la versión de la ficha.
+  `If-Match` con una revisión antigua devuelve `409` y no escribe nada.
+- `DELETE` es idempotente: repetirlo devuelve `204` y nunca borra la ficha, sus
+  medios ni su ubicación.
 
 ### PotterDB
 
@@ -308,7 +357,8 @@ OpenAPI.
 | `BASEX_USUARIO` / `BASEX_CONTRASENA` / `BASEX_TIMEOUT` / `BASEX_REINTENTOS` | `admin` / `admin` / `3` / `3` | Acceso y reintentos |
 | `POTTERDB_URL` / `POTTERDB_TIMEOUT` / `POTTERDB_REINTENTOS` | API pública / `10` / `3` | Importación (R3-15) |
 | `DIRECTORIO_ALMACENAMIENTO` | `storage` | Ficheros subidos (`medios/<personaje>/…`) |
-| `MAXIMO_SUBIDA_BYTES` | `26214400` | 25 MiB por archivo |
+| `MAXIMO_SUBIDA_BYTES` | `26214400` | 25 MiB por imagen |
+| `MAXIMO_SUBIDA_VIDEO_BYTES` | `52428800` | 50 MiB por vídeo |
 | `CLAVE_HMAC` | vacía | Firma de los lotes binarios (obligatoria al importar) |
 
 ## 7. Pruebas y calidad
@@ -316,7 +366,7 @@ OpenAPI.
 ```bash
 cd api
 
-.venv/Scripts/python.exe -m pytest                        # 272 pruebas con PostgreSQL y BaseX levantados
+.venv/Scripts/python.exe -m pytest                        # 330 pruebas con PostgreSQL y BaseX levantados
 .venv/Scripts/python.exe -m pytest -m "not integracion"    # lo que valida el hook de pre-push
 .venv/Scripts/python.exe -m pytest --cov=app --cov-fail-under=80
 .venv/Scripts/ruff.exe check .
@@ -349,9 +399,9 @@ psycopg no admite el `ProactorEventLoop`.
 | R3-12 | CRUD, filtros, alias y paginación | Fusionado en `api` (PR #36) |
 | R3-14 | Contrato HTTP completo y ampliación de CI/CD | Pendiente |
 | R3-15 | Importación PotterDB, CSV, BaseX, binario y PostgreSQL | Implementado en `feature/importacion-potterdb-api` |
-| R3-17 | Subida y lectura inicial de medios | Implementado en `feature/multimedia-api` |
-| R3-20 | Endpoints XML y verificación de la ficha combinada | Pendiente |
-| R3-25 | Validación de medios y GPS, y recuperación de lotes | Pendiente |
+| R3-17 | Subida y lectura inicial de medios | Implementado y mergeado en `api` (PR #44) |
+| R3-25 | Validar medios y GPS, recuperar un lote | Implementado en `feature/medios-gps-recuperacion-api` |
+| R3-20 | Endpoints XML y verificación de la ficha combinada | Implementado en `feature/magia-crud-api` |
 
 ## 9. Verificación ejecutada
 

@@ -24,6 +24,7 @@ from tests.fixtures.repositorios import (
     RepositorioMultimediaMemoria,
     RepositorioPersonajesMemoria,
 )
+from tests.fixtures.videos import mp4_minimo, webm_minimo
 
 
 def _subir(
@@ -244,6 +245,31 @@ def test_rechaza_un_archivo_demasiado_grande(
     assert respuesta.json()["error"] == "ARCHIVO_DEMASIADO_GRANDE"
 
 
+def test_rechaza_un_video_demasiado_grande(
+    cliente_con_personajes: TestClient,
+    repositorio_personajes: RepositorioPersonajesMemoria,
+    repositorio_multimedia: RepositorioMultimediaMemoria,
+    almacen_medios: AlmacenLocal,
+) -> None:
+    cliente_con_personajes.app.state.servicio_multimedia = ServicioMultimedia(
+        repositorio_personajes,
+        repositorio_multimedia,
+        almacen_medios,
+        maximo_video_bytes=16,
+    )
+
+    respuesta = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/videos",
+        webm_minimo(),
+        nombre="clip.webm",
+        tipo="video/webm",
+    )
+
+    assert respuesta.status_code == 413
+    assert respuesta.json()["error"] == "ARCHIVO_DEMASIADO_GRANDE"
+
+
 def test_una_ficha_inexistente_produce_404_y_no_deja_referencias(
     cliente_con_personajes: TestClient,
     repositorio_multimedia: RepositorioMultimediaMemoria,
@@ -297,6 +323,10 @@ def test_openapi_publica_las_rutas_de_medios(cliente_con_personajes: TestClient)
     assert "/api/v1/personajes/{identificador}/multimedia/imagenes" in rutas
     assert "/api/v1/personajes/{identificador}/multimedia" in rutas
     assert "/api/v1/multimedia/{identificador}" in rutas
+    eliminar = rutas["/api/v1/multimedia/{identificador}"]["delete"]
+    assert eliminar["tags"] == ["Multimedia"]
+    assert eliminar["responses"]["204"]["description"] == "Medio eliminado."
+    assert "404" in eliminar["responses"]
 
     formulario = perfil["requestBody"]["content"]["multipart/form-data"]
     referencia = formulario["schema"]["$ref"].rsplit("/", 1)[-1]
@@ -307,3 +337,159 @@ def test_openapi_publica_las_rutas_de_medios(cliente_con_personajes: TestClient)
     assert {"404", "413", "415"} <= set(perfil["responses"])
     assert {"404", "422"} <= set(descarga["responses"])
     assert "image/png" in descarga["responses"]["200"]["content"]
+    assert "/api/v1/personajes/{identificador}/multimedia/videos" in rutas
+    assert (
+        "422" in rutas["/api/v1/personajes/{identificador}/multimedia/videos"]["post"]["responses"]
+    )
+
+
+def test_subir_un_video_devuelve_duracion_y_url(
+    cliente_con_personajes: TestClient,
+) -> None:
+    respuesta = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/videos",
+        mp4_minimo(duracion_segundos=12),
+        nombre="clip.mp4",
+        tipo="video/mp4",
+    )
+
+    assert respuesta.status_code == 201
+    cuerpo = respuesta.json()
+    assert cuerpo["tipo"] == "video"
+    assert cuerpo["mime"] == "video/mp4"
+    assert cuerpo["duracion_segundos"] == 12
+    assert respuesta.headers["Location"] == f"/api/v1/multimedia/{cuerpo['id']}"
+    assert cuerpo["url"] == f"http://testserver/api/v1/multimedia/{cuerpo['id']}/contenido"
+
+    metadatos = cliente_con_personajes.get(f"/api/v1/multimedia/{cuerpo['id']}")
+    descarga = cliente_con_personajes.get(cuerpo["url"])
+
+    assert metadatos.status_code == 200
+    assert metadatos.json()["duracion_segundos"] == 12
+    assert descarga.status_code == 200
+    assert descarga.headers["Content-Type"] == "video/mp4"
+    assert descarga.content == mp4_minimo(duracion_segundos=12)
+
+
+def test_un_video_de_sesenta_y_un_segundos_devuelve_422_sin_publicarlo(
+    cliente_con_personajes: TestClient,
+) -> None:
+    respuesta = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/videos",
+        mp4_minimo(duracion_segundos=61),
+        nombre="largo.mp4",
+        tipo="video/mp4",
+    )
+    coleccion = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}/multimedia").json()
+    detalle = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}").json()
+
+    assert respuesta.status_code == 422
+    assert respuesta.json()["error"] == "VIDEO_DURACION_EXCEDIDA"
+    assert coleccion["videos"] == []
+    assert detalle["multimedia"]["videos"] == []
+
+
+def test_un_archivo_que_no_es_video_devuelve_415(
+    cliente_con_personajes: TestClient,
+) -> None:
+    respuesta = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/videos",
+        b"no soy un video",
+        nombre="falso.mp4",
+        tipo="video/mp4",
+    )
+
+    assert respuesta.status_code == 415
+    assert respuesta.json()["error"] == "ARCHIVO_INVALIDO"
+
+
+def test_borrar_una_imagen_elimina_metadatos_archivo_y_referencia(
+    cliente_con_personajes: TestClient,
+    almacen_medios: AlmacenLocal,
+) -> None:
+    creada = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/imagenes",
+        png_minimo(),
+    ).json()
+
+    respuesta = cliente_con_personajes.delete(f"/api/v1/multimedia/{creada['id']}")
+
+    assert respuesta.status_code == 204
+    assert respuesta.content == b""
+    assert cliente_con_personajes.get(f"/api/v1/multimedia/{creada['id']}").status_code == 404
+    assert cliente_con_personajes.get(creada["url"]).status_code == 404
+    coleccion = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}/multimedia").json()
+    assert coleccion["imagenes"] == []
+    assert asyncio.run(almacen_medios.rutas()) == []
+
+
+def test_borrar_un_video_elimina_metadatos_archivo_y_referencia(
+    cliente_con_personajes: TestClient,
+    almacen_medios: AlmacenLocal,
+) -> None:
+    creado = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/videos",
+        mp4_minimo(duracion_segundos=5),
+        nombre="clip.mp4",
+        tipo="video/mp4",
+    ).json()
+
+    respuesta = cliente_con_personajes.delete(f"/api/v1/multimedia/{creado['id']}")
+
+    assert respuesta.status_code == 204
+    assert cliente_con_personajes.get(f"/api/v1/multimedia/{creado['id']}").status_code == 404
+    assert cliente_con_personajes.get(creado["url"]).status_code == 404
+    coleccion = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}/multimedia").json()
+    assert coleccion["videos"] == []
+    assert asyncio.run(almacen_medios.rutas()) == []
+
+
+def test_borrar_el_retrato_devuelve_la_imagen_del_catalogo(
+    cliente_con_personajes: TestClient,
+) -> None:
+    retrato = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/perfil",
+        png_minimo(),
+    ).json()
+
+    baja = cliente_con_personajes.delete(f"/api/v1/multimedia/{retrato['id']}")
+    listado = cliente_con_personajes.get("/api/v1/personajes").json()["items"][0]
+    detalle = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}").json()
+
+    assert baja.status_code == 204
+    assert listado["imagen_url"] == "https://potterdb.example/harry.png"
+    assert detalle["imagen_url"] == "https://potterdb.example/harry.png"
+    assert detalle["multimedia"]["imagenes"] == []
+
+
+def test_borrar_un_medio_inexistente_devuelve_404(cliente_con_personajes: TestClient) -> None:
+    respuesta = cliente_con_personajes.delete(f"/api/v1/multimedia/{uuid4()}")
+
+    assert respuesta.status_code == 404
+    assert respuesta.json()["error"] == "MEDIO_NO_ENCONTRADO"
+
+
+def test_el_video_aparece_en_la_coleccion_y_en_el_detalle(
+    cliente_con_personajes: TestClient,
+) -> None:
+    creado = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/videos",
+        webm_minimo(duracion_segundos=4),
+        nombre="escena.webm",
+        tipo="video/webm",
+    ).json()
+
+    coleccion = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}/multimedia").json()
+    detalle = cliente_con_personajes.get(f"/api/v1/personajes/{ID_PERSONAJE}").json()
+
+    assert [video["id"] for video in coleccion["videos"]] == [creado["id"]]
+    assert coleccion["videos"][0]["mime"] == "video/webm"
+    assert [video["id"] for video in detalle["multimedia"]["videos"]] == [creado["id"]]
+    assert detalle["multimedia"]["imagenes"] == []

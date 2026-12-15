@@ -42,10 +42,17 @@ SEGUNDOS_ENTRE_REINTENTOS = 0.1
 
 _IMPORTAR_VALIDACION = 'import module namespace validate = "http://basex.org/modules/validate"; '
 
+# Prefijo de los errores propios que el adaptador traduce a excepciones del dominio.
+_NAMESPACIO_ERRORES = 'declare namespace anuario = "urn:anuario:errores"; '
+
 _CONSULTA_EXISTE_BASE = "declare variable $bd external; db:exists($bd)"
 
 _CONSULTA_EXISTE_DOCUMENTO = (
     'declare variable $bd external; declare variable $id external; db:exists($bd, $id || ".xml")'
+)
+
+_CONSULTA_EXISTE_RUTA = (
+    "declare variable $bd external; declare variable $ruta external; db:exists($bd, $ruta)"
 )
 
 _CONSULTA_OBTENER = (
@@ -83,7 +90,9 @@ def _consulta_actualizacion(clausulas: list[str]) -> str:
     """Compone el XQuery Update con las cláusulas fijas de cada campo cambiado.
 
     Las cláusulas son constantes del código; los valores viajan siempre como
-    variables externas.
+    variables externas. La revisión se compara y se escribe en la misma
+    consulta, así que dos clientes no pueden sobrescribirse entre la lectura y
+    la escritura.
     """
     modificaciones = [
         "replace value of node $c/personaje/@revision with xs:integer($revision)",
@@ -92,21 +101,43 @@ def _consulta_actualizacion(clausulas: list[str]) -> str:
     ]
     return (
         _IMPORTAR_VALIDACION
+        + _NAMESPACIO_ERRORES
         + "declare variable $bd external; "
         + "declare variable $id external; "
         + "declare variable $esquema external; "
         + "declare variable $revision external; "
         + "declare variable $operacion external; "
+        + "declare variable $revision_esperada external; "
         + "declare variable $patronus external; "
         + "declare variable $varitas external; "
         + "declare variable $historia external; "
         + 'let $documento := db:get($bd, $id || ".xml") '
+        + "return if (empty($documento)) "
+        + "then error(xs:QName('anuario:sin-documento'), 'COMPLEMENTO_INEXISTENTE') "
+        + "else if (xs:integer($documento/personaje/@revision) ne xs:integer($revision_esperada)) "
+        + "then error(xs:QName('anuario:revision'), 'COMPLEMENTO_REVISION_DESACTUALIZADA') "
+        + "else ( "
         + "let $nuevo := copy $c := $documento modify ("
         + ", ".join(modificaciones)
         + ") return $c "
         + "let $validado := validate:xsd($nuevo, parse-xml($esquema)) "
-        + 'return db:put($bd, $nuevo, $id || ".xml")'
+        + 'return db:put($bd, $nuevo, $id || ".xml") )'
     )
+
+
+_CONSULTA_CREAR = (
+    _IMPORTAR_VALIDACION
+    + _NAMESPACIO_ERRORES
+    + "declare variable $bd external; "
+    + "declare variable $ruta external; "
+    + "declare variable $doc external; "
+    + "declare variable $esquema external; "
+    + "if (db:exists($bd, $ruta)) "
+    + "then error(xs:QName('anuario:duplicado'), 'COMPLEMENTO_DUPLICADO') "
+    + "else ( let $nuevo := parse-xml($doc) "
+    + "let $validado := validate:xsd($nuevo, parse-xml($esquema)) "
+    + "return db:put($bd, $nuevo, $ruta) )"
+)
 
 
 def _diagnostico(texto: str) -> str:
@@ -191,6 +222,16 @@ class AdaptadorBaseX:
             raise DocumentoXMLInvalidoException(
                 "El documento XML no cumple el esquema XSD: " + _diagnostico(detalle)
             )
+        if "COMPLEMENTO_REVISION_DESACTUALIZADA" in detalle:
+            raise ConflictoDatosException(
+                "El complemento ha cambiado desde la revisión indicada en If-Match."
+            )
+        if "COMPLEMENTO_DUPLICADO" in detalle:
+            raise ConflictoDatosException("Ya existe un complemento XML para ese personaje.")
+        if "COMPLEMENTO_INEXISTENTE" in detalle:
+            raise ComplementoXMLNoEncontradoException(
+                "El complemento XML del personaje ya no existe."
+            )
         if respuesta.status_code == httpx.codes.UNAUTHORIZED:
             raise ServicioNoDisponibleException("BaseX rechazó las credenciales configuradas.")
         logger.warning("BaseX respondió HTTP %s: %s", respuesta.status_code, detalle[:300])
@@ -234,6 +275,13 @@ class AdaptadorBaseX:
         )
         return respuesta.strip() == "true"
 
+    async def existe_ruta(self, ruta: str) -> bool:
+        """Comprueba si existe un documento en una ruta concreta de la base."""
+        respuesta = await self._consultar(
+            _CONSULTA_EXISTE_RUTA, {"bd": self._bd, "ruta": ruta}, contexto=False
+        )
+        return respuesta.strip() == "true"
+
     async def obtener(self, identificador: UUID | str) -> ComplementoXML:
         """Devuelve el complemento del personaje consultado por UUID."""
         documento = str(UUID(str(identificador)))
@@ -265,9 +313,15 @@ class AdaptadorBaseX:
             revision=1,
             operacion=UUID(str(operacion)) if operacion is not None else uuid4(),
         )
-        if await self.existe(complemento.id):
-            raise ConflictoDatosException("Ya existe un complemento XML para ese personaje.")
-        await self._guardar(complemento)
+        await self._consultar(
+            _CONSULTA_CREAR,
+            {
+                "bd": self._bd,
+                "ruta": f"{complemento.id}.xml",
+                "doc": complemento.a_xml(),
+                "esquema": self._esquema,
+            },
+        )
         return complemento
 
     async def actualizar(
@@ -285,10 +339,6 @@ class AdaptadorBaseX:
             )
 
         actual = await self.obtener(identificador)
-        if revision_esperada is not None and revision_esperada != actual.revision:
-            raise ConflictoDatosException(
-                f"La revisión esperada era {revision_esperada} y la actual es {actual.revision}."
-            )
 
         nuevo = ComplementoXML(
             id=actual.id,
@@ -315,6 +365,9 @@ class AdaptadorBaseX:
                 "esquema": self._esquema,
                 "revision": str(nuevo.revision),
                 "operacion": str(nuevo.operacion),
+                "revision_esperada": str(
+                    actual.revision if revision_esperada is None else revision_esperada
+                ),
                 "patronus": nuevo.patronus,
                 "varitas": serializar_varitas(nuevo.varitas),
                 "historia": nuevo.historia,
@@ -359,17 +412,5 @@ class AdaptadorBaseX:
                 "ruta": ruta,
                 "doc": documento,
                 "esquema": self._esquema if esquema is None else esquema,
-            },
-        )
-
-    async def _guardar(self, complemento: ComplementoXML) -> None:
-        """Valida y guarda el documento completo en la misma consulta."""
-        await self._consultar(
-            _CONSULTA_GUARDAR,
-            {
-                "bd": self._bd,
-                "ruta": f"{complemento.id}.xml",
-                "doc": complemento.a_xml(),
-                "esquema": self._esquema,
             },
         )

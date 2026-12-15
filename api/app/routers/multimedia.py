@@ -1,11 +1,15 @@
-"""Endpoints multipart y de lectura inicial de los medios (R3-17).
+"""Endpoints multipart y de lectura de los medios (R3-17 y R3-25).
 
 El retrato y la galería son operaciones distintas: `POST .../multimedia/perfil`
 sustituye el retrato vigente de la ficha y `POST .../multimedia/imagenes` añade
-una imagen adicional sin tocar las existentes. La lectura se resuelve por UUID
-del medio: `GET /multimedia/{id}` devuelve los metadatos y
-`GET /multimedia/{id}/contenido` entrega los bytes con el MIME real detectado al
-subirlos.
+una imagen adicional sin tocar las existentes. R3-25 añade
+`POST .../multimedia/videos`, que valida el MIME y la duración reales (60 s como
+máximo) y registra el vídeo en la galería de la ficha.
+
+La lectura se resuelve por UUID del medio: `GET /multimedia/{id}` devuelve los
+metadatos y `GET /multimedia/{id}/contenido` entrega los bytes con el MIME real
+detectado al subirlos. `DELETE /multimedia/{id}` borra la imagen o el vídeo
+con ese UUID y retira su archivo.
 
 Todas las subidas esperan un único campo multipart llamado `archivo`; el
 `Content-Type` que envíe el cliente se ignora a propósito. La ficha inexistente
@@ -21,8 +25,14 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, File, Request, Response, UploadFile, status
 
 from app.core.urls import url_base
+from app.models.multimedia import Imagen
 from app.schemas.error import RespuestaError
-from app.schemas.multimedia import ImagenEsquema, MultimediaEsquema
+from app.schemas.multimedia import (
+    ImagenEsquema,
+    MultimediaEsquema,
+    VideoEsquema,
+    esquema_de_medio,
+)
 from app.services.multimedia import ServicioMultimedia
 
 router = APIRouter(tags=["Multimedia"])
@@ -35,11 +45,19 @@ _RESPUESTAS_SUBIDA: dict[int | str, dict[str, object]] = {
     404: {"model": RespuestaError, "description": "La ficha del personaje no existe."},
     413: {
         "model": RespuestaError,
-        "description": "El archivo supera MAXIMO_SUBIDA_BYTES (25 MiB por defecto).",
+        "description": (
+            "El archivo supera su límite: 25 MiB en imágenes "
+            "(MAXIMO_SUBIDA_BYTES) y 50 MiB en vídeos "
+            "(MAXIMO_SUBIDA_VIDEO_BYTES)."
+        ),
     },
     415: {
         "model": RespuestaError,
-        "description": "El contenido real no es una imagen JPG o PNG.",
+        "description": "El contenido real no es una imagen JPG o PNG, ni un vídeo MP4 o WebM.",
+    },
+    422: {
+        "model": RespuestaError,
+        "description": "El vídeo supera la duración máxima de 60 segundos.",
     },
     503: {"model": RespuestaError, "description": "PostgreSQL no está disponible."},
 }
@@ -61,10 +79,10 @@ def obtener_servicio_multimedia(peticion: Request) -> ServicioMultimedia:
     response_model=MultimediaEsquema,
     summary="Consultar los medios de una ficha",
     description=(
-        "Devuelve las imágenes de la ficha: el retrato vigente (`tipo: perfil`, "
-        "como mucho uno) y las imágenes adicionales de la galería (`tipo: "
-        "galeria`). Cada imagen trae `url`, la dirección absoluta para "
-        "descargarla y mostrarla. La colección de vídeos queda vacía hasta R3-25."
+        "Devuelve los medios de la ficha: el retrato vigente (`tipo: perfil`, "
+        "como mucho uno), las imágenes adicionales de la galería (`tipo: "
+        "galeria`) y los vídeos con su duración real. Cada medio trae `url`, la "
+        "dirección absoluta para descargarlo y mostrarlo."
     ),
     responses=_RESPUESTAS_LECTURA,
 )
@@ -73,11 +91,20 @@ async def listar_multimedia(
     peticion: Request,
     servicio: Annotated[ServicioMultimedia, Depends(obtener_servicio_multimedia)],
 ) -> MultimediaEsquema:
-    """Lista los medios de la ficha indicada."""
-    imagenes = await servicio.listar(identificador)
+    """Lista los medios de la ficha indicada, separando imágenes y vídeos."""
+    medios = await servicio.listar(identificador)
     base = url_base(peticion)
     return MultimediaEsquema(
-        imagenes=[ImagenEsquema.desde_dominio(imagen, base=base) for imagen in imagenes]
+        imagenes=[
+            ImagenEsquema.desde_dominio(medio, base=base)
+            for medio in medios
+            if isinstance(medio, Imagen)
+        ],
+        videos=[
+            VideoEsquema.desde_dominio(medio, base=base)
+            for medio in medios
+            if not isinstance(medio, Imagen)
+        ],
     )
 
 
@@ -134,14 +161,41 @@ async def subir_imagen_galeria(
     return ImagenEsquema.desde_dominio(imagen, base=url_base(peticion))
 
 
+@router.post(
+    "/personajes/{identificador}/multimedia/videos",
+    response_model=VideoEsquema,
+    status_code=status.HTTP_201_CREATED,
+    summary="Añadir un vídeo a la ficha",
+    description=(
+        "Sube un vídeo de la ficha con `multipart/form-data` en el campo "
+        "`archivo`. El tipo se detecta leyendo el archivo (MP4 o WebM) y la "
+        "duración de su propia cabecera: más de 60 s devuelve 422 y el archivo "
+        "no se publica. Devuelve `Location` con los metadatos del medio creado."
+    ),
+    responses=_RESPUESTAS_SUBIDA,
+)
+async def subir_video(
+    identificador: UUID,
+    respuesta: Response,
+    archivo: Annotated[UploadFile, File(description="Vídeo MP4 o WebM de la ficha.")],
+    peticion: Request,
+    servicio: Annotated[ServicioMultimedia, Depends(obtener_servicio_multimedia)],
+) -> VideoEsquema:
+    """Guarda el vídeo en la galería de la ficha."""
+    video = await servicio.subir_video(identificador, await archivo.read())
+    respuesta.headers["Location"] = f"/api/v1/multimedia/{video.id}"
+    return VideoEsquema.desde_dominio(video, base=url_base(peticion))
+
+
 @router.get(
     "/multimedia/{identificador}",
-    response_model=ImagenEsquema,
+    response_model=ImagenEsquema | VideoEsquema,
     summary="Consultar los metadatos de un medio",
     description=(
-        "Devuelve el MIME real, el tamaño, la fecha, el tipo (`perfil` o "
-        "`galeria`), las dimensiones y `url`, la dirección de descarga de la "
-        "imagen. No expone la ruta interna del almacenamiento."
+        "Devuelve el MIME real, el tamaño, la fecha y `url`, la dirección de "
+        "descarga. En una imagen añade el tipo (`perfil` o `galeria`) y las "
+        "dimensiones; en un vídeo, `tipo: video` y la duración. No expone la "
+        "ruta interna del almacenamiento."
     ),
     responses=_RESPUESTAS_LECTURA,
 )
@@ -149,10 +203,10 @@ async def consultar_medio(
     identificador: UUID,
     peticion: Request,
     servicio: Annotated[ServicioMultimedia, Depends(obtener_servicio_multimedia)],
-) -> ImagenEsquema:
+) -> ImagenEsquema | VideoEsquema:
     """Devuelve los metadatos del medio consultado."""
-    imagen = await servicio.obtener(identificador)
-    return ImagenEsquema.desde_dominio(imagen, base=url_base(peticion))
+    medio = await servicio.obtener(identificador)
+    return esquema_de_medio(medio, base=url_base(peticion))
 
 
 @router.get(
@@ -161,12 +215,18 @@ async def consultar_medio(
     summary="Descargar el contenido de un medio",
     description=(
         "Entrega los bytes del archivo con el `Content-Type` que se detectó al "
-        "subirlo (image/jpeg o image/png), no con el que declaró el cliente."
+        "subirlo (image/jpeg, image/png, video/mp4 o video/webm), no con el que "
+        "declaró el cliente."
     ),
     responses={
         200: {
-            "description": "Contenido binario de la imagen.",
-            "content": {"image/jpeg": {}, "image/png": {}},
+            "description": "Contenido binario del medio.",
+            "content": {
+                "image/jpeg": {},
+                "image/png": {},
+                "video/mp4": {},
+                "video/webm": {},
+            },
         },
         **_RESPUESTAS_LECTURA,
     },
@@ -186,3 +246,28 @@ async def descargar_medio(
             "Cache-Control": "private, max-age=300",
         },
     )
+
+
+@router.delete(
+    "/multimedia/{identificador}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    summary="Eliminar un medio",
+    description=(
+        "Elimina una imagen o un vídeo por su UUID de multimedia: borra la fila "
+        "y su archivo. Sirve para cualquier medio (retrato, galería o vídeo). "
+        "Después, sus metadatos y su descarga devuelven 404."
+    ),
+    responses={
+        204: {"description": "Medio eliminado."},
+        404: {"model": RespuestaError, "description": "El medio no existe."},
+        503: {"model": RespuestaError, "description": "PostgreSQL no está disponible."},
+    },
+)
+async def eliminar_medio(
+    identificador: UUID,
+    servicio: Annotated[ServicioMultimedia, Depends(obtener_servicio_multimedia)],
+) -> Response:
+    """Borra la imagen o el vídeo indicado y confirma con un 204 sin cuerpo."""
+    await servicio.eliminar(identificador)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

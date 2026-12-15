@@ -13,6 +13,8 @@ from typing import Literal
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.models.multimedia import MAXIMO_BYTES_IMAGEN, MAXIMO_BYTES_VIDEO
+
 # Directorio raíz de la API (api/), usado para resolver rutas por defecto.
 DIRECTORIO_API = Path(__file__).resolve().parents[2]
 
@@ -64,7 +66,9 @@ class Configuracion(BaseSettings):
 
     # Almacenamiento
     directorio_almacenamiento: Path = DIRECTORIO_API / "storage"
-    maximo_subida_bytes: int = Field(default=25 * 1024 * 1024, gt=0)
+    # Límite por tipo de archivo: 25 MiB en imágenes y 50 MiB en vídeos.
+    maximo_subida_bytes: int = Field(default=MAXIMO_BYTES_IMAGEN, gt=0)
+    maximo_subida_video_bytes: int = Field(default=MAXIMO_BYTES_VIDEO, gt=0)
 
     # Seguridad: obligatoria a partir de la importación (lotes binarios).
     clave_hmac: SecretStr = SecretStr("")

@@ -12,7 +12,7 @@ from app.core.exceptions import (
     ConflictoDatosException,
     PersonajeNoEncontradoException,
 )
-from app.models.multimedia import Imagen
+from app.models.multimedia import Imagen, Medio
 from app.models.personaje import Personaje, normalizar_texto
 from app.repositories.personajes import FiltrosPersonajes
 from app.xml.complemento import CambiosComplemento, ComplementoXML
@@ -107,20 +107,35 @@ class RepositorioPersonajesMemoria:
 class RepositorioMultimediaMemoria:
     """Guarda metadatos de medios y mantiene un único retrato por ficha."""
 
-    def __init__(self, medios: Iterable[Imagen] = ()) -> None:
-        self._medios: dict[UUID, Imagen] = {
+    def __init__(self, medios: Iterable[Medio] = ()) -> None:
+        self._medios: dict[UUID, Medio] = {
             medio.id: medio for medio in medios if medio.id is not None
         }
 
-    async def listar(self, personaje_id: UUID) -> list[Imagen]:
+    async def listar(self, personaje_id: UUID) -> list[Medio]:
         """Lista los medios de la ficha con el retrato vigente primero."""
         medios = [medio for medio in self._medios.values() if medio.personaje_id == personaje_id]
-        medios.sort(key=lambda medio: (medio.tipo != "perfil", medio.fecha, str(medio.id)))
+        medios.sort(
+            key=lambda medio: (
+                getattr(medio, "tipo", "video") != "perfil",
+                medio.fecha,
+                str(medio.id),
+            )
+        )
         return medios
 
-    async def obtener(self, medio_id: UUID) -> Imagen | None:
+    async def obtener(self, medio_id: UUID) -> Medio | None:
         """Devuelve los metadatos guardados, si existen."""
         return self._medios.get(medio_id)
+
+    async def rutas(self) -> set[str]:
+        """Devuelve las rutas registradas del doble."""
+        return {medio.ruta for medio in self._medios.values()}
+
+    async def eliminar(self, medio_id: UUID) -> str | None:
+        """Borra el medio del diccionario y devuelve su ruta si existía."""
+        medio = self._medios.pop(medio_id, None)
+        return None if medio is None else medio.ruta
 
     async def retratos(self, personajes: Iterable[UUID]) -> dict[UUID, Imagen]:
         """Devuelve el retrato vigente de cada ficha pedida."""
@@ -128,13 +143,15 @@ class RepositorioMultimediaMemoria:
         return {
             medio.personaje_id: medio
             for medio in self._medios.values()
-            if medio.tipo == "perfil" and medio.personaje_id in buscados
+            if isinstance(medio, Imagen)
+            and medio.tipo == "perfil"
+            and medio.personaje_id in buscados
         }
 
-    async def guardar(self, imagen: Imagen) -> tuple[Imagen, str | None]:
+    async def guardar(self, imagen: Medio) -> tuple[Medio, str | None]:
         """Inserta el medio y devuelve la ruta del retrato que sustituye."""
         anterior: str | None = None
-        if imagen.tipo == "perfil":
+        if isinstance(imagen, Imagen) and imagen.tipo == "perfil":
             for identificador, medio in list(self._medios.items()):
                 if medio.personaje_id == imagen.personaje_id and medio.tipo == "perfil":
                     anterior = medio.ruta
