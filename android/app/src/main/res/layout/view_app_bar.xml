@@ -6,45 +6,48 @@
     android:layout_height="wrap_content"
     android:background="@drawable/bg_app_bar">
 
-    <LinearLayout
+    <!-- La franja mide siempre lo mismo; el padding de arriba lo añade el código. -->
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="@dimen/app_bar_height"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_height="@dimen/app_bar_height">
 
-        <ImageButton
-            android:id="@+id/btnBack"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="2dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/back"
-            android:src="@drawable/ic_back" />
-
+        <!-- El título ocupa toda la franja: así queda centrado aunque falte un lado. -->
         <TextView
             android:id="@+id/appBarTitle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:ellipsize="end"
             android:fontFamily="@font/cormorant"
             android:gravity="center"
             android:includeFontPadding="false"
             android:letterSpacing="0.02"
             android:maxLines="1"
+            android:paddingStart="48dp"
+            android:paddingEnd="48dp"
             android:textColor="@color/magic_parchment"
             android:textSize="19sp"
             android:textFontWeight="500" />
+
+        <ImageButton
+            android:id="@+id/btnBack"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="start|center_vertical"
+            android:layout_marginStart="2dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/back"
+            android:src="@drawable/ic_back" />
 
         <!-- Solo aparece en pantallas que recargan datos, como Alumnado. -->
         <ImageButton
             android:id="@+id/btnRefresh"
             android:layout_width="48dp"
             android:layout_height="48dp"
+            android:layout_gravity="end|center_vertical"
             android:layout_marginEnd="2dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/alumnado_refresh"
             android:src="@drawable/ic_sync"
             android:visibility="gone" />
-    </LinearLayout>
+    </FrameLayout>
 </FrameLayout>

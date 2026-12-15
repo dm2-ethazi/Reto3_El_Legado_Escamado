@@ -166,7 +166,7 @@ class MultimediaActivity : BaseScreen() {
             // La API ya da el enlace del archivo; si falta, se arma con su id.
             val url = imagen.url ?: imagen.id?.let { ApiClient.urlMedio(this, it) }
             val pie = getString(R.string.ficha_media_image, imagen.mime, tamano(imagen.bytes))
-            tarjeta(ancho, pie, { avisoApi() }) { marco ->
+            tarjeta(ancho, pie, { menuImagen(imagen) }) { marco ->
                 ImageCache.cargar(url, cuadro(marco))
             }
             cuantos++
@@ -367,7 +367,35 @@ class MultimediaActivity : BaseScreen() {
             .show()
     }
 
-    /** Los medios de la API no se pueden quitar desde la app. */
+    /** Menú de una imagen de la API: por ahora solo eliminarla. */
+    private fun menuImagen(imagen: ImagenMedia) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.multimedia_menu)
+            .setItems(arrayOf(getString(R.string.multimedia_delete))) { _, _ -> borrarImagen(imagen) }
+            .show()
+    }
+
+    /** Borra la imagen en la API y la quita de la rejilla al confirmar el 204. */
+    private fun borrarImagen(imagen: ImagenMedia) {
+        val id = imagen.id ?: return
+        Thread {
+            val resultado = runCatching { ApiClient.borrarMedio(this, id) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                resultado.onSuccess {
+                    imagenesApi = imagenesApi.filterNot { it.id == id }
+                    repintar()
+                    Toast.makeText(this, R.string.multimedia_removed, Toast.LENGTH_SHORT).show()
+                    cargar()
+                }.onFailure { error ->
+                    Toast.makeText(this, error.message ?: "HTTP error", Toast.LENGTH_LONG).show()
+                    cargar()
+                }
+            }
+        }.start()
+    }
+
+    /** Los medios de la API que no se borran (vídeos). */
     private fun avisoApi() {
         AlertDialog.Builder(this)
             .setTitle(R.string.multimedia_menu)

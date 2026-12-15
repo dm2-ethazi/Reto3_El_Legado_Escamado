@@ -67,6 +67,18 @@ object ApiClient {
     fun urlGaleria(contexto: Context, id: String): String =
         urlFicha(contexto, id) + "/multimedia/imagenes"
 
+    /** Borrado de un medio por su id: DELETE /api/v1/multimedia/{id}. */
+    fun urlMedioBorrar(contexto: Context, id: String): String =
+        Ajustes.apiUrl(contexto) + "/api/v1/multimedia/" + id
+
+    /**
+     * Borra un medio de la API (retrato o imagen de galería). El servidor
+     * responde 204 sin cuerpo; un 404 avisa de que el medio ya no existe.
+     */
+    fun borrarMedio(contexto: Context, id: String) {
+        borrar(urlMedioBorrar(contexto, id))
+    }
+
     /** Límite de la API por archivo: 25 MiB. */
     private const val MAXIMO_IMAGEN = 25 * 1024 * 1024
 
@@ -243,6 +255,26 @@ object ApiClient {
             val respuesta = flujo?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (codigo !in 200..299) throw ErrorHttp(codigo, mensajeError(codigo, respuesta))
             return respuesta
+        } finally {
+            conexion.disconnect()
+        }
+    }
+
+    private fun borrar(url: String) {
+        val conexion = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "DELETE"
+            setRequestProperty("Accept", "application/json")
+            connectTimeout = TIEMPO_LIMITE_MS
+            readTimeout = TIEMPO_LIMITE_MS
+            useCaches = false
+        }
+
+        try {
+            val codigo = conexion.responseCode
+            if (codigo !in 200..299) {
+                val cuerpo = conexion.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throw ErrorHttp(codigo, mensajeError(codigo, cuerpo))
+            }
         } finally {
             conexion.disconnect()
         }
