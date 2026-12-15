@@ -58,7 +58,7 @@ class InformeHuerfanos:
 
 
 class ServicioMultimedia:
-    """Sube, lista y entrega los medios asociados a una ficha."""
+    """Sube, lista, entrega y elimina los medios asociados a una ficha."""
 
     def __init__(
         self,
@@ -91,6 +91,18 @@ class ServicioMultimedia:
         """Devuelve los metadatos y los bytes del archivo para su descarga."""
         medio = await self.obtener(medio_id)
         return medio, await self._almacen.leer(medio.ruta)
+
+    async def eliminar(self, medio_id: UUID) -> None:
+        """Borra una imagen o un vídeo por su UUID: fila y archivo.
+
+        Si el medio no existe lanza el 404 del contrato. Primero confirma el
+        borrado en PostgreSQL y después retira el archivo, de modo que un fallo
+        de la base no deja la fila apuntando a un archivo ausente.
+        """
+        ruta = await self._medios.eliminar(medio_id)
+        if ruta is None:
+            raise MedioNoEncontradoException(f"No existe el medio {medio_id}.")
+        await self._almacen.eliminar(ruta)
 
     async def subir_imagen(self, personaje_id: UUID, contenido: bytes, *, tipo: str) -> Imagen:
         """Valida, guarda y registra una imagen de tipo `perfil` o `galeria`.

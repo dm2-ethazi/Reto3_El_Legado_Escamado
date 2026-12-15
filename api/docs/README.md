@@ -98,6 +98,7 @@ estén sanos antes de arrancar). Los datos viven en los volúmenes
 | POST | `/api/v1/personajes/{id}/multimedia/videos` | Añade un vídeo de 60 s como máximo (`multipart`) |
 | GET | `/api/v1/multimedia/{id}` | Metadatos del medio |
 | GET | `/api/v1/multimedia/{id}/contenido` | Descarga el archivo con su MIME real |
+| DELETE | `/api/v1/multimedia/{id}` | Elimina una imagen o un vídeo; `204` sin cuerpo |
 
 ### Filtros del listado
 
@@ -150,6 +151,9 @@ curl -F "archivo=@retrato.png" \
   original del cliente nunca toca el disco.
 - Subir un perfil nuevo sustituye al anterior en la misma transacción y después
   borra su archivo: el UUID antiguo pasa a responder `404`.
+- `DELETE /api/v1/multimedia/{id}` borra una imagen (retrato o galería) o un
+  vídeo: quita la fila en PostgreSQL y después el archivo. Si el UUID no existe,
+  incluido un medio ya borrado, devuelve `404 MEDIO_NO_ENCONTRADO`.
 - Una ficha inexistente devuelve `404 PERSONAJE_NO_ENCONTRADO` antes de escribir
   nada, así que no quedan filas ni archivos.
 - Cada imagen trae `url`, la dirección completa de descarga: un `GET` a esa
@@ -193,7 +197,7 @@ su `X-Request-ID` en la cabecera:
 | Código | Cuándo |
 | --- | --- |
 | `400` | Cuerpo o cabecera mal formados (`DATOS_INVALIDOS`, `PETICION_INVALIDA`) |
-| `404` | La ficha no existe |
+| `404` | La ficha o el medio no existen |
 | `409` | Conflicto de versión o de unicidad (`CONFLICTO_DATOS`) |
 | `422` | Validación de Pydantic o del dominio |
 | `502` | Fallo de un servicio externo (reservado para PotterDB) |

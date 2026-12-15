@@ -38,6 +38,8 @@ del catálogo, GPS, medios de imagen y vídeo, y complementos de magia en XML.
   [`api/docs/README.md`](api/docs/README.md).
 - Cada imagen admite 25 MiB (`MAXIMO_SUBIDA_BYTES`) y cada vídeo 50 MiB
   (`MAXIMO_SUBIDA_VIDEO_BYTES`), con una duración máxima de 60 segundos.
+- Las imágenes y los vídeos se eliminan por su identificador con
+  `DELETE /api/v1/multimedia/{id}`.
 
 ## Metodología de trabajo
 

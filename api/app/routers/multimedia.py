@@ -8,7 +8,8 @@ máximo) y registra el vídeo en la galería de la ficha.
 
 La lectura se resuelve por UUID del medio: `GET /multimedia/{id}` devuelve los
 metadatos y `GET /multimedia/{id}/contenido` entrega los bytes con el MIME real
-detectado al subirlos.
+detectado al subirlos. `DELETE /multimedia/{id}` borra la imagen o el vídeo
+con ese UUID y retira su archivo.
 
 Todas las subidas esperan un único campo multipart llamado `archivo`; el
 `Content-Type` que envíe el cliente se ignora a propósito. La ficha inexistente
@@ -245,3 +246,28 @@ async def descargar_medio(
             "Cache-Control": "private, max-age=300",
         },
     )
+
+
+@router.delete(
+    "/multimedia/{identificador}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    summary="Eliminar un medio",
+    description=(
+        "Elimina una imagen o un vídeo por su UUID de multimedia: borra la fila "
+        "y su archivo. Sirve para cualquier medio (retrato, galería o vídeo). "
+        "Después, sus metadatos y su descarga devuelven 404."
+    ),
+    responses={
+        204: {"description": "Medio eliminado."},
+        404: {"model": RespuestaError, "description": "El medio no existe."},
+        503: {"model": RespuestaError, "description": "PostgreSQL no está disponible."},
+    },
+)
+async def eliminar_medio(
+    identificador: UUID,
+    servicio: Annotated[ServicioMultimedia, Depends(obtener_servicio_multimedia)],
+) -> Response:
+    """Borra la imagen o el vídeo indicado y confirma con un 204 sin cuerpo."""
+    await servicio.eliminar(identificador)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

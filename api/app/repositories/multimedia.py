@@ -41,6 +41,9 @@ class RepositorioMultimedia(Protocol):
     async def guardar(self, medio: Medio) -> tuple[Medio, str | None]:
         """Guarda el medio y devuelve la entidad y la ruta del retrato sustituido."""
 
+    async def eliminar(self, medio_id: UUID) -> str | None:
+        """Borra la fila del medio y devuelve su ruta, o `None` si no existía."""
+
     async def retratos(self, personajes: Iterable[UUID]) -> dict[UUID, Imagen]:
         """Devuelve el retrato vigente de cada ficha, indexado por personaje."""
 
@@ -128,6 +131,16 @@ class RepositorioMultimediaPostgreSQL(RepositorioPostgreSQL):
         ):
             await cursor.execute("SELECT ruta FROM medios")
             return {fila[0] for fila in await cursor.fetchall()}
+
+    async def eliminar(self, medio_id: UUID) -> str | None:
+        """Borra la fila del medio y devuelve su ruta para retirar el archivo."""
+        async with (
+            self._conexion() as conexion,
+            conexion.cursor(row_factory=dict_row) as cursor,
+        ):
+            await cursor.execute("DELETE FROM medios WHERE id = %s RETURNING ruta", (medio_id,))
+            fila = await cursor.fetchone()
+        return None if fila is None else fila["ruta"]
 
     async def guardar(self, medio: Medio) -> tuple[Medio, str | None]:
         """Inserta el medio; si es un retrato, sustituye el vigente en la transacción."""

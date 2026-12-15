@@ -132,6 +132,11 @@ class RepositorioMultimediaMemoria:
         """Devuelve las rutas registradas del doble."""
         return {medio.ruta for medio in self._medios.values()}
 
+    async def eliminar(self, medio_id: UUID) -> str | None:
+        """Borra el medio del diccionario y devuelve su ruta si existía."""
+        medio = self._medios.pop(medio_id, None)
+        return None if medio is None else medio.ruta
+
     async def retratos(self, personajes: Iterable[UUID]) -> dict[UUID, Imagen]:
         """Devuelve el retrato vigente de cada ficha pedida."""
         buscados = set(personajes)

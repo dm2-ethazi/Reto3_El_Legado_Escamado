@@ -119,6 +119,27 @@ def test_reemplazar_el_retrato_conserva_uno_solo_y_devuelve_la_ruta_anterior(
         _ejecutar(repositorio_personajes.eliminar(personaje.id))
 
 
+def test_eliminar_un_medio_borra_solo_su_fila_y_devuelve_la_ruta(
+    repositorio_personajes: RepositorioPersonajesPostgreSQL,
+    repositorio_medios: RepositorioMultimediaPostgreSQL,
+) -> None:
+    personaje = _crear_personaje(repositorio_personajes)
+    assert personaje.id is not None
+
+    try:
+        perfil, _ = _ejecutar(repositorio_medios.guardar(_imagen(personaje.id, tipo="perfil")))
+        galeria, _ = _ejecutar(repositorio_medios.guardar(_imagen(personaje.id)))
+
+        ruta = _ejecutar(repositorio_medios.eliminar(galeria.id))
+
+        assert ruta == galeria.ruta
+        assert _ejecutar(repositorio_medios.eliminar(galeria.id)) is None
+        assert _ejecutar(repositorio_medios.obtener(galeria.id)) is None
+        assert _ejecutar(repositorio_medios.obtener(perfil.id)) is not None
+    finally:
+        _ejecutar(repositorio_personajes.eliminar(personaje.id))
+
+
 def test_borrar_la_ficha_elimina_sus_medios_en_cascada(
     repositorio_personajes: RepositorioPersonajesPostgreSQL,
     repositorio_medios: RepositorioMultimediaPostgreSQL,

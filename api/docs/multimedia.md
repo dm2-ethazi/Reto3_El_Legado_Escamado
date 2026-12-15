@@ -51,6 +51,7 @@ fallo de la base.
 | GET | `/api/v1/personajes/{id}/multimedia` | — | `MultimediaEsquema` (`imagenes`, `videos`) |
 | GET | `/api/v1/multimedia/{id}` | — | `ImagenEsquema` o `VideoEsquema`, sin ruta interna |
 | GET | `/api/v1/multimedia/{id}/contenido` | — | Bytes con `Content-Type` real, listos para pintar |
+| DELETE | `/api/v1/multimedia/{id}` | — | `204` sin cuerpo; vale para imágenes y vídeos |
 
 Ejemplo con `curl`:
 
@@ -59,6 +60,8 @@ curl -F "archivo=@retrato.png" \
   http://127.0.0.1:8000/api/v1/personajes/<uuid>/multimedia/perfil
 
 curl -OJ http://127.0.0.1:8000/api/v1/multimedia/<uuid>/contenido
+
+curl -X DELETE http://127.0.0.1:8000/api/v1/multimedia/<uuid>
 ```
 
 `ImagenEsquema` publica `id`, `mime`, `bytes`, `fecha`, `tipo` (`perfil` o
@@ -147,7 +150,7 @@ tabla: informa de los archivos sin fila y de las filas sin archivo, y con
 | --- | --- | --- |
 | `400` | `DATOS_INVALIDOS` / `ARCHIVO_INVALIDO` | Archivo vacío |
 | `404` | `PERSONAJE_NO_ENCONTRADO` | La ficha de la subida o del listado no existe |
-| `404` | `MEDIO_NO_ENCONTRADO` | El UUID del medio no existe (incluido un retrato sustituido) |
+| `404` | `MEDIO_NO_ENCONTRADO` | El UUID del medio no existe (incluido un retrato sustituido o ya borrado) |
 | `413` | `ARCHIVO_DEMASIADO_GRANDE` | Supera el límite: 25 MiB en imágenes o 50 MiB en vídeos |
 | `415` | `ARCHIVO_INVALIDO` | El contenido real no es JPG ni PNG |
 | `422` | `VIDEO_DURACION_EXCEDIDA` | El vídeo dura más de 60 segundos |
@@ -211,8 +214,15 @@ Contra la API de `127.0.0.1:8000` y la base `anuario` con la migración 006:
 | Baja de la ficha de prueba | `204`; la fila desaparece y el archivo queda para la limpieza |
 | `python -m app.medios.limpieza` | informa del archivo sin fila; con `--eliminar` lo borra |
 
-## 10. Fuera de alcance
+## 10. Borrado de un medio
 
-- Borrado individual de un medio por HTTP: no hay endpoint, la limpieza de
-  huérfanos borra archivos sin fila, no filas.
+`DELETE /api/v1/multimedia/{id}` elimina una imagen (retrato o galería) o un
+vídeo por su UUID de multimedia. Primero borra la fila en PostgreSQL y después
+retira el archivo del almacén. El medio deja de aparecer en la ficha y sus
+metadatos y su descarga devuelven `404 MEDIO_NO_ENCONTRADO`. Repetir la baja
+devuelve `404`. Si el retrato era el vigente, `imagen_url` vuelve a la imagen
+del catálogo.
+
+## 11. Fuera de alcance
+
 - Endpoints de complementos XML: R3-20.
