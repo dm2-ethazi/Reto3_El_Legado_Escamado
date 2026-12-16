@@ -32,7 +32,7 @@ adb shell monkey -p com.dm2.anuariomagico 1
 La app lee la dirección base de `SharedPreferences` (`Ajustes.kt`), así que se puede cambiar sin recompilar.
 
 - **Por defecto en emulador:** `http://10.0.2.2:8000` (el equipo anfitrión).
-- **Por defecto en móvil:** `https://uncivil-kindred-clock.ngrok-free.dev/`.
+- **Por defecto en móvil:** `https://uncivil-kindred-clock.ngrok-free.dev` (sin barra final).
 - Se cambia en la pantalla **Conexión**; solo acepta `http://` o `https://` con host.
 - El tráfico HTTP sin cifrar está permitido (`usesCleartextTraffic="true"`) para la red local.
 
@@ -40,7 +40,9 @@ La app lee la dirección base de `SharedPreferences` (`Ajustes.kt`), así que se
 
 - **Orientación**: la app gira con el dispositivo. En horizontal usa las variantes de `res/layout-land/`: Inicio en dos columnas, Alumnado con búsqueda y filtros a la izquierda y la lista a la derecha, Ficha con retrato a la izquierda y datos a la derecha, Multimedia en dos columnas como la ficha (alumno y pestañas a la izquierda, rejilla a la derecha), los formularios con zona de vista previa o mapa a la izquierda y acciones a la derecha, y Conexión con las dos tarjetas en paralelo. `values-land/dimens.xml` reduce la barra superior y la barra inferior.
 - **Pantallas anchas en horizontal** (`sw600dp-land`, como el Xiaomi 23073RPBFG: 1920×1200 px a 280 ppp = 1097×686 dp): `layout-sw600dp-land/activity_multimedia.xml` repite las dos columnas con avatar y pestañas más grandes, y `values-sw600dp-land/dimens.xml` márgenes de 32 dp. La rejilla de `MultimediaActivity` elige el tamaño de tarjeta según el ancho real de la rejilla y de la pantalla: 132 dp en móvil vertical, 112 dp en móvil horizontal (cabecera lateral), 170 dp desde 600 dp y 190 dp desde 900 dp; el pie de tarjeta pasa a 12,5sp en pantallas anchas.
-- **Alumnado en pantalla ancha en horizontal** (`layout-sw600dp-land/activity_alumnado.xml`): búsqueda de 56 dp de alto con letra de 16sp, filtros de casa en vertical (48 dp de alto cada uno, 15sp y a todo el ancho de la columna) y botones Anterior/Siguiente de 48 dp de alto con 14sp.
+- **Alumnado en pantalla ancha en horizontal** (`layout-sw600dp-land/activity_alumnado.xml`): búsqueda de 56 dp de alto con letra de 16sp, filtros de casa en vertical (48 dp de alto cada uno, 15sp y a todo el ancho de la columna) y botones Anterior/Siguiente de 48 dp de alto con 14sp. En móvil vertical miden 44 dp y en horizontal 40 dp.
+- **Barra del sistema**: se oculta la barra de navegación del sistema (`hide(navigationBars())`), que vuelve a asomar al deslizar desde el borde; la barra de estado sigue visible. El helper `ocultarBarraNavegacion(activity)` está en `BaseScreen.kt` y se aplica al montar cada pantalla y en `onWindowFocusChanged`.
+- **Estado al girar**: cada pantalla guarda su estado con `onSaveInstanceState` y lo recupera al girar (no se usa `configChanges`, para no perder los layouts `-land`): pestaña y scroll en Multimedia; URIs de imagen, foto, vídeo y grabado y latitud/longitud en Agregar; búsqueda, casa, página y scroll en Alumnado; posición y estado de reproducción en el reproductor.
 
 ### Inicio (`MainActivity`)
 - Portada del anuario con indicador del estado de la API: **Conectado** (verde), **Parcial** (naranja) o **Sin conexión** (rojo).
@@ -74,7 +76,7 @@ La app lee la dirección base de `SharedPreferences` (`Ajustes.kt`), así que se
 
 ### Multimedia (`MultimediaActivity`)
 - Galería con pestañas y contador: **Imágenes (n)**, **Vídeos (n)** y **Lugares (n)**.
-- Rejilla de dos columnas; cada tarjeta tiene su pie con tipo, tamaño y, en vídeo, duración.
+- Rejilla de dos columnas con tarjetas cuadradas; cada tarjeta tiene su pie con tipo, tamaño y, en vídeo, duración. En horizontal, la galería tiene dos columnas como la ficha: alumno y pestañas a la izquierda y rejilla a la derecha.
 - Pestaña **Imágenes**: trae las imágenes de la API (`detalle.imagenes`) y muestra el archivo desde `/api/v1/multimedia/{id}/contenido`. Al pulsar una tarjeta se abre la imagen a pantalla completa. El menú «…» de cada imagen permite **Eliminar** (`DELETE /api/v1/multimedia/{id}`, 204). La tarjeta **Añadir imagen** abre la pantalla de subida.
 - Pestaña **Vídeos**: muestra los vídeos que devuelve la API. Al pulsar una tarjeta se abre `ReproductorActivity` a pantalla completa con controles, botón de volver arriba a la izquierda y la pantalla encendida (`FLAG_KEEP_SCREEN_ON`). El vídeo remoto se descarga antes al caché de la app («Cargando vídeo…») y se reproduce desde el archivo local, porque el servidor no atiende peticiones `Range` y entrega siempre el archivo completo con un 200. El menú «…» permite **Eliminar** (`DELETE /api/v1/multimedia/{id}`). **Añadir vídeo** abre el formulario de vídeo.
 - Pestaña **Lugares**: cada alumno tiene como mucho un lugar, el de la API (`ubicacion_muggle`), con nombre y coordenadas. Al pulsar la tarjeta se abre un mapa con la marca del lugar. El menú «…» permite **Modificar** (abre el formulario relleno) y **Eliminar** (`PUT /api/v1/personajes/{id}/ubicacion` con cuerpo `null`). La tarjeta **Añadir lugar** solo aparece si el alumno no tiene lugar; si ya lo tiene, se modifica desde el menú «…».
