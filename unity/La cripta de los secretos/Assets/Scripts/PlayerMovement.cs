@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class PlayerMovement : MonoBehaviour
 {
@@ -16,6 +17,13 @@ public class PlayerMovement : MonoBehaviour
     //Sensibilidad del mouse
     [SerializeField]
     private float mouseSensitivity = 0.1f;
+
+    //Sensibilidad del stick derecho del mando, en grados por segundo con el stick al máximo
+    [SerializeField]
+    private float sensibilidadMando = 150f;
+
+    //True si el último giro vino de un mando
+    private bool mirandoConMando = false;
 
     private float cameraPitch = 0f;
 
@@ -65,6 +73,9 @@ public class PlayerMovement : MonoBehaviour
         controls.Player.Look.performed += ctx =>
         {
             lookInput = ctx.ReadValue<Vector2>();
+
+            //El mouse manda píxeles y el stick del mando manda 0..1. Se tratan distinto.
+            mirandoConMando = ctx.control != null && ctx.control.device is Gamepad;
         };
 
         controls.Player.Look.canceled += ctx =>
@@ -128,8 +139,20 @@ public class PlayerMovement : MonoBehaviour
 
     private void RotatePlayer()
     {
-        float mouseX = lookInput.x * mouseSensitivity;
-        float mouseY = lookInput.y * mouseSensitivity;
+        float mouseX;
+        float mouseY;
+
+        if (mirandoConMando)
+        {
+            //El stick mantiene su posición, así que el giro va por segundo
+            mouseX = lookInput.x * sensibilidadMando * Time.deltaTime;
+            mouseY = lookInput.y * sensibilidadMando * Time.deltaTime;
+        }
+        else
+        {
+            mouseX = lookInput.x * mouseSensitivity;
+            mouseY = lookInput.y * mouseSensitivity;
+        }
 
         transform.Rotate(Vector3.up * mouseX);
 
@@ -185,5 +208,17 @@ public class PlayerMovement : MonoBehaviour
         float anguloX = playerCamera.transform.localEulerAngles.x;
         if (anguloX > 180f) anguloX -= 360f;
         cameraPitch = Mathf.Clamp(anguloX, limiteArriba, limiteAbajo);
+    }
+    
+    public float SensibilidadMouse
+    {
+        get { return mouseSensitivity; }
+        set { mouseSensitivity = Mathf.Max(0.001f, value); }
+    }
+
+    public float SensibilidadMando
+    {
+        get { return sensibilidadMando; }
+        set { sensibilidadMando = Mathf.Max(1f, value); }
     }
 }

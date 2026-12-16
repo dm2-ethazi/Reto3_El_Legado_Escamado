@@ -6,7 +6,7 @@ using TMPro;
 public class DialogoSecundario : MonoBehaviour
 {
     [Header("Elementos de UI")]
-    public GameObject avisoInteractuar; // "Pulsa F para Hablar"
+    public GameObject avisoInteractuar; // "Pulsa F o X para Hablar"
     public GameObject barraSuperior;
     public GameObject barraInferior;
     public TextMeshProUGUI textoDialogo;
@@ -37,29 +37,39 @@ public class DialogoSecundario : MonoBehaviour
     private string mensajeActual = "";
     private Coroutine corrutinaEscritura;
 
-    private InputAction accionInteractuar;
+    //Acción del Input System nuevo: tecla F y botón X del mando (West).
+    //Si prefieres tenerla en Player_input.inputactions, añade la acción "Hablar"
+    //allí y cambia esto por "controles.Player.Hablar".
+    private InputAction accionHablar;
 
     private void Awake()
     {
         // <-- NUEVO: Busca el script PatrullaNPC en este mismo objeto o en su padre
         patrullaNPC = GetComponentInParent<PatrullaNPC>();
 
-        // Usamos InputAction directa para la tecla F
-        accionInteractuar = new InputAction(type: InputActionType.Button, binding: "<Keyboard>/f");
-        accionInteractuar.performed += ctx => GestionarPulsacionF();
+        accionHablar = new InputAction("Hablar", InputActionType.Button);
+        accionHablar.AddBinding("<Keyboard>/f");
+        accionHablar.AddBinding("<Gamepad>/buttonWest");
+        accionHablar.performed += _ => GestionarPulsacionHablar();
     }
 
     private void OnEnable()
     {
-        accionInteractuar.Enable();
+        accionHablar.Enable();
     }
 
     private void OnDisable()
     {
-        accionInteractuar.Disable();
+        accionHablar.Disable();
     }
 
-    void GestionarPulsacionF()
+    private void OnDestroy()
+    {
+        accionHablar.Dispose();
+    }
+
+    //"performed" se dispara una vez por pulsación, con teclado o con mando.
+    void GestionarPulsacionHablar()
     {
         // Solo exige estar cerca para EMPEZAR a hablar, pero nunca para continuar o cerrar
         if (!hablando && !jugadorCerca) return;
@@ -152,7 +162,7 @@ public class DialogoSecundario : MonoBehaviour
         textoDialogo.gameObject.SetActive(true);
         textoDialogo.text = "";
 
-        // Esperamos 1 frame para que la tecla F de inicio no se confunda con un salto
+        // Esperamos 1 frame para que la pulsación de inicio no se confunda con un salto
         yield return null;
 
         foreach (char letra in mensajeActual.ToCharArray())

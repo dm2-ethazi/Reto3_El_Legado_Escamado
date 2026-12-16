@@ -6,7 +6,7 @@ using TMPro;
 public class SistemaDialogo : MonoBehaviour
 {
     [Header("Elementos de UI")]
-    public GameObject avisoInteractuar; // "Pulsa F para Hablar"
+    public GameObject avisoInteractuar; // "Pulsa F o X para Hablar"
     public GameObject barraSuperior;
     public GameObject barraInferior;
     public TextMeshProUGUI textoDialogo;
@@ -41,33 +41,65 @@ public class SistemaDialogo : MonoBehaviour
     private bool escribiendo = false;
     private string mensajeActual = "";
     private Coroutine corrutinaEscritura;
-    
+
     [SerializeField] private TextMeshProUGUI scoreText;
+
+    //Acción del Input System nuevo: tecla F y botón X del mando (West).
+    //Si prefieres tenerla en Player_input.inputactions, añade la acción "Hablar"
+    //allí y cambia esto por "controles.Player.Hablar".
+    private InputAction accionHablar;
+
+    private void Awake()
+    {
+        accionHablar = new InputAction("Hablar", InputActionType.Button);
+        accionHablar.AddBinding("<Keyboard>/f");
+        accionHablar.AddBinding("<Gamepad>/buttonWest");
+        accionHablar.performed += _ => GestionarPulsacionHablar();
+    }
+
+    private void OnEnable()
+    {
+        accionHablar.Enable();
+    }
+
+    private void OnDisable()
+    {
+        accionHablar.Disable();
+    }
+
+    private void OnDestroy()
+    {
+        accionHablar.Dispose();
+    }
+
+    //"performed" se dispara una vez por pulsación, con teclado o con mando.
+    void GestionarPulsacionHablar()
+    {
+        //Solo exige estar cerca para EMPEZAR a hablar, pero nunca para continuar o cerrar
+        if (jugadorCerca && !hablando)
+        {
+            corrutinaEscritura = StartCoroutine(IniciarDialogo());
+            return;
+        }
+
+        if (!hablando) return;
+
+        if (escribiendo)
+        {
+            // Completa todo el texto al instante si pulsas F o X mientras escribe
+            if (corrutinaEscritura != null) StopCoroutine(corrutinaEscritura);
+            textoDialogo.text = mensajeActual;
+            escribiendo = false;
+        }
+        else
+        {
+            // Cierra el diálogo si el texto ya estaba completo
+            CerrarDialogo();
+        }
+    }
 
     void Update()
     {
-        bool pulsoF = Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame;
-
-        if (jugadorCerca && pulsoF && !hablando)
-        {
-            corrutinaEscritura = StartCoroutine(IniciarDialogo());
-        }
-        else if (hablando && pulsoF)
-        {
-            if (escribiendo)
-            {
-                // Completa todo el texto al instante si pulsas F mientras escribe
-                if (corrutinaEscritura != null) StopCoroutine(corrutinaEscritura);
-                textoDialogo.text = mensajeActual;
-                escribiendo = false;
-            }
-            else
-            {
-                // Cierra el diálogo si el texto ya estaba completo
-                CerrarDialogo();
-            }
-        }
-
         if (hablando && jugadorTransform != null && puntoAlQueMirar != null)
         {
             MirarHaciaPunto();

@@ -6,12 +6,16 @@ public class LanzadorHechizo : MonoBehaviour
     public GameObject prefabHechizo; // Arrastra aquí el prefab ProyectilHechizo
     public Transform puntoDisparo;   // Arrastra aquí tu Main Camera
 
+    //Acción del Input System nuevo: tecla K y gatillo derecho del mando.
     private InputAction accionHechizo;
 
     private void Awake()
     {
-        // Creamos la acción vinculada directamente a la tecla K del nuevo Input System
-        accionHechizo = new InputAction(type: InputActionType.Button, binding: "<Keyboard>/k");
+        accionHechizo = new InputAction("Hechizo", InputActionType.Button);
+        accionHechizo.AddBinding("<Keyboard>/k");
+        accionHechizo.AddBinding("<Gamepad>/rightTrigger");
+
+        //"performed" se dispara una vez por pulsación, con teclado o con mando.
         accionHechizo.performed += ctx => IntentarDisparar();
     }
 
@@ -25,10 +29,15 @@ public class LanzadorHechizo : MonoBehaviour
         accionHechizo.Disable();
     }
 
+    private void OnDestroy()
+    {
+        accionHechizo.Dispose();
+    }
+
     void IntentarDisparar()
     {
-        // Comprobación para ver en consola si detecta la tecla
-        Debug.Log("Tecla K pulsada. Hechizo aprendido: " + DialogoSecundario.hechizoAprendido);
+        // Comprobación para ver en consola si detecta la tecla o el gatillo
+        Debug.Log("Hechizo pulsado (K o gatillo derecho). Hechizo aprendido: " + DialogoSecundario.hechizoAprendido);
 
         if (DialogoSecundario.hechizoAprendido)
         {
@@ -38,6 +47,7 @@ public class LanzadorHechizo : MonoBehaviour
 
     void Disparar()
     {
+        VibracionMando.Hechizo();
         if (prefabHechizo == null || puntoDisparo == null)
         {
             Debug.LogWarning("Falta asignar el Prefab o el Punto de Disparo en LanzadorHechizo.");

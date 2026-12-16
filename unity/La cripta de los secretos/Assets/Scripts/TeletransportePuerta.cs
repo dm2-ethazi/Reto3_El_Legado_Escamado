@@ -20,6 +20,22 @@ public class TeletransportePuerta : MonoBehaviour
     private GameObject jugador;
     private TextMeshProUGUI textoUI;
 
+    //Acción del Input System nuevo: tecla F y botón A del mando.
+    //Si prefieres tenerla en Player_input.inputactions, añade la acción "Interactuar"
+    //allí y cambia esto por "controles.Player.Interactuar".
+    private InputAction accionInteractuar;
+    private bool interactuarPulsado;
+
+    private void Awake()
+    {
+        accionInteractuar = new InputAction("Interactuar", InputActionType.Button);
+        accionInteractuar.AddBinding("<Keyboard>/f");
+        accionInteractuar.AddBinding("<Gamepad>/buttonWest");
+
+        //"performed" se dispara una vez por pulsación, con teclado o con mando.
+        accionInteractuar.performed += _ => interactuarPulsado = true;
+    }
+
     private void Start()
     {
         if (mensajeUI != null)
@@ -36,12 +52,31 @@ public class TeletransportePuerta : MonoBehaviour
         }
     }
 
+    private void OnEnable()
+    {
+        if (accionInteractuar != null) accionInteractuar.Enable();
+    }
+
+    private void OnDisable()
+    {
+        if (accionInteractuar != null) accionInteractuar.Disable();
+    }
+
+    private void OnDestroy()
+    {
+        if (accionInteractuar != null) accionInteractuar.Dispose();
+    }
+
     void Update()
     {
-        if (!jugadorCerca || Keyboard.current == null) return;
+        //Se lee y se borra cada fotograma, para no repetir la entrada.
+        bool pulsado = interactuarPulsado;
+        interactuarPulsado = false;
 
-        // Solo permite entrar con F si el candado ya está desbloqueado
-        if (candadoDesbloqueado && Keyboard.current.fKey.wasPressedThisFrame && jugador != null)
+        if (!jugadorCerca || !pulsado || jugador == null) return;
+
+        // Solo permite entrar si el candado ya está desbloqueado
+        if (candadoDesbloqueado)
         {
             TeletransportarJugador();
         }
@@ -79,7 +114,7 @@ public class TeletransportePuerta : MonoBehaviour
         if (mensajeUI != null)
         {
             mensajeUI.SetActive(false);
-            if (textoUI != null) textoUI.text = "Pulsa F para Hablar";
+            if (textoUI != null) textoUI.text = "Pulsa F o boton izq. para Hablar";
         }
     }
 
@@ -119,16 +154,16 @@ public class TeletransportePuerta : MonoBehaviour
         if (!candadoDesbloqueado)
         {
             if (DialogoSecundario.hechizoAprendido)
-                textoUI.text = "Puerta cerrada (Lanza el hechizo con K)";
+                textoUI.text = "Puerta cerrada (Lanza el hechizo con K o R2)";
             else
                 textoUI.text = "Puerta cerrada";
         }
         else
         {
             if (tieneCandado)
-                textoUI.text = "Candado abierto. Pulsa F para entrar";
+                textoUI.text = "Candado abierto. Pulsa F o boton izq. para entrar";
             else
-                textoUI.text = "Pulsa F para entrar";
+                textoUI.text = "Pulsa F o boton izq. para entrar";
         }
     }
 
@@ -155,7 +190,7 @@ public class TeletransportePuerta : MonoBehaviour
             if (mensajeUI != null)
             {
                 mensajeUI.SetActive(false);
-                if (textoUI != null) textoUI.text = "Pulsa F para Hablar";
+                if (textoUI != null) textoUI.text = "Pulsa F o boton izq. para Hablar";
             }
         }
     }

@@ -13,13 +13,16 @@ public class HechizoLumos : MonoBehaviour
     [Header("Opcional: PNG o Partículas en pantalla")]
     public GameObject efectoVisualLumos; // Si quieres activar un brillo o varita
 
+    //Acción del Input System nuevo: tecla L y botón Y del mando (North).
     private InputAction accionLumos;
     private Coroutine corrutinaActiva;
 
     private void Awake()
     {
-        // Vinculamos la tecla L usando el nuevo Input System
-        accionLumos = new InputAction(type: InputActionType.Button, binding: "<Keyboard>/l");
+        accionLumos = new InputAction("Lumos", InputActionType.Button);
+        accionLumos.AddBinding("<Keyboard>/l");
+        accionLumos.AddBinding("<Gamepad>/buttonNorth");
+
         accionLumos.performed += ctx => ActivarLumos();
     }
 
@@ -33,6 +36,7 @@ public class HechizoLumos : MonoBehaviour
 
         if (efectoVisualLumos != null)
             efectoVisualLumos.SetActive(false);
+            
     }
 
     private void OnEnable()
@@ -45,11 +49,17 @@ public class HechizoLumos : MonoBehaviour
         accionLumos.Disable();
     }
 
+    private void OnDestroy()
+    {
+        accionLumos.Dispose();
+    }
+
     public void ActivarLumos()
     {
+        VibracionMando.Lumos();
         if (luzLumos == null) return;
 
-        // Si ya estaba encendido y vuelves a pulsar L, reinicia el tiempo
+        // Si ya estaba encendido y vuelves a pulsar L o Y, reinicia el tiempo
         if (corrutinaActiva != null)
         {
             StopCoroutine(corrutinaActiva);
