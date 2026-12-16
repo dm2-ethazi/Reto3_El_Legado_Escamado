@@ -1,11 +1,15 @@
 package com.dm2.anuariomagico
 
+import android.app.Dialog
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageButton
@@ -20,7 +24,7 @@ import kotlin.math.roundToInt
 /**
  * Galería del alumno: pestañas de imágenes, vídeos y lugares, cada tarjeta con su
  * menú y una tarjeta «Añadir» al final. Las imágenes se suben a la API y se leen
- * del detalle; los vídeos y los lugares siguen en [MediosLocales].
+ * del detalle; los vídeos siguen en [MediosLocales] y el lugar se guarda en la API.
  */
 class MultimediaActivity : BaseScreen() {
 
@@ -50,6 +54,7 @@ class MultimediaActivity : BaseScreen() {
     private var imagenActual: String? = null
     private var imagenesApi: List<ImagenMedia> = emptyList()
     private var videosApi: List<VideoMedia> = emptyList()
+    private var ubicacionApi: UbicacionMedia? = null
 
     private lateinit var rejilla: GridLayout
     private lateinit var vacio: TextView
@@ -114,6 +119,7 @@ class MultimediaActivity : BaseScreen() {
                 resultado.onSuccess { detalle ->
                     imagenesApi = detalle.imagenes
                     videosApi = detalle.videos
+                    ubicacionApi = detalle.ubicacion
                     // Al subir un retrato, la cabecera muestra el nuevo.
                     if (detalle.imagen != null && detalle.imagen != imagenActual) {
                         imagenActual = detalle.imagen
@@ -130,11 +136,23 @@ class MultimediaActivity : BaseScreen() {
     private fun repintar() {
         val totalImagenes = imagenesApi.size
         pintarPestana(tabImagenes, R.string.multimedia_tab_images, totalImagenes, pestana == Pestana.IMAGENES)
-        pintarPestana(tabVideos, R.string.multimedia_tab_videos, videosApi.size + MediosLocales.videos.size, pestana == Pestana.VIDEOS)
-        pintarPestana(tabLugares, R.string.multimedia_tab_places, MediosLocales.lugares.size, pestana == Pestana.LUGARES)
+        pintarPestana(tabVideos, R.string.multimedia_tab_videos, videosApi.size, pestana == Pestana.VIDEOS)
+        pintarPestana(tabLugares, R.string.multimedia_tab_places, if (ubicacionApi != null) 1 else 0, pestana == Pestana.LUGARES)
 
         rejilla.removeAllViews()
-        val ancho = (resources.displayMetrics.widthPixels - dp(22) * 2 - dp(12)) / 2
+        // El tamaño de tarjeta se adapta al ancho: 132 dp en móvil vertical y
+        // tarjetas más grandes en pantallas anchas (horizontal o tablet).
+        val anchoDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
+        val minimo = when {
+            anchoDp >= 900f -> 190
+            anchoDp >= 600f -> 170
+            else -> 132
+        }
+        val margen = if (anchoDp >= 600f) dp(32) else dp(22)
+        val disponible = resources.displayMetrics.widthPixels - margen * 2
+        val columnas = maxOf(2, (disponible + dp(12)) / dp(minimo))
+        rejilla.columnCount = columnas
+        val ancho = (disponible - dp(12) * (columnas - 1)) / columnas
 
         val cuantos = when (pestana) {
             Pestana.IMAGENES -> pintarImagenes(ancho)
@@ -166,7 +184,7 @@ class MultimediaActivity : BaseScreen() {
             // La API ya da el enlace del archivo; si falta, se arma con su id.
             val url = imagen.url ?: imagen.id?.let { ApiClient.urlMedio(this, it) }
             val pie = getString(R.string.ficha_media_image, imagen.mime, tamano(imagen.bytes))
-            tarjeta(ancho, pie, { menuImagen(imagen) }) { marco ->
+            tarjeta(ancho, pie, { menuImagen(imagen) }, { verImagen(url) }) { marco ->
                 ImageCache.cargar(url, cuadro(marco))
             }
             cuantos++
@@ -204,15 +222,9 @@ class MultimediaActivity : BaseScreen() {
                 duracion(video.duracionSegundos),
                 tamano(video.bytes)
             )
-            tarjeta(ancho, pie, { avisoApi() }) { marco -> icono(marco, R.drawable.ic_video) }
-            cuantos++
-        }
-
-        MediosLocales.videos.forEach { uri ->
-            tarjeta(ancho, getString(R.string.ficha_video_local), {
-                quitar(uri, MediosLocales.videos)
-            }) { marco ->
-                ImageCache.cargarVideo(this, uri, cuadro(marco))
+            val url = video.url ?: video.id?.let { ApiClient.urlMedio(this, it) }
+            tarjeta(ancho, pie, { menuVideo(video) }, { url?.let { reproducirVideo(Uri.parse(it)) } }) { marco ->
+                icono(marco, R.drawable.ic_video)
             }
             cuantos++
         }
@@ -226,20 +238,31 @@ class MultimediaActivity : BaseScreen() {
     // --------------------------------------------------------------- lugares
 
     private fun pintarLugares(ancho: Int): Int {
-        MediosLocales.lugares.toList().forEach { lugar ->
-            val pie = "%s · %s, %s".format(
-                lugar.nombre,
-                "%.5f".format(lugar.latitud),
-                "%.5f".format(lugar.longitud)
-            )
-            tarjeta(ancho, pie, { quitar(lugar) }) { marco -> icono(marco, R.drawable.ic_place) }
+        var cuantos = 0
+        val lugar = ubicacionApi
+
+        if (lugar != null) {
+            val pie = pieLugar(lugar.nombre, lugar.latitud, lugar.longitud)
+            tarjeta(
+                ancho,
+                pie,
+                { menuUbicacionApi(lugar) },
+                { verLugar(lugar.nombre, lugar.latitud, lugar.longitud) }
+            ) { marco -> icono(marco, R.drawable.ic_place) }
+            cuantos++
         }
 
-        celdaAnadir(ancho, getString(R.string.multimedia_add_place)) {
-            agregar.launch(AgregarActivity.paraUbicacion(this))
+        // Solo hay un lugar por alumno: si ya existe, se modifica desde su menú «…».
+        if (lugar == null) {
+            celdaAnadir(ancho, getString(R.string.multimedia_add_place)) {
+                agregar.launch(AgregarActivity.paraUbicacion(this, idPersonaje))
+            }
         }
-        return MediosLocales.lugares.size
+        return cuantos
     }
+
+    private fun pieLugar(nombre: String, latitud: Double, longitud: Double): String =
+        "%s · %s, %s".format(nombre, "%.5f".format(latitud), "%.5f".format(longitud))
 
     // --------------------------------------------------------------- piezas
 
@@ -248,6 +271,7 @@ class MultimediaActivity : BaseScreen() {
         ancho: Int,
         pie: String,
         alMenu: (() -> Unit)?,
+        alPulsar: (() -> Unit)? = null,
         rellenar: (FrameLayout) -> Unit
     ) {
         val columna = LinearLayout(this).apply {
@@ -259,17 +283,23 @@ class MultimediaActivity : BaseScreen() {
             layoutParams = LinearLayout.LayoutParams(ancho, ancho)
             setBackgroundResource(R.drawable.bg_card)
             clipToOutline = true
+            if (alPulsar != null) {
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { alPulsar() }
+            }
         }
         rellenar(marco)
 
         if (alMenu != null) {
             marco.addView(ImageButton(this).apply {
-                layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.TOP or Gravity.END)
-                    .apply { setMargins(0, dp(6), dp(6), 0) }
+                // 48 dp de alto y ancho: área táctil cómoda en tarjetas pequeñas.
+                layoutParams = FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END)
+                    .apply { setMargins(0, dp(2), dp(2), 0) }
                 setBackgroundResource(R.drawable.bg_circle_light)
                 setImageResource(R.drawable.ic_more)
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
-                setPadding(dp(7), dp(7), dp(7), dp(7))
+                setPadding(dp(14), dp(14), dp(14), dp(14))
                 contentDescription = getString(R.string.multimedia_menu)
                 setOnClickListener { alMenu() }
             })
@@ -280,7 +310,7 @@ class MultimediaActivity : BaseScreen() {
             layoutParams = LinearLayout.LayoutParams(ancho, LinearLayout.LayoutParams.WRAP_CONTENT)
                 .apply { topMargin = dp(7) }
             text = pie
-            textSize = 10.5f
+            textSize = if (anchoDp() >= 600f) 12.5f else 10.5f
             setTextColor(getColor(R.color.magic_taupe))
             includeFontPadding = false
             maxLines = 2
@@ -319,7 +349,7 @@ class MultimediaActivity : BaseScreen() {
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { topMargin = dp(8) }
                 text = texto
-                textSize = 12.5f
+                textSize = if (anchoDp() >= 600f) 14f else 12.5f
                 setTextColor(getColor(R.color.magic_carbon))
                 includeFontPadding = false
             })
@@ -345,26 +375,32 @@ class MultimediaActivity : BaseScreen() {
             setMargins(0, 0, dp(12), dp(14))
         }
 
-    private fun quitar(uri: Uri, lista: MutableList<Uri>) {
+    /** Menú de un vídeo de la API: eliminarlo. */
+    private fun menuVideo(video: VideoMedia) {
         AlertDialog.Builder(this)
             .setTitle(R.string.multimedia_menu)
-            .setItems(arrayOf(getString(R.string.multimedia_delete))) { _, _ ->
-                lista.remove(uri)
-                repintar()
-                Toast.makeText(this, R.string.multimedia_removed, Toast.LENGTH_SHORT).show()
-            }
+            .setItems(arrayOf(getString(R.string.multimedia_delete))) { _, _ -> borrarVideo(video) }
             .show()
     }
 
-    private fun quitar(lugar: Lugar) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.multimedia_menu)
-            .setItems(arrayOf(getString(R.string.multimedia_delete))) { _, _ ->
-                MediosLocales.lugares.remove(lugar)
-                repintar()
-                Toast.makeText(this, R.string.multimedia_removed, Toast.LENGTH_SHORT).show()
+    /** Borra el vídeo en la API y lo quita de la rejilla al confirmar. */
+    private fun borrarVideo(video: VideoMedia) {
+        val id = video.id ?: return
+        Thread {
+            val resultado = runCatching { ApiClient.borrarMedio(this, id) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                resultado.onSuccess {
+                    videosApi = videosApi.filterNot { it.id == id }
+                    repintar()
+                    Toast.makeText(this, R.string.multimedia_removed, Toast.LENGTH_SHORT).show()
+                    cargar()
+                }.onFailure { error ->
+                    Toast.makeText(this, error.message ?: "HTTP error", Toast.LENGTH_LONG).show()
+                    cargar()
+                }
             }
-            .show()
+        }.start()
     }
 
     /** Menú de una imagen de la API: por ahora solo eliminarla. */
@@ -395,7 +431,7 @@ class MultimediaActivity : BaseScreen() {
         }.start()
     }
 
-    /** Los medios de la API que no se borran (vídeos). */
+    /** Los medios de la API que no se borran. */
     private fun avisoApi() {
         AlertDialog.Builder(this)
             .setTitle(R.string.multimedia_menu)
@@ -404,7 +440,166 @@ class MultimediaActivity : BaseScreen() {
             .show()
     }
 
+    // ------------------------------------------------- visor de medios
+
+    /** Imagen a pantalla completa; un toque la cierra. */
+    private fun verImagen(url: String?) {
+        if (url.isNullOrBlank()) return
+        val vista = ImageView(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.BLACK)
+            contentDescription = getString(R.string.ficha_media_title)
+        }
+        ImageCache.cargar(url, vista)
+        val dialogo = Dialog(this)
+        dialogo.setContentView(vista)
+        vista.setOnClickListener { dialogo.dismiss() }
+        dialogo.show()
+        dialogo.window?.setLayout(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+    }
+
+    /** Vídeo a pantalla completa en [ReproductorActivity], con controles. */
+    private fun reproducirVideo(uri: Uri) {
+        startActivity(ReproductorActivity.intent(this, uri))
+    }
+
+    /** Mapa con la marca del lugar al pulsar su tarjeta. */
+    private fun verLugar(nombre: String, latitud: Double, longitud: Double) {
+        val mapa = WebView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+            setBackgroundColor(getColor(R.color.magic_parchment))
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+        }
+        val columna = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(getColor(R.color.magic_parchment))
+            setPadding(dp(18), dp(16), dp(18), dp(10))
+            addView(TextView(this@MultimediaActivity).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(12) }
+                text = nombre.ifBlank { getString(R.string.agregar_map) }
+                textSize = 18f
+                setTextColor(getColor(R.color.magic_carbon))
+            })
+            addView(mapa)
+            addView(TextView(this@MultimediaActivity).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(8) }
+                text = getString(R.string.multimedia_close)
+                gravity = Gravity.END
+                textSize = 14f
+                setTextColor(getColor(R.color.magic_gold))
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                isClickable = true
+            })
+        }
+
+        val dialogo = Dialog(this)
+        dialogo.setContentView(columna)
+        dialogo.setOnDismissListener { mapa.destroy() }
+        columna.getChildAt(2).setOnClickListener { dialogo.dismiss() }
+        dialogo.show()
+        dialogo.window?.setLayout(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(480)
+        )
+        mapa.loadDataWithBaseURL(
+            "https://tile.openstreetmap.org",
+            htmlLugar(latitud, longitud),
+            "text/html",
+            "UTF-8",
+            null
+        )
+    }
+
+    private fun htmlLugar(latitud: Double, longitud: Double): String = """
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+          <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+          <style>html,body,#mapa{height:100%;margin:0;background:#F7EFE4}
+          .leaflet-control-attribution{display:none}</style>
+          <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        </head>
+        <body>
+          <div id="mapa"></div>
+          <script>
+            var punto = [$latitud, $longitud];
+            var mapa = L.map('mapa', {zoomControl: false, attributionControl: false})
+                        .setView(punto, 16);
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19}).addTo(mapa);
+            L.marker(punto).addTo(mapa);
+          </script>
+        </body>
+        </html>
+    """.trimIndent()
+
+    // ------------------------------------------- borrar la ubicación de la API
+
+    private fun menuUbicacionApi(lugar: UbicacionMedia) {
+        val opciones = arrayOf(getString(R.string.multimedia_edit), getString(R.string.multimedia_delete))
+        AlertDialog.Builder(this)
+            .setTitle(R.string.multimedia_menu)
+            .setItems(opciones) { _, indice ->
+                if (indice == 0) {
+                    agregar.launch(
+                        AgregarActivity.paraUbicacion(
+                            this,
+                            idPersonaje,
+                            lugar.nombre,
+                            lugar.latitud,
+                            lugar.longitud
+                        )
+                    )
+                } else {
+                    borrarUbicacionApi()
+                }
+            }
+            .show()
+    }
+
+    /** Borra la ubicación con PUT `null` y la quita de la rejilla al confirmar. */
+    private fun borrarUbicacionApi() {
+        val id = idPersonaje
+        if (id.isBlank()) return
+        Thread {
+            val resultado = runCatching { ApiClient.borrarUbicacion(this, id) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                resultado.onSuccess {
+                    ubicacionApi = null
+                    repintar()
+                    Toast.makeText(this, R.string.multimedia_place_removed, Toast.LENGTH_SHORT).show()
+                    cargar()
+                }.onFailure { error ->
+                    Toast.makeText(this, error.message ?: "HTTP error", Toast.LENGTH_LONG).show()
+                    cargar()
+                }
+            }
+        }.start()
+    }
+
     private fun dp(valor: Int): Int = (valor * resources.displayMetrics.density).roundToInt()
+
+    private fun anchoDp(): Float =
+        resources.displayMetrics.widthPixels / resources.displayMetrics.density
 
     private fun tamano(bytes: Long): String = when {
         bytes >= 1_000_000 -> "%.1f MB".format(bytes / 1_000_000.0)

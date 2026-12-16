@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -125,12 +126,20 @@ class AlumnadoActivity : BaseScreen() {
     private fun construirFiltros() {
         filtros.removeAllViews()
         val casas = listOf<String?>(null) + CASAS
+        val vertical = filtros.orientation == LinearLayout.VERTICAL
+        val anchoDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
+        val grande = anchoDp >= 600f
         casas.forEach { casa ->
             val chip = TextView(this).apply {
                 text = casa ?: getString(R.string.alumnado_all)
-                textSize = 12f
+                textSize = if (grande) 15f else 12f
                 includeFontPadding = false
-                setPadding(dp(14), dp(7), dp(14), dp(7))
+                setPadding(
+                    if (grande) dp(18) else dp(14),
+                    if (grande) dp(12) else dp(7),
+                    if (grande) dp(18) else dp(14),
+                    if (grande) dp(12) else dp(7)
+                )
                 setTextColor(
                     ContextCompat.getColor(
                         this@AlumnadoActivity,
@@ -149,9 +158,18 @@ class AlumnadoActivity : BaseScreen() {
                 }
             }
             filtros.addView(chip, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = dp(8) })
+                // En vertical ocupan toda la columna y miden 48 dp de alto.
+                if (vertical) LinearLayout.LayoutParams.MATCH_PARENT
+                else LinearLayout.LayoutParams.WRAP_CONTENT,
+                if (vertical) dp(48) else LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                if (vertical) {
+                    gravity = Gravity.CENTER
+                    bottomMargin = dp(8)
+                } else {
+                    marginEnd = dp(8)
+                }
+            })
         }
     }
 

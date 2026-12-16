@@ -67,6 +67,10 @@ object ApiClient {
     fun urlGaleria(contexto: Context, id: String): String =
         urlFicha(contexto, id) + "/multimedia/imagenes"
 
+    /** Vídeos de la ficha: POST multipart con el campo `archivo`. */
+    fun urlVideos(contexto: Context, id: String): String =
+        urlFicha(contexto, id) + "/multimedia/videos"
+
     /** Borrado de un medio por su id: DELETE /api/v1/multimedia/{id}. */
     fun urlMedioBorrar(contexto: Context, id: String): String =
         Ajustes.apiUrl(contexto) + "/api/v1/multimedia/" + id
@@ -77,6 +81,56 @@ object ApiClient {
      */
     fun borrarMedio(contexto: Context, id: String) {
         borrar(urlMedioBorrar(contexto, id))
+    }
+
+    /** Ubicación GPS de la ficha: PUT con `null` borra las coordenadas. */
+    fun urlUbicacion(contexto: Context, id: String): String =
+        urlFicha(contexto, id) + "/ubicacion"
+
+    /** Borra la ubicación del personaje mandando un cuerpo `null`. */
+    fun borrarUbicacion(contexto: Context, id: String) {
+        enviar(urlUbicacion(contexto, id), "PUT", "null")
+    }
+
+    /** Crea o sustituye la única ubicación del personaje. */
+    fun guardarUbicacion(
+        contexto: Context,
+        id: String,
+        nombre: String,
+        latitud: Double,
+        longitud: Double
+    ) {
+        val cuerpo = JSONObject()
+            .put("nombre_lugar", nombre)
+            .put("latitud", latitud)
+            .put("longitud", longitud)
+            .toString()
+        enviar(urlUbicacion(contexto, id), "PUT", cuerpo)
+    }
+
+    private fun enviar(url: String, metodo: String, cuerpoJson: String) {
+        val datos = cuerpoJson.toByteArray(Charsets.UTF_8)
+        val conexion = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = metodo
+            doOutput = true
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Content-Type", "application/json")
+            setFixedLengthStreamingMode(datos.size)
+            connectTimeout = TIEMPO_LIMITE_MS
+            readTimeout = TIEMPO_LIMITE_MS
+            useCaches = false
+        }
+
+        try {
+            conexion.outputStream.use { it.write(datos) }
+            val codigo = conexion.responseCode
+            if (codigo !in 200..299) {
+                val cuerpo = conexion.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throw ErrorHttp(codigo, mensajeError(codigo, cuerpo))
+            }
+        } finally {
+            conexion.disconnect()
+        }
     }
 
     /** Límite de la API por archivo: 25 MiB. */
@@ -99,6 +153,46 @@ object ApiClient {
         val url = if (perfil) urlPerfil(contexto, id) else urlGaleria(contexto, id)
 
         return ImagenMedia.interpretar(postArchivo(url, "archivo", nombre, origen, datos))
+    }
+
+    /** Límite de la API por vídeo: 50 MiB. */
+    private const val MAXIMO_VIDEO = 50 * 1024 * 1024
+
+    /**
+     * Sube un vídeo MP4 o WebM a la ficha. El servidor comprueba el tipo real y
+     * la duración (más de 60 s devuelve 422) y responde con sus metadatos.
+     */
+    fun subirVideo(contexto: Context, id: String, uri: Uri): VideoMedia {
+        val datos = contexto.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw IOException("No se pudo leer el vídeo elegido")
+        if (datos.isEmpty()) throw IOException("El archivo está vacío")
+        if (datos.size > MAXIMO_VIDEO) throw IOException("El vídeo pasa de 50 MB")
+
+        val origen = tipoVideo(datos)
+            ?: throw IOException("Solo se admiten vídeos MP4 o WebM")
+        val nombre = if (origen == "video/webm") "video.webm" else "video.mp4"
+
+        return VideoMedia.interpretar(
+            postArchivo(
+                urlVideos(contexto, id),
+                "archivo",
+                nombre,
+                origen,
+                datos,
+                tiempoLecturaMs = 120_000
+            )
+        )
+    }
+
+    /** Tipo real del vídeo por sus primeros bytes: MP4, WebM o nada. */
+    private fun tipoVideo(datos: ByteArray): String? {
+        if (datos.size < 12) return null
+        val mp4 = datos[4] == 'f'.code.toByte() && datos[5] == 't'.code.toByte() &&
+            datos[6] == 'y'.code.toByte() && datos[7] == 'p'.code.toByte()
+        if (mp4) return "video/mp4"
+        val webm = datos[0] == 0x1A.toByte() && datos[1] == 0x45.toByte() &&
+            datos[2] == 0xDF.toByte() && datos[3] == 0xA3.toByte()
+        return if (webm) "video/webm" else null
     }
 
     /** Tipo real de la imagen por sus primeros bytes: JPG, PNG o nada. */
@@ -223,7 +317,8 @@ object ApiClient {
         campo: String,
         nombre: String,
         mime: String,
-        datos: ByteArray
+        datos: ByteArray,
+        tiempoLecturaMs: Int = 30_000
     ): String {
         val marca = "----anuariomagico" + System.nanoTime()
         val cuerpo = java.io.ByteArrayOutputStream(datos.size + 512)
@@ -244,7 +339,7 @@ object ApiClient {
             setRequestProperty("Content-Type", "multipart/form-data; boundary=$marca")
             setFixedLengthStreamingMode(enviar.size)
             connectTimeout = TIEMPO_LIMITE_MS
-            readTimeout = 30_000
+            readTimeout = tiempoLecturaMs
             useCaches = false
         }
 

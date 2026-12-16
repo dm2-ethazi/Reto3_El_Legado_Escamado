@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/magic_parchment"
+    android:orientation="vertical">
+
+    <include layout="@layout/view_app_bar" />
+
+    <!-- Cabecera compacta: alumno y pestañas en la misma fila, con letra grande -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/screen_margin"
+        android:paddingTop="14dp"
+        android:paddingEnd="@dimen/screen_margin">
+
+        <FrameLayout
+            android:layout_width="60dp"
+            android:layout_height="60dp"
+            android:background="@drawable/bg_avatar_placeholder"
+            android:clipToOutline="true">
+
+            <TextView
+                android:id="@+id/mmInicial"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:fontFamily="@font/cormorant"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:textColor="@color/magic_brown"
+                android:textSize="24sp" />
+
+            <ImageView
+                android:id="@+id/mmFoto"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:scaleType="centerCrop" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="260dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/mmNombre"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="@font/cormorant"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="@color/magic_carbon"
+                android:textSize="24sp"
+                android:textFontWeight="600" />
+
+            <TextView
+                android:id="@+id/mmCasa"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:includeFontPadding="false"
+                android:paddingStart="10dp"
+                android:paddingTop="3dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="3dp"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <HorizontalScrollView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_weight="1"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tabImagenes"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_btn_gold"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:paddingStart="20dp"
+                    android:paddingTop="11dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="11dp"
+                    android:textColor="@color/magic_carbon"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/tabVideos"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:background="@drawable/bg_btn_outline"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:paddingStart="20dp"
+                    android:paddingTop="11dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="11dp"
+                    android:textColor="@color/magic_carbon"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/tabLugares"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:background="@drawable/bg_btn_outline"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:paddingStart="20dp"
+                    android:paddingTop="11dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="11dp"
+                    android:textColor="@color/magic_carbon"
+                    android:textSize="15sp" />
+            </LinearLayout>
+        </HorizontalScrollView>
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="@dimen/screen_margin"
+            android:paddingTop="16dp"
+            android:paddingEnd="@dimen/screen_margin"
+            android:paddingBottom="20dp">
+
+            <GridLayout
+                android:id="@+id/rejilla"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:columnCount="5"
+                android:orientation="horizontal" />
+
+            <TextView
+                android:id="@+id/vacio"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:textColor="@color/magic_taupe"
+                android:textSize="15sp"
+                android:visibility="gone" />
+        </LinearLayout>
+    </ScrollView>
+
+    <include layout="@layout/view_bottom_nav" />
+</LinearLayout>

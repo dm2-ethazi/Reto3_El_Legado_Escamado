@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/magic_parchment">
+
+    <ImageView
+        android:id="@+id/backdrop"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop"
+        android:src="@drawable/hero_castle"
+        app:layout_constraintBottom_toTopOf="@id/bottomNav"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- Velo de pergamino: suaviza el paisaje para que el texto se lea bien -->
+    <View
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="#B8F7EFE4"
+        app:layout_constraintBottom_toTopOf="@id/bottomNav"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <LinearLayout
+        android:id="@+id/content"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="30dp"
+        android:paddingEnd="30dp"
+        app:layout_constraintBottom_toTopOf="@id/bottomNav"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <!-- Columna izquierda: identidad de la app sobre lámina de pergamino -->
+        <LinearLayout
+            android:id="@+id/headerContent"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="16dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_about_wash"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="@dimen/hero_header_padding_top"
+            android:paddingEnd="20dp"
+            android:paddingBottom="18dp">
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="80dp"
+                android:contentDescription="@string/home_book_desc"
+                android:src="@drawable/imagen_libro_inicio" />
+
+            <TextView
+                android:id="@+id/headerTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:fontFamily="@font/cormorant"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.01"
+                android:text="@string/home_title"
+                android:textColor="@color/magic_carbon"
+                android:textFontWeight="600"
+                android:textSize="34sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginStart="18dp"
+                android:layout_marginTop="4dp"
+                android:layout_marginEnd="18dp"
+                android:background="@drawable/bg_rule" />
+
+            <TextView
+                android:id="@+id/headerSubtitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:fontFamily="@font/cormorant_italic"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.08"
+                android:text="@string/home_subtitle"
+                android:textColor="@color/magic_brown"
+                android:textFontWeight="500"
+                android:textSize="20sp" />
+        </LinearLayout>
+
+        <!-- Columna derecha: qué hace la app y estado de la conexión -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/aboutBlock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingStart="20dp"
+                android:paddingTop="16dp"
+                android:paddingEnd="20dp"
+                android:paddingBottom="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.22"
+                    android:text="@string/about_label"
+                    android:textAllCaps="true"
+                    android:textColor="@color/magic_brown"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/aboutText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="sans-serif"
+                    android:gravity="center_horizontal"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.01"
+                    android:lineSpacingExtra="4dp"
+                    android:text="@string/about_text"
+                    android:textColor="@color/magic_brown"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/connectionIndicator"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="horizontal"
+                tools:ignore="TouchTargetSizeCheck">
+
+                <LinearLayout
+                    android:id="@+id/connectionPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_status_pill"
+                    android:elevation="4dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="18dp"
+                    android:paddingTop="11dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="11dp">
+
+                    <View
+                        android:id="@+id/connectionDot"
+                        android:layout_width="11dp"
+                        android:layout_height="11dp"
+                        android:background="@drawable/bg_status_dot" />
+
+                    <com.dm2.anuariomagico.CargandoPuntos
+                        android:id="@+id/connectionLoading"
+                        android:layout_width="38dp"
+                        android:layout_height="14dp"
+                        android:layout_marginStart="10dp"
+                        android:importantForAccessibility="no"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/connectionLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:fontFamily="sans-serif"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.16"
+                        android:text="@string/connection_label"
+                        android:textAllCaps="true"
+                        android:textColor="@color/magic_brown"
+                        android:textSize="13sp" />
+
+                    <View
+                        android:id="@+id/connectionDivider"
+                        android:layout_width="1dp"
+                        android:layout_height="14dp"
+                        android:layout_marginStart="11dp"
+                        android:layout_marginEnd="11dp"
+                        android:alpha="0.55"
+                        android:background="@color/magic_brown" />
+
+                    <TextView
+                        android:id="@+id/connectionText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif"
+                        android:includeFontPadding="false"
+                        android:text="@string/connection_status"
+                        android:textColor="@color/magic_brown"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/bottomNav"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/nav_height"
+        android:background="@drawable/bg_nav"
+        android:elevation="10dp"
+        android:orientation="horizontal"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <LinearLayout
+            android:id="@+id/navHome"
+            style="@style/Widget.Anuario.NavItem">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_home" />
+
+            <TextView
+                style="@style/Widget.Anuario.NavLabel"
+                android:text="@string/nav_home"
+                android:textColor="@color/magic_gold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/navAlumnado"
+            style="@style/Widget.Anuario.NavItem">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_people"
+                app:tint="@color/magic_nav_label" />
+
+            <TextView
+                style="@style/Widget.Anuario.NavLabel"
+                android:text="@string/nav_students"
+                android:textColor="@color/magic_nav_label" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/navConexion"
+            style="@style/Widget.Anuario.NavItem">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_sync"
+                app:tint="@color/magic_nav_label" />
+
+            <TextView
+                style="@style/Widget.Anuario.NavLabel"
+                android:text="@string/nav_connection"
+                android:textColor="@color/magic_nav_label" />
+        </LinearLayout>
+    </LinearLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -28,9 +28,32 @@ data class ImagenMedia(
 
 /** Vídeo de la galería, con su duración real. */
 data class VideoMedia(
+    val id: String?,
     val mime: String,
     val bytes: Long,
-    val duracionSegundos: Double
+    val duracionSegundos: Double,
+    val url: String?
+) {
+    companion object {
+        /** Respuesta de subir un vídeo a la ficha. */
+        fun interpretar(cuerpo: String): VideoMedia {
+            val raiz = JSONObject(cuerpo.trim())
+            return VideoMedia(
+                id = raiz.optString("id", "").ifBlank { null },
+                mime = raiz.optString("mime", "vídeo"),
+                bytes = raiz.optLong("bytes", 0L),
+                duracionSegundos = raiz.optDouble("duracion_segundos", 0.0),
+                url = raiz.optString("url", "").ifBlank { null }
+            )
+        }
+    }
+}
+
+/** Lugar guardado en la API (`ubicacion_muggle`). */
+data class UbicacionMedia(
+    val nombre: String,
+    val latitud: Double,
+    val longitud: Double
 )
 
 /**
@@ -53,7 +76,8 @@ data class DetallePersonaje(
     val descripcion: String?,
     val imagen: String?,
     val imagenes: List<ImagenMedia>,
-    val videos: List<VideoMedia>
+    val videos: List<VideoMedia>,
+    val ubicacion: UbicacionMedia?
 ) {
     companion object {
 
@@ -78,7 +102,8 @@ data class DetallePersonaje(
                 descripcion = texto(raiz, "descripcion", "description", "biografia"),
                 imagen = retrato ?: texto(raiz, "imagen_url", "imagen", "foto", "image"),
                 imagenes = imagenes,
-                videos = videos(multimedia?.optJSONArray("videos"))
+                videos = videos(multimedia?.optJSONArray("videos")),
+                ubicacion = ubicacion(raiz.optJSONObject("ubicacion_muggle"))
             )
         }
 
@@ -101,11 +126,24 @@ data class DetallePersonaje(
             return (0 until array.length()).mapNotNull { indice ->
                 val objeto = array.optJSONObject(indice) ?: return@mapNotNull null
                 VideoMedia(
+                    id = texto(objeto, "id"),
                     mime = texto(objeto, "mime") ?: "vídeo",
                     bytes = objeto.optLong("bytes", 0L),
-                    duracionSegundos = objeto.optDouble("duracion_segundos", 0.0)
+                    duracionSegundos = objeto.optDouble("duracion_segundos", 0.0),
+                    url = texto(objeto, "url")
                 )
             }
+        }
+
+        private fun ubicacion(objeto: JSONObject?): UbicacionMedia? {
+            if (objeto == null) return null
+            val latitud = texto(objeto, "latitud")?.toDoubleOrNull() ?: return null
+            val longitud = texto(objeto, "longitud")?.toDoubleOrNull() ?: return null
+            return UbicacionMedia(
+                nombre = texto(objeto, "nombre_lugar", "nombre") ?: "",
+                latitud = latitud,
+                longitud = longitud
+            )
         }
 
         private fun texto(objeto: JSONObject, vararg claves: String): String? {

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pantallas anchas en horizontal (p. ej. Xiaomi 23073RPBFG: 1097 x 686 dp). -->
+    <dimen name="screen_margin">32dp</dimen>
+    <dimen name="app_bar_height">56dp</dimen>
+    <dimen name="nav_height">76dp</dimen>
+    <dimen name="row_alumno_height">64dp</dimen>
+</resources>

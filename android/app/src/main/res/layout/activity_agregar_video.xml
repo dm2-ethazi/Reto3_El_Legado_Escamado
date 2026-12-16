@@ -226,6 +226,35 @@
                     android:textSize="13.5sp" />
             </LinearLayout>
 
+            <LinearLayout
+                android:id="@+id/grabarVideo"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_btn_outline"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_camera" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:text="@string/agregar_record_video"
+                    android:textColor="@color/magic_carbon"
+                    android:textSize="13.5sp" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/guardarVideo"
                 android:layout_width="match_parent"

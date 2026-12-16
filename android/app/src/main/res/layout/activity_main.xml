@@ -69,10 +69,10 @@
             android:paddingEnd="@dimen/screen_margin">
 
             <ImageView
-                android:layout_width="68dp"
-                android:layout_height="49dp"
+                android:layout_width="match_parent"
+                android:layout_height="100dp"
                 android:contentDescription="@string/home_book_desc"
-                android:src="@drawable/ic_book" />
+                android:src="@drawable/imagen_libro_inicio" />
 
             <TextView
                 android:id="@+id/headerTitle"

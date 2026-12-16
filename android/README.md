@@ -38,6 +38,10 @@ La app lee la dirección base de `SharedPreferences` (`Ajustes.kt`), así que se
 
 ## Pantallas y funciones
 
+- **Orientación**: la app gira con el dispositivo. En horizontal usa las variantes de `res/layout-land/`: Inicio en dos columnas, Alumnado con búsqueda y filtros a la izquierda y la lista a la derecha, Ficha con retrato a la izquierda y datos a la derecha, Multimedia con cabecera compacta y más columnas en la rejilla, los formularios con zona de vista previa o mapa a la izquierda y acciones a la derecha, y Conexión con las dos tarjetas en paralelo. `values-land/dimens.xml` reduce la barra superior y la barra inferior.
+- **Pantallas anchas en horizontal** (`sw600dp-land`, como el Xiaomi 23073RPBFG: 1920×1200 px a 280 ppp = 1097×686 dp): `layout-sw600dp-land/activity_multimedia.xml` usa avatar y pestañas más grandes, y `values-sw600dp-land/dimens.xml` márgenes de 32 dp. La rejilla de `MultimediaActivity` elige el tamaño de tarjeta según el ancho en dp: 132 dp en móvil vertical, 170 dp desde 600 dp y 190 dp desde 900 dp; con 1097 dp salen 5 columnas de unos 197 dp y el pie de tarjeta pasa a 12,5sp.
+- **Alumnado en pantalla ancha en horizontal** (`layout-sw600dp-land/activity_alumnado.xml`): búsqueda de 56 dp de alto con letra de 16sp, filtros de casa en vertical (48 dp de alto cada uno, 15sp y a todo el ancho de la columna) y botones Anterior/Siguiente de 48 dp de alto con 14sp.
+
 ### Inicio (`MainActivity`)
 - Portada del anuario con indicador del estado de la API: **Conectado** (verde), **Parcial** (naranja) o **Sin conexión** (rojo).
 - Al entrar o volver a la pantalla se consulta `GET /api/v1/health`; mientras se espera se ven tres puntos en movimiento.
@@ -64,34 +68,35 @@ La app lee la dirección base de `SharedPreferences` (`Ajustes.kt`), así que se
 - Dato verificado antes que aproximado: si falta el real, se muestra el provisional con la etiqueta «Nacimiento provisional» o «Nacionalidad provisional».
 - Fecha en formato `dd/MM/yyyy`.
 - Un 404 muestra «Ese identificador no existe en la API» sin botón; un fallo de red muestra el error con **Reintentar**.
-- **Botón de cámara**: abre un menú con **Hacer foto** (avisa de que aún no está) y **Elegir de galería** (abre el selector de imágenes y sube el archivo como retrato con `POST /api/v1/personajes/{id}/multimedia/perfil`).
+- **Botón de cámara**: abre un menú con **Hacer foto** y **Elegir de galería**. **Hacer foto** pide permiso de cámara y abre la cámara del sistema; la foto se sube como retrato con `POST /api/v1/personajes/{id}/multimedia/perfil`. **Elegir de galería** abre el selector de imágenes y sube el archivo como retrato. Si se deniega el permiso, se avisa y la app sigue funcionando.
 - Mientras sube una imagen se ve un diálogo con rueda y «Subiendo la imagen…».
 - Botón **Multimedia** para abrir la galería del alumno.
 
 ### Multimedia (`MultimediaActivity`)
 - Galería con pestañas y contador: **Imágenes (n)**, **Vídeos (n)** y **Lugares (n)**.
 - Rejilla de dos columnas; cada tarjeta tiene su pie con tipo, tamaño y, en vídeo, duración.
-- Pestaña **Imágenes**: trae las imágenes de la API (`detalle.imagenes`) y muestra el archivo desde `/api/v1/multimedia/{id}/contenido`. El menú «…» de cada imagen permite **Eliminar** (`DELETE /api/v1/multimedia/{id}`, 204). La tarjeta **Añadir imagen** abre la pantalla de subida.
-- Pestaña **Vídeos**: muestra los vídeos que devuelve la API (sin borrado desde la app) y los guardados en el dispositivo durante la sesión (`MediosLocales`), que sí se pueden quitar. **Añadir vídeo** abre el formulario de vídeo.
-- Pestaña **Lugares**: muestra los lugares guardados en la sesión con nombre y coordenadas; el menú «…» permite eliminarlos. **Añadir lugar** abre el mapa.
-- Los vídeos y lugares locales viven solo en memoria: se pierden al cerrar la app.
+- Pestaña **Imágenes**: trae las imágenes de la API (`detalle.imagenes`) y muestra el archivo desde `/api/v1/multimedia/{id}/contenido`. Al pulsar una tarjeta se abre la imagen a pantalla completa. El menú «…» de cada imagen permite **Eliminar** (`DELETE /api/v1/multimedia/{id}`, 204). La tarjeta **Añadir imagen** abre la pantalla de subida.
+- Pestaña **Vídeos**: muestra los vídeos que devuelve la API. Al pulsar una tarjeta se abre `ReproductorActivity` a pantalla completa con controles, botón de volver arriba a la izquierda y la pantalla encendida (`FLAG_KEEP_SCREEN_ON`). El vídeo remoto se descarga antes al caché de la app («Cargando vídeo…») y se reproduce desde el archivo local, porque el servidor no atiende peticiones `Range` y entrega siempre el archivo completo con un 200. El menú «…» permite **Eliminar** (`DELETE /api/v1/multimedia/{id}`). **Añadir vídeo** abre el formulario de vídeo.
+- Pestaña **Lugares**: cada alumno tiene como mucho un lugar, el de la API (`ubicacion_muggle`), con nombre y coordenadas. Al pulsar la tarjeta se abre un mapa con la marca del lugar. El menú «…» permite **Modificar** (abre el formulario relleno) y **Eliminar** (`PUT /api/v1/personajes/{id}/ubicacion` con cuerpo `null`). La tarjeta **Añadir lugar** solo aparece si el alumno no tiene lugar; si ya lo tiene, se modifica desde el menú «…».
 
 ### Añadir imagen (`AgregarActivity`, modo imagen)
 - Selecciona una imagen JPG o PNG de hasta 25 MiB.
-- **Hacer foto** avisa de que no está disponible; **Elegir de galería** abre el selector.
+- **Hacer foto** pide permiso de cámara y abre la cámara del sistema; la imagen se previsualiza igual que la de galería. **Elegir de galería** abre el selector.
 - **Guardar** la sube con `POST /api/v1/personajes/{id}/multimedia/imagenes` (`multipart/form-data`, campo `archivo`) y vuelve a la galería. Mientras sube se ve el mismo diálogo de carga y el botón queda deshabilitado.
 - El tipo real se comprueba por los primeros bytes del archivo, no por su extensión.
 
 ### Añadir vídeo (`AgregarActivity`, modo vídeo)
-- Selecciona un vídeo y muestra reproductor, nombre, duración y tamaño.
-- Marca si es válido: duración de 0,5 a 60 segundos. Si pasa de 60 s, no deja guardarlo.
-- **Guardar** lo añade a la lista local de la galería; no se envía a la API.
+- **Elegir de galería** selecciona un vídeo; **Grabar vídeo** pide permisos de cámara y micrófono y abre la grabadora del sistema con un límite de 60 segundos. Si se deniegan, se avisa y la app sigue funcionando.
+- Muestra reproductor, nombre, duración y tamaño, y marca si es válido: duración de 0,5 a 60 s, MIME real MP4 o WebM (por los primeros bytes) y hasta 50 MiB. Si pasa de 60 s, no deja guardarlo ni lo transmite.
+- **Guardar** lo sube con `POST /api/v1/personajes/{id}/multimedia/videos` (`multipart/form-data`, campo `archivo`), con el botón deshabilitado y el diálogo de carga; al ir bien se vuelve a la galería. Un error HTTP o de red se muestra sin cerrar la pantalla.
 
 ### Añadir ubicación (`AgregarActivity`, modo ubicación)
 - Mapa real de OpenStreetMap con Leaflet dentro de un `WebView`; se mueve y se toca.
 - Al tocar el mapa se coloca una marca y se rellenan latitud y longitud.
-- **Guardar ubicación** pide nombre y punto marcado, y guarda el lugar en la lista local.
-- **Centrar mapa** avisa de que aún no se lee la posición del dispositivo.
+- **Guardar ubicación** pide un nombre libre y las coordenadas. Se pueden tocar en el mapa o escribir la latitud y la longitud en sus campos (aceptan coma decimal; rango latitud -90..90 y longitud -180..180); al escribir, la marca y el mapa se mueven. Se guarda con `PUT /api/v1/personajes/{id}/ubicacion` (`nombre_lugar`, `latitud`, `longitud`), que crea el lugar o sustituye el que ya hay.
+- En modo **Modificar** el formulario llega con el nombre, las coordenadas y la marca del lugar actual.
+- Al abrir el formulario se pide permiso de ubicación. Si se concede, en un lugar nuevo se rellenan las coordenadas reales del dispositivo (con `LocationManager`) y la marca; en modo modificar no se pisan las que ya hay.
+- **Centrar mapa** pide el permiso si falta y centra el mapa y la marca en la posición real. Si se deniega el permiso o no hay GPS/última posición, se avisa y el mapa y las coordenadas manuales siguen funcionando.
 
 ## Endpoints que usa la app
 
@@ -102,7 +107,10 @@ La app lee la dirección base de `SharedPreferences` (`Ajustes.kt`), así que se
 | Ficha completa | `GET /api/v1/personajes/{id}` |
 | Subir retrato | `POST /api/v1/personajes/{id}/multimedia/perfil` (multipart, campo `archivo`) |
 | Subir imagen de galería | `POST /api/v1/personajes/{id}/multimedia/imagenes` (multipart, campo `archivo`) |
+| Subir vídeo | `POST /api/v1/personajes/{id}/multimedia/videos` (multipart, campo `archivo`) |
 | Borrar un medio | `DELETE /api/v1/multimedia/{id}` (204) |
+| Crear o modificar la ubicación | `PUT /api/v1/personajes/{id}/ubicacion` con `nombre_lugar`, `latitud` y `longitud` |
+| Borrar la ubicación | `PUT /api/v1/personajes/{id}/ubicacion` con cuerpo `null` |
 | Ver el archivo de un medio | `GET /api/v1/multimedia/{id}/contenido` |
 
 Todas las peticiones se hacen fuera del hilo principal con `HttpURLConnection`; el tiempo límite es de 8 s (30 s al subir un archivo).
@@ -122,9 +130,11 @@ app/src/main/java/com/dm2/anuariomagico/
   AlumnadoActivity.kt   Listado paginado
   FichaActivity.kt      Ficha del personaje
   MultimediaActivity.kt Galería con pestañas
+  ReproductorActivity.kt Reproductor a pantalla completa
   AgregarActivity.kt    Añadir imagen, vídeo o ubicación
+  Archivos.kt           Archivos temporales para la cámara (FileProvider)
   ConexionActivity.kt   Ajustes de conexión y estado de la API
-  MediosLocales.kt      Vídeos y lugares en memoria
+  MediosLocales.kt      Vídeos en memoria (sin uso)
   ImageCache.kt         Carga de imágenes del dispositivo y de la API
   CargandoPuntos.kt     Animación de tres puntos
   Casas.kt              Píldora de la casa
@@ -137,8 +147,10 @@ app/src/main/res/values/   Textos, colores, temas y tamaños
 
 AndroidX Activity, AppCompat, Core, ConstraintLayout, RecyclerView y Material. El cliente HTTP usa `HttpURLConnection` de la biblioteca estándar; el mapa se carga con Leaflet desde CDN dentro de un `WebView`.
 
-## Pendiente
+## Permisos
 
-- Captura real con la cámara (hoy solo se avisa).
-- Subir vídeos y lugares a la API; ahora se guardan en memoria.
-- Leer la ubicación del dispositivo para el botón **Centrar mapa**.
+- `INTERNET`: consultas y subidas a la API.
+- `CAMERA`: hacer fotos y grabar vídeo.
+- `RECORD_AUDIO`: grabar vídeo con sonido.
+- `ACCESS_FINE_LOCATION` y `ACCESS_COARSE_LOCATION`: leer la ubicación real para el lugar.
+- Se piden en el momento de usarlos; si se deniegan, la app avisa y sigue funcionando con la galería o las coordenadas manuales.
