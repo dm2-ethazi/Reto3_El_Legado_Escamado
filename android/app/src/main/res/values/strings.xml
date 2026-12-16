@@ -45,8 +45,8 @@
     <string name="conexion_title">Conexión</string>
     <string name="conexion_server">Servidor</string>
     <string name="conexion_server_label">Dirección de la API</string>
-    <string name="conexion_url_hint">http://172.20.106.108:8000</string>
-    <string name="conexion_url_invalid">Dirección no válida. Usa http://host:puerto, por ejemplo http://172.20.106.108:8000</string>
+    <string name="conexion_url_hint">https://uncivil-kindred-clock.ngrok-free.dev</string>
+    <string name="conexion_url_invalid">Dirección no válida. Usa http(s)://host, por ejemplo https://uncivil-kindred-clock.ngrok-free.dev</string>
     <string name="conexion_health">Salud de la API</string>
     <string name="conexion_endpoint">Endpoint</string>
     <string name="conexion_version">Versión</string>

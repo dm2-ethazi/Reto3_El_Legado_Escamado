@@ -11,8 +11,8 @@ import java.net.URI
  */
 object Ajustes {
 
-    /** FastAPI del equipo; se puede cambiar en cualquier momento desde Conexión. */
-    const val API_POR_DEFECTO = "http://172.20.106.108:8000"
+    /** API pública por túnel; se puede cambiar en cualquier momento desde Conexión. */
+    const val API_POR_DEFECTO = "https://uncivil-kindred-clock.ngrok-free.dev"
 
     /** En el emulador 10.0.2.2 es el equipo anfitrión. */
     const val API_EMULADOR = "http://10.0.2.2:8000"

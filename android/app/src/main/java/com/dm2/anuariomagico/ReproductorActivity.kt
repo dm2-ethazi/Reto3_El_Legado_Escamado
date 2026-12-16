@@ -32,6 +32,8 @@ class ReproductorActivity : Activity() {
         private const val TIEMPO_CONEXION_MS = 10_000
         private const val TIEMPO_LECTURA_MS = 60_000
         private const val TROZO = 64 * 1024
+        private const val ESTADO_POSICION = "video_posicion"
+        private const val ESTADO_REPRODUCIENDO = "video_reproduciendo"
 
         fun intent(contexto: Context, uri: Uri): Intent =
             Intent(contexto, ReproductorActivity::class.java)
@@ -53,7 +55,13 @@ class ReproductorActivity : Activity() {
         super.onCreate(savedInstanceState)
         // Que la pantalla no se atenúe mientras se ve el vídeo.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        ocultarBarraNavegacion(this)
         setContentView(R.layout.activity_reproductor)
+        // Tras girar la pantalla se retoma el vídeo donde estaba.
+        savedInstanceState?.let {
+            posicion = it.getInt(ESTADO_POSICION, 0)
+            reproduciendo = it.getBoolean(ESTADO_REPRODUCIENDO, false)
+        }
         video = findViewById(R.id.reproductor)
         cargando = findViewById(R.id.cargando)
         findViewById<android.view.View>(R.id.btnSalir).setOnClickListener { finish() }
@@ -134,7 +142,8 @@ class ReproductorActivity : Activity() {
         video.setOnPreparedListener {
             preparado = true
             cargando.visibility = View.GONE
-            it.start()
+            if (posicion > 0) it.seekTo(posicion)
+            if (reproduciendo) it.start()
         }
         video.setOnErrorListener { _, _, _ ->
             Toast.makeText(this, R.string.multimedia_video_error, Toast.LENGTH_SHORT).show()
@@ -158,6 +167,17 @@ class ReproductorActivity : Activity() {
             video.seekTo(posicion)
             if (reproduciendo) video.start()
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) ocultarBarraNavegacion(this)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(ESTADO_POSICION, posicion)
+        outState.putBoolean(ESTADO_REPRODUCIENDO, reproduciendo)
     }
 
     override fun onDestroy() {

@@ -44,6 +44,14 @@ class AgregarActivity : BaseScreen() {
         private const val MODO_VIDEO = "video"
         private const val MODO_UBICACION = "ubicacion"
 
+        /** Claves para recuperar lo elegido tras girar la pantalla. */
+        private const val ESTADO_URI_IMAGEN = "agregar_uri_imagen"
+        private const val ESTADO_URI_FOTO = "agregar_uri_foto"
+        private const val ESTADO_URI_VIDEO = "agregar_uri_video"
+        private const val ESTADO_URI_GRABADO = "agregar_uri_grabado"
+        private const val ESTADO_LAT = "agregar_lat_guardada"
+        private const val ESTADO_LNG = "agregar_lng_guardada"
+
         /** El enunciado pide vídeos de un minuto como mucho. */
         private const val MAX_VIDEO = 60.0
         private const val MAX_VIDEO_BYTES = 50L * 1024 * 1024
@@ -153,15 +161,15 @@ class AgregarActivity : BaseScreen() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         when (intent.getStringExtra(EXTRA_MODO)) {
-            MODO_VIDEO -> montarVideo()
-            MODO_UBICACION -> montarUbicacion()
-            else -> montarImagen()
+            MODO_VIDEO -> montarVideo(savedInstanceState)
+            MODO_UBICACION -> montarUbicacion(savedInstanceState)
+            else -> montarImagen(savedInstanceState)
         }
     }
 
     // ---------------------------------------------------------------- imagen
 
-    private fun montarImagen() {
+    private fun montarImagen(savedInstanceState: Bundle? = null) {
         setContentView(R.layout.activity_agregar_imagen)
         setupScreen()
         findViewById<TextView>(R.id.appBarTitle).text = getString(R.string.agregar_imagen_title)
@@ -178,6 +186,10 @@ class AgregarActivity : BaseScreen() {
             }
             subirImagen(uri)
         }
+
+        // Tras girar la pantalla vuelve la imagen elegida.
+        savedInstanceState?.getString(ESTADO_URI_FOTO)?.let { uriFoto = Uri.parse(it) }
+        savedInstanceState?.getString(ESTADO_URI_IMAGEN)?.let { pintarImagen(Uri.parse(it)) }
     }
 
     /** Pinta en la zona de selección la imagen elegida o hecha con la cámara. */
@@ -245,7 +257,7 @@ class AgregarActivity : BaseScreen() {
 
     // ----------------------------------------------------------------- vídeo
 
-    private fun montarVideo() {
+    private fun montarVideo(savedInstanceState: Bundle? = null) {
         setContentView(R.layout.activity_agregar_video)
         setupScreen()
         findViewById<TextView>(R.id.appBarTitle).text = getString(R.string.agregar_video_title)
@@ -287,6 +299,10 @@ class AgregarActivity : BaseScreen() {
             }
             subirVideo(uri)
         }
+
+        // Tras girar la pantalla vuelve el vídeo elegido con su duración y tamaño.
+        savedInstanceState?.getString(ESTADO_URI_GRABADO)?.let { uriVideoGrabado = Uri.parse(it) }
+        savedInstanceState?.getString(ESTADO_URI_VIDEO)?.let { mostrarVideo(Uri.parse(it)) }
     }
 
     /** Abre la grabadora del sistema con un límite de 60 segundos. */
@@ -461,7 +477,7 @@ class AgregarActivity : BaseScreen() {
 
     // -------------------------------------------------------------- ubicación
 
-    private fun montarUbicacion() {
+    private fun montarUbicacion(savedInstanceState: Bundle? = null) {
         setContentView(R.layout.activity_agregar_ubicacion)
         setupScreen()
         val nombrePrevio = intent.getStringExtra(EXTRA_NOMBRE)
@@ -475,6 +491,12 @@ class AgregarActivity : BaseScreen() {
             findViewById<EditText>(R.id.nombreLugar).setText(nombrePrevio)
             latitud = intent.getDoubleExtra(EXTRA_LAT, Double.NaN).takeIf { !it.isNaN() }
             longitud = intent.getDoubleExtra(EXTRA_LNG, Double.NaN).takeIf { !it.isNaN() }
+        }
+
+        // Al girar manda el punto que ya se había marcado o escrito.
+        if (savedInstanceState != null && savedInstanceState.containsKey(ESTADO_LAT)) {
+            latitud = savedInstanceState.getDouble(ESTADO_LAT)
+            longitud = savedInstanceState.getDouble(ESTADO_LNG)
         }
 
         val mapa = findViewById<WebView>(R.id.mapaLugar)
@@ -535,8 +557,9 @@ class AgregarActivity : BaseScreen() {
             centrarEnUbicacionReal()
         }
         // Al abrir la captura se pide la ubicación real: en un lugar nuevo rellena
-        // las coordenadas; al modificar, no toca las que ya hay.
-        solicitarUbicacionAlAbrir(editar)
+        // las coordenadas; al modificar, no toca las que ya hay. Al girar no se
+        // repite para no pisar el punto elegido.
+        if (savedInstanceState == null) solicitarUbicacionAlAbrir(editar)
         findViewById<View>(R.id.guardarUbicacion).setOnClickListener {
             val nombreLugar = findViewById<EditText>(R.id.nombreLugar).text.toString().trim()
             if (nombreLugar.isEmpty()) {
@@ -753,6 +776,16 @@ class AgregarActivity : BaseScreen() {
         </body>
         </html>
     """.trimIndent()
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        uriImagen?.let { outState.putString(ESTADO_URI_IMAGEN, it.toString()) }
+        uriFoto?.let { outState.putString(ESTADO_URI_FOTO, it.toString()) }
+        uriVideo?.let { outState.putString(ESTADO_URI_VIDEO, it.toString()) }
+        uriVideoGrabado?.let { outState.putString(ESTADO_URI_GRABADO, it.toString()) }
+        latitud?.let { outState.putDouble(ESTADO_LAT, it) }
+        longitud?.let { outState.putDouble(ESTADO_LNG, it) }
+    }
 
     override fun onDestroy() {
         mapaWeb?.let {

@@ -1,5 +1,6 @@
 package com.dm2.anuariomagico
 
+import android.app.Activity
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -12,9 +13,18 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updatePadding
 import androidx.core.widget.ImageViewCompat
+
+/** Oculta la barra de navegación del sistema; se muestra al deslizar desde el borde. */
+fun ocultarBarraNavegacion(activity: Activity) {
+    val control = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+    control.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    control.hide(WindowInsetsCompat.Type.navigationBars())
+}
 
 /** Base de las pantallas con barra superior y barra de navegación. */
 abstract class BaseScreen : AppCompatActivity() {
@@ -24,6 +34,7 @@ abstract class BaseScreen : AppCompatActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(ContextCompat.getColor(this, R.color.magic_brown))
         )
+        ocultarBarraNavegacion(this)
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { _, insets ->
             val barras = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -55,6 +66,11 @@ abstract class BaseScreen : AppCompatActivity() {
     protected fun ocultarSubiendo() {
         dialogoSubida?.dismiss()
         dialogoSubida = null
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) ocultarBarraNavegacion(this)
     }
 
     override fun onDestroy() {

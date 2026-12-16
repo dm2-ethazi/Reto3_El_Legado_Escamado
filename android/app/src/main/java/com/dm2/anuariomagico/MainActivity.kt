@@ -32,6 +32,7 @@ class MainActivity : AppCompatActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(getColor(R.color.magic_brown))
         )
+        ocultarBarraNavegacion(this)
         setContentView(R.layout.activity_main)
 
         val header = findViewById<View>(R.id.headerContent)
@@ -66,6 +67,11 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         comprobar()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) ocultarBarraNavegacion(this)
     }
 
     /** Refleja el estado real de la API en el indicador de la portada. */

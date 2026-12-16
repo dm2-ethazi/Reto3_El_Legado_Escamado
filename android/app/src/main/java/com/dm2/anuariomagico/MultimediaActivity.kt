@@ -15,6 +15,7 @@ import android.widget.GridLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +34,8 @@ class MultimediaActivity : BaseScreen() {
         private const val EXTRA_NOMBRE = "mm_nombre"
         private const val EXTRA_CASA = "mm_casa"
         private const val EXTRA_IMAGEN = "mm_imagen"
+        private const val ESTADO_PESTANA = "mm_pestana"
+        private const val ESTADO_SCROLL = "mm_scroll"
 
         fun intent(
             contexto: Context,
@@ -56,7 +59,11 @@ class MultimediaActivity : BaseScreen() {
     private var videosApi: List<VideoMedia> = emptyList()
     private var ubicacionApi: UbicacionMedia? = null
 
+    /** Desplazamiento a recuperar tras girar la pantalla. */
+    private var scrollPendiente: Int? = null
+
     private lateinit var rejilla: GridLayout
+    private lateinit var scroll: ScrollView
     private lateinit var vacio: TextView
     private lateinit var tabImagenes: TextView
     private lateinit var tabVideos: TextView
@@ -77,6 +84,12 @@ class MultimediaActivity : BaseScreen() {
         setContentView(R.layout.activity_multimedia)
         setupScreen()
 
+        // Al girar se conserva la pestaña abierta y el desplazamiento de la rejilla.
+        pestana = savedInstanceState?.getString(ESTADO_PESTANA)
+            ?.let { nombre -> Pestana.values().firstOrNull { it.name == nombre } }
+            ?: Pestana.IMAGENES
+        scrollPendiente = savedInstanceState?.getInt(ESTADO_SCROLL, 0)?.takeIf { it > 0 }
+
         val nombre = intent.getStringExtra(EXTRA_NOMBRE).orEmpty()
         findViewById<TextView>(R.id.appBarTitle).text =
             getString(R.string.multimedia_title_name, nombre)
@@ -88,6 +101,7 @@ class MultimediaActivity : BaseScreen() {
         ImageCache.cargar(imagenActual, findViewById(R.id.mmFoto))
 
         rejilla = findViewById(R.id.rejilla)
+        scroll = findViewById(R.id.scrollMultimedia)
         vacio = findViewById(R.id.vacio)
         tabImagenes = findViewById(R.id.tabImagenes)
         tabVideos = findViewById(R.id.tabVideos)
@@ -140,16 +154,25 @@ class MultimediaActivity : BaseScreen() {
         pintarPestana(tabLugares, R.string.multimedia_tab_places, if (ubicacionApi != null) 1 else 0, pestana == Pestana.LUGARES)
 
         rejilla.removeAllViews()
-        // El tamaño de tarjeta se adapta al ancho: 132 dp en móvil vertical y
-        // tarjetas más grandes en pantallas anchas (horizontal o tablet).
+        // En horizontal la rejilla vive en la columna derecha: hace falta su ancho
+        // real, así que se espera a que el layout la coloque.
+        if (rejilla.width == 0) {
+            rejilla.post { if (!isFinishing && !isDestroyed) repintar() }
+            return
+        }
+        // El tamaño de tarjeta se adapta al ancho de la rejilla: 132 dp en móvil
+        // vertical y tarjetas más grandes en pantallas anchas. En un móvil en
+        // horizontal (cabecera a la izquierda) las tarjetas son medianas para que
+        // quepan varias columnas en la columna derecha.
         val anchoDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
+        val altoDp = resources.displayMetrics.heightPixels / resources.displayMetrics.density
         val minimo = when {
+            altoDp < 520f -> 112
             anchoDp >= 900f -> 190
             anchoDp >= 600f -> 170
             else -> 132
         }
-        val margen = if (anchoDp >= 600f) dp(32) else dp(22)
-        val disponible = resources.displayMetrics.widthPixels - margen * 2
+        val disponible = rejilla.width
         val columnas = maxOf(2, (disponible + dp(12)) / dp(minimo))
         rejilla.columnCount = columnas
         val ancho = (disponible - dp(12) * (columnas - 1)) / columnas
@@ -168,6 +191,20 @@ class MultimediaActivity : BaseScreen() {
                 Pestana.LUGARES -> R.string.multimedia_empty_places
             }
         )
+
+        // Con la rejilla ya pintada se recupera el desplazamiento guardado.
+        if (cuantos > 0) {
+            scrollPendiente?.let { y ->
+                scrollPendiente = null
+                scroll.post { scroll.scrollTo(0, y) }
+            }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(ESTADO_PESTANA, pestana.name)
+        if (::scroll.isInitialized) outState.putInt(ESTADO_SCROLL, scroll.scrollY)
     }
 
     private fun pintarPestana(vista: TextView, texto: Int, cuantos: Int, activa: Boolean) {
@@ -280,6 +317,7 @@ class MultimediaActivity : BaseScreen() {
         }
 
         val marco = FrameLayout(this).apply {
+            // Cuadro cuadrado: la vista previa tiene el mismo ancho que alto.
             layoutParams = LinearLayout.LayoutParams(ancho, ancho)
             setBackgroundResource(R.drawable.bg_card)
             clipToOutline = true
@@ -310,7 +348,11 @@ class MultimediaActivity : BaseScreen() {
             layoutParams = LinearLayout.LayoutParams(ancho, LinearLayout.LayoutParams.WRAP_CONTENT)
                 .apply { topMargin = dp(7) }
             text = pie
-            textSize = if (anchoDp() >= 600f) 12.5f else 10.5f
+            textSize = when {
+                ancho < dp(130) -> 9.5f
+                anchoDp() >= 600f -> 12.5f
+                else -> 10.5f
+            }
             setTextColor(getColor(R.color.magic_taupe))
             includeFontPadding = false
             maxLines = 2
@@ -338,7 +380,8 @@ class MultimediaActivity : BaseScreen() {
             gravity = Gravity.CENTER
             orientation = LinearLayout.VERTICAL
             addView(ImageView(this@MultimediaActivity).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
+                val lado = if (ancho < dp(130)) dp(20) else dp(26)
+                layoutParams = LinearLayout.LayoutParams(lado, lado)
                 setImageResource(R.drawable.ic_add)
                 contentDescription = null
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -349,7 +392,11 @@ class MultimediaActivity : BaseScreen() {
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { topMargin = dp(8) }
                 text = texto
-                textSize = if (anchoDp() >= 600f) 14f else 12.5f
+                textSize = when {
+                    ancho < dp(130) -> 11f
+                    anchoDp() >= 600f -> 14f
+                    else -> 12.5f
+                }
                 setTextColor(getColor(R.color.magic_carbon))
                 includeFontPadding = false
             })

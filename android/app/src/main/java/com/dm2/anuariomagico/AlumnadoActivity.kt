@@ -29,6 +29,13 @@ class AlumnadoActivity : BaseScreen() {
     companion object {
         /** Casas del enumerado `casa` de la API. */
         private val CASAS = listOf("Gryffindor", "Hufflepuff", "Ravenclaw", "Slytherin")
+
+        /** Claves para recuperar búsqueda, filtro y página tras girar la pantalla. */
+        private const val ESTADO_CONSULTA = "alumnado_consulta"
+        private const val ESTADO_CASA = "alumnado_casa"
+        private const val ESTADO_PAGINA = "alumnado_pagina"
+        private const val ESTADO_SCROLL = "alumnado_scroll"
+        private const val ESTADO_OFFSET = "alumnado_offset"
     }
 
     private lateinit var adapter: AlumnoAdapter
@@ -59,6 +66,10 @@ class AlumnadoActivity : BaseScreen() {
 
     /** Cambia al recargar para descartar respuestas de una consulta anterior. */
     private var generacion = 0
+
+    /** Posición de la lista a recuperar tras girar la pantalla. */
+    private var scrollPendiente: Int? = null
+    private var offsetPendiente = 0
 
     /** La búsqueda espera a que se deje de escribir para no pedir por cada tecla. */
     private val espera = Handler(Looper.getMainLooper())
@@ -96,8 +107,26 @@ class AlumnadoActivity : BaseScreen() {
         paginaAnterior.setOnClickListener { cargar(pagina - 1) }
         paginaSiguiente.setOnClickListener { cargar(pagina + 1) }
 
-        val busqueda = findViewById<EditText>(R.id.busqueda)
-        busqueda.addTextChangedListener(object : TextWatcher {
+        // Al girar se conserva la búsqueda, la casa y la página; el texto del
+        // campo se repone a mano para que el vigilante no recargue la página 1.
+        if (savedInstanceState != null) {
+            consulta = savedInstanceState.getString(ESTADO_CONSULTA, "").orEmpty()
+            casaSeleccionada = savedInstanceState.getString(ESTADO_CASA)
+            pagina = savedInstanceState.getInt(ESTADO_PAGINA, 1).coerceAtLeast(1)
+            val pos = savedInstanceState.getInt(ESTADO_SCROLL, 0)
+            if (pos > 0) {
+                scrollPendiente = pos
+                offsetPendiente = savedInstanceState.getInt(ESTADO_OFFSET, 0)
+            }
+        }
+
+        val campoBusqueda = findViewById<EditText>(R.id.busqueda)
+        campoBusqueda.isSaveEnabled = false
+        if (consulta.isNotEmpty()) {
+            campoBusqueda.setText(consulta)
+            campoBusqueda.setSelection(consulta.length)
+        }
+        campoBusqueda.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
@@ -106,15 +135,37 @@ class AlumnadoActivity : BaseScreen() {
                 espera.postDelayed(lanzarBusqueda, 350)
             }
         })
-        busqueda.setOnEditorActionListener { _, accion, _ ->
+        campoBusqueda.setOnEditorActionListener { _, accion, _ ->
             if (accion == EditorInfo.IME_ACTION_SEARCH) {
-                busqueda.clearFocus()
+                campoBusqueda.clearFocus()
                 true
             } else false
         }
 
         construirFiltros()
-        recargar()
+        if (savedInstanceState != null && pagina > 1) {
+            busqueda = if (consulta.isBlank()) {
+                null
+            } else {
+                ApiClient.Busqueda(this, consulta.trim(), casaSeleccionada)
+            }
+            cargar(pagina)
+        } else {
+            recargar()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(ESTADO_CONSULTA, consulta)
+        outState.putString(ESTADO_CASA, casaSeleccionada)
+        outState.putInt(ESTADO_PAGINA, pagina)
+        val gestor = lista.layoutManager as? LinearLayoutManager
+        val pos = gestor?.findFirstVisibleItemPosition() ?: -1
+        if (pos >= 0) {
+            outState.putInt(ESTADO_SCROLL, pos)
+            outState.putInt(ESTADO_OFFSET, gestor?.findViewByPosition(pos)?.top ?: 0)
+        }
     }
 
     override fun onDestroy() {
@@ -233,7 +284,14 @@ class AlumnadoActivity : BaseScreen() {
                     alumnos.clear()
                     alumnos.addAll(datos.items)
                     adapter.submit(datos.items)
-                    lista.scrollToPosition(0)
+                    val posPendiente = scrollPendiente
+                    if (posPendiente != null) {
+                        scrollPendiente = null
+                        (lista.layoutManager as? LinearLayoutManager)
+                            ?.scrollToPositionWithOffset(posPendiente, offsetPendiente)
+                    } else {
+                        lista.scrollToPosition(0)
+                    }
                     aplicarFiltro()
                 }.onFailure {
                     pagina = destino
