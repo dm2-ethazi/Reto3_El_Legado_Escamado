@@ -176,31 +176,28 @@ class ServicioRecuperacion:
                 )
         try:
             contenido = artefactos.binario.read_bytes()
-            documento, registros = verificar_lote(contenido, self._clave_hmac, lote=lote_id)
+            firmados, cabecera = verificar_lote(contenido, self._clave_hmac, lote=lote_id)
         except BinarioLoteError as exc:
             raise LoteNoRecuperableError(exc.mensaje) from exc
         except OSError as exc:
             raise LoteNoRecuperableError(f"No se pudo leer el binario del lote: {exc}.") from exc
 
-        if artefactos.xml.read_text(encoding="utf-8") != documento:
-            raise LoteNoRecuperableError(
-                "La copia del XML no coincide con el documento firmado del lote."
-            )
-
+        documento = artefactos.xml.read_text(encoding="utf-8")
         try:
             lote_xml, registros_xml = leer_cabecera(documento)
         except (ValueError, ET.ParseError) as exc:
             raise LoteNoRecuperableError(f"El XML del lote no declara su cabecera: {exc}.") from exc
-        if lote_xml != lote_id or registros_xml != registros:
+        if lote_xml != lote_id or registros_xml != cabecera.registros:
             raise LoteNoRecuperableError(
                 f"El XML dice ser del lote {lote_xml} con {registros_xml} fichas y el "
-                f"binario firma el lote {lote_id} con {registros}."
+                f"binario firma el lote {lote_id} con {cabecera.registros}."
             )
 
         personajes = leer_csv_tecnico(artefactos.csv_tecnico)
         declaradas = self._huellas_xml(documento)
         escritas = {personaje.id: personaje.huella for personaje in personajes}
-        if len(personajes) != registros or declaradas != escritas:
+        firmadas = {personaje.id: personaje.huella for personaje in firmados}
+        if len(personajes) != cabecera.registros or declaradas != escritas or escritas != firmadas:
             raise LoteNoRecuperableError(
                 "El CSV técnico no coincide con las fichas firmadas del lote."
             )

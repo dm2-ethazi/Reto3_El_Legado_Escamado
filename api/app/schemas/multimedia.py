@@ -32,6 +32,7 @@ class MedioEsquema(BaseModel):
     mime: str = Field(description="Tipo MIME real detectado por el servidor.")
     bytes: int = Field(description="Tamaño del archivo en bytes.")
     fecha: datetime = Field(description="Instante de alta del archivo.")
+    revision: int = Field(default=1, description="Revisión del medio para If-Match.")
 
 
 class ImagenEsquema(MedioEsquema):
@@ -57,6 +58,7 @@ class ImagenEsquema(MedioEsquema):
             mime=imagen.mime,
             bytes=imagen.bytes,
             fecha=imagen.fecha,
+            revision=imagen.revision,
             tipo=imagen.tipo,
             ancho=imagen.ancho,
             alto=imagen.alto,
@@ -88,6 +90,7 @@ class VideoEsquema(MedioEsquema):
             mime=video.mime,
             bytes=video.bytes,
             fecha=video.fecha,
+            revision=video.revision,
             duracion_segundos=video.duracion_segundos,
             url=url_contenido(video.id, base),
         )

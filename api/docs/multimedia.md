@@ -223,6 +223,12 @@ metadatos y su descarga devuelven `404 MEDIO_NO_ENCONTRADO`. Repetir la baja
 devuelve `404`. Si el retrato era el vigente, `imagen_url` vuelve a la imagen
 del catálogo.
 
+Cada medio expone su `revision` (empieza en 1) en los metadatos y en la cabecera
+`ETag`. `DELETE /api/v1/multimedia/{id}` acepta `If-Match`: con una revisión
+antigua devuelve `409 CONFLICTO_DATOS` sin borrar nada y con una cabecera mal
+formada devuelve `400 DATOS_INVALIDOS`. Sin `If-Match`, o con `If-Match: *`, el
+borrado no comprueba la revisión.
+
 ## 11. Fuera de alcance
 
 - Endpoints de complementos XML: R3-20.

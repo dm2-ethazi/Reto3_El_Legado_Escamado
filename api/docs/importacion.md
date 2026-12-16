@@ -96,6 +96,25 @@ lugar de duplicarlo.
 Los slugs se comprueban contra los ya ocupados: si otra ficha usa el mismo slug,
 se añade un sufijo con los seis primeros caracteres del `fuente_id`.
 
+### Cómo se detecta una ficha existente
+
+PotterDB puede cambiar el `id` o el `slug` de un personaje entre dos
+importaciones. Para no crear fichas duplicadas, el importador busca cada registro
+en este orden y solo entre fichas ya importadas (`fuente_id` no nulo):
+
+1. Por `fuente_id`.
+2. Por `slug`.
+3. Por nombre normalizado y `nacimiento_provisional`, si el origen trae
+   nacimiento.
+4. Por nombre normalizado e `imagen_url`, si el origen trae imagen.
+
+El nombre normalizado aplica `unaccent` y minúsculas. Si encuentra la ficha con
+otro `fuente_id`, la importación conserva su UUID, su slug y sus datos locales, y
+reasigna el `fuente_id` nuevo en `personajes`, `identidades` y
+`sincronizaciones_fichas`. Después aplica el control por campo sobre ese
+`personaje_id`. Una ficha local (`fuente_id` nulo) nunca se toma como
+coincidencia.
+
 ## 4. CSV técnico y CSV público (`app/importacion/csv_lote.py`)
 
 CSV técnico, catorce columnas y UTF-8 con saltos `\n`:
@@ -147,75 +166,80 @@ que un documento inválido nunca llega a la base. El documento se guarda en
 `importaciones/<uuid-del-lote>.xml`, y `asegurar_base()` crea la base si aún no
 existe.
 
-## 6. Binario versionado con HMAC (`app/importacion/binario.py`)
+## 6. Binario versionado en MessagePack con HMAC (`app/importacion/binario.py`)
 
 | Desplazamiento | Tamaño | Contenido |
 | --- | --- | --- |
 | 0 | 6 | `ANUBIN` |
-| 6 | 1 | versión del formato (`2`) |
+| 6 | 1 | versión del formato (`3`) |
 | 7 | 16 | UUID del lote |
-| 23 | 4 | número de fichas del lote (aceptados) |
-| 27 | 8 | longitud del cuerpo (big-endian) |
-| 35 | n | cuerpo: el XML del lote en UTF-8 |
-| 35 + n | 32 | HMAC-SHA256 de la cabecera y el cuerpo con `CLAVE_HMAC` |
+| 23 | 8 | secuencia monotónica del lote |
+| 31 | 4 | recuento de fichas (aceptados) |
+| 35 | 8 | longitud del cuerpo (big-endian) |
+| 43 | n | cuerpo: mapa MessagePack con versión, lote, secuencia, fecha, recuento y objetos normalizados |
+| 43 + n | 32 | HMAC-SHA256 de la cabecera y el cuerpo con `CLAVE_HMAC` |
 
-La versión 1 no llevaba el lote ni el recuento; se sigue leyendo, pero no sirve
-para recuperar un lote. La versión 2 los mete en la cabecera firmada: la
-recuperación los comprueba **antes** de deserializar el XML.
+El cuerpo es MessagePack válido: un mapa con `version`, `lote_id`, `secuencia`,
+`fecha`, `recuento` y la lista `personajes` con los campos normalizados de cada
+ficha. La cabecera firmada permite comprobar el lote, la secuencia y el recuento
+**antes** de deserializar el MessagePack.
 
 Al escribirlo se relee y se verifica: un byte alterado, otra clave, una longitud
-incoherente, una versión desconocida o un cuerpo que no es UTF-8 se rechazan con
-`BinarioLoteError`. La huella del fichero se guarda en el lote junto a su ruta
-relativa al almacenamiento.
+incoherente, una versión desconocida o un cuerpo que no es MessagePack se
+rechazan con `BinarioLoteError`. La huella del fichero se guarda en el lote
+junto a su ruta relativa al almacenamiento.
 
 ## 7. Persistencia en PostgreSQL
 
-Migración `004_importacion_lotes.sql`:
+Migraciones `004_importacion_lotes.sql` y `008_contrato_importacion_multimedia.sql`:
 
 | Tabla | Contenido |
 | --- | --- |
-| `lotes` | Estado (`en_curso`, `completado`, `fallido`), recuentos, huellas de páginas/CSV/XML/binario, ruta del binario, motivo del fallo y fechas |
+| `lotes` | Estado (`en_curso`, `completado`, `fallido`), secuencia única, recuentos, huellas, ruta del binario, motivo y fechas; un índice parcial impide dos lotes activos |
 | `lote_paginas` | Una fila por página: número, URL, recuento y huella del JSON original |
-| `sincronizaciones` | `fuente_id`, ficha resultante, lote y huella del registro de origen |
+| `sincronizaciones` | Cabecera de cada lote: `secuencia` única, `origen`, `inicio`, `fin`, `estado`, `insertados`, `actualizados` y `errores` |
+| `sincronizaciones_fichas` | Procedencia por ficha: `fuente_id`, `personaje_id`, `lote_id` y huella del registro de origen |
+| `control_campos` | Precedencia por campo: marca local, fecha, último lote, secuencia externa, versión y estado del valor |
+| `operaciones_pendientes` | Registro persistente de operaciones y fases entre PostgreSQL y BaseX |
+| `identidades` | Correspondencia `fuente_id` → `personaje_id` y marca de baja (`baja_en`) |
 
 Restricciones destacadas: `aceptados + rechazados = registros`, un lote
 `completado` siempre tiene `confirmado_en`, un lote `fallido` siempre tiene
 `detalle` y las huellas deben ser 64 caracteres hexadecimales.
 
-### Upsert que conserva los cambios locales
+### Upsert con control por campo y secuencia
 
-`INSERT … ON CONFLICT (fuente_id) DO UPDATE`:
-
-| Columna | Comportamiento |
-| --- | --- |
-| `nombre` | se actualiza siempre (es la identidad de la ficha) |
-| `slug` | no se toca: las URLs locales se mantienen |
-| `casa_id`, `rol`, `descripcion`, `especie`, `genero`, `imagen_url` | `COALESCE`: sólo rellena lo que estaba vacío |
-| `fechanac_provisional` | se escribe sólo si no hay fecha confirmada |
-| `nacionalidad_provisional` | se escribe y, si la ficha ya tiene nacionalidades confirmadas, se vuelve a vaciar |
-| `ubicacion_muggle` | no se toca: el GPS es siempre local |
-| `alias` | se añaden los que falten (`ON CONFLICT DO NOTHING`), sin borrar los locales |
-| `sincronizaciones` | se actualiza el lote y la huella del último registro aplicado |
+Cada campo importable se actualiza solo si `control_campos` no lo marca como
+editado localmente y su `secuencia_externa` no es posterior a la secuencia del
+lote. Un valor ausente o `null` del origen no borra un dato existente; el slug,
+el GPS y los alias locales se conservan. La clave local no se limpia al
+sincronizar.
 
 El UUID efectivo lo devuelve el propio `RETURNING id`: si la ficha ya existía con
 otro identificador se conserva el suyo y los alias y la sincronización se
-escriben contra ese UUID.
+escriben contra ese UUID. La ficha existente se busca por `fuente_id`, por
+`slug`, por nombre normalizado con nacimiento provisional o por nombre
+normalizado con imagen (apartado 3); si cambió el `fuente_id`, se actualiza en
+`personajes`, `identidades` y `sincronizaciones_fichas`. Una baja persistente en `identidades` (`baja_en` no
+nulo) no se resucita al reimportar ni al recuperar.
 
-Todo ocurre en **una transacción**: las fichas, los alias, las páginas, las
-sincronizaciones y el cambio del lote a `completado`. Si cualquier escritura
-falla, no queda nada a medias y el servicio marca el lote como `fallido`.
+Todo ocurre en **una transacción**: las fichas, los alias, las páginas, el
+control por campo, la cabecera de `sincronizaciones` y el cambio del lote a
+`completado`. Si cualquier escritura falla, no queda nada a medias y el servicio
+marca el lote como `fallido`.
 
 ## 8. Recuperación de un lote (R3-25)
 
 `python -m app.importacion.recuperar <uuid-del-lote>` reanuda un lote `en_curso`
 sin volver a consultar PotterDB. Las comprobaciones van en este orden:
 
-1. **Firma, versión, lote y recuento** del binario. Un fichero de otro lote, un
-   recuento distinto o un byte alterado se rechazan antes de leer el XML.
-2. **XML firmado contra su copia en disco**: deben ser idénticos y su raíz debe
-   declarar el mismo lote y el mismo recuento que la cabecera firmada.
-3. **CSV técnico contra el XML**: mismo número de filas y mismas huellas por
-   `id`.
+1. **Firma, versión, lote, secuencia y recuento** del binario MessagePack. Un
+   fichero de otro lote, un recuento distinto o un byte alterado se rechazan
+   antes de deserializar las fichas.
+2. **XML del lote contra el binario**: su raíz debe declarar el mismo lote y el
+   mismo recuento que la cabecera firmada.
+3. **CSV técnico contra el binario y el XML**: mismo número de filas y mismas
+   huellas por `id`.
 4. **Páginas** desde `paginas/pagina-00N.json`, con su huella SHA-256 y su
    recuento; los rechazos, desde `rechazos.csv`.
 5. `aceptados + rechazados` debe sumar los registros descargados. Si no cuadra,

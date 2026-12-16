@@ -21,6 +21,7 @@ from app.core.config import Configuracion
 from app.core.exceptions import (
     ArchivoDemasiadoGrandeException,
     ArchivoInvalidoException,
+    ConflictoDatosException,
     MedioNoEncontradoException,
     PersistenciaException,
     PersonajeNoEncontradoException,
@@ -92,17 +93,36 @@ class ServicioMultimedia:
         medio = await self.obtener(medio_id)
         return medio, await self._almacen.leer(medio.ruta)
 
-    async def eliminar(self, medio_id: UUID) -> None:
+    async def eliminar(self, medio_id: UUID, *, revision_esperada: int | None = None) -> None:
         """Borra una imagen o un vídeo por su UUID: fila y archivo.
 
-        Si el medio no existe lanza el 404 del contrato. Primero confirma el
-        borrado en PostgreSQL y después retira el archivo, de modo que un fallo
-        de la base no deja la fila apuntando a un archivo ausente.
+        Si el medio no existe lanza el 404 del contrato. Con `revision_esperada`
+        (cabecera If-Match), una revisión distinta devuelve 409 sin borrar nada.
+        Primero confirma el borrado en PostgreSQL y después retira el archivo.
         """
+        medio = await self.obtener(medio_id)
+        if revision_esperada is not None and revision_esperada != medio.revision:
+            raise ConflictoDatosException(
+                f"La revisión esperada era {revision_esperada} y la actual es {medio.revision}."
+            )
         ruta = await self._medios.eliminar(medio_id)
         if ruta is None:
             raise MedioNoEncontradoException(f"No existe el medio {medio_id}.")
         await self._almacen.eliminar(ruta)
+
+    async def eliminar_retrato(
+        self, personaje_id: UUID, *, revision_esperada: int | None = None
+    ) -> None:
+        """Borra el retrato vigente de la ficha por su ruta específica."""
+        await self._personaje_existente(personaje_id)
+        medios = await self._medios.listar(personaje_id)
+        retrato = next(
+            (medio for medio in medios if isinstance(medio, Imagen) and medio.tipo == "perfil"),
+            None,
+        )
+        if retrato is None or retrato.id is None:
+            raise MedioNoEncontradoException(f"La ficha {personaje_id} no tiene retrato vigente.")
+        await self.eliminar(retrato.id, revision_esperada=revision_esperada)
 
     async def subir_imagen(self, personaje_id: UUID, contenido: bytes, *, tipo: str) -> Imagen:
         """Valida, guarda y registra una imagen de tipo `perfil` o `galeria`.

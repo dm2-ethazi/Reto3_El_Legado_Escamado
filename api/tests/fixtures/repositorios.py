@@ -30,6 +30,7 @@ class RepositorioPersonajesMemoria:
         self._personajes: dict[UUID, Personaje] = {
             personaje.id: personaje for personaje in personajes if personaje.id is not None
         }
+        self.controles: dict[tuple[UUID, str], dict[str, str]] = {}
 
     async def listar(self, filtros: FiltrosPersonajes) -> tuple[list[Personaje], int]:
         """Filtra, ordena y pagina como el repositorio real."""
@@ -82,6 +83,27 @@ class RepositorioPersonajesMemoria:
     async def eliminar(self, identificador: UUID) -> bool:
         """Elimina la ficha y devuelve si existía."""
         return self._personajes.pop(identificador, None) is not None
+
+    async def registrar_cambios_locales(
+        self,
+        personaje_id: UUID,
+        campos: Iterable[str],
+        estados: dict[str, str] | None = None,
+    ) -> None:
+        """Anota los campos editados localmente en el doble."""
+        if personaje_id not in self._personajes:
+            raise PersonajeNoEncontradoException()
+        for campo in campos:
+            self.controles[(personaje_id, campo)] = {
+                "estado": (estados or {}).get(campo, "presente")
+            }
+
+    async def listar_todos(self) -> list[Personaje]:
+        """Devuelve todas las fichas ordenadas como el repositorio real."""
+        return sorted(
+            self._personajes.values(),
+            key=lambda personaje: (personaje.nombre.lower(), str(personaje.id)),
+        )
 
     @staticmethod
     def _coincide(personaje: Personaje, filtros: FiltrosPersonajes) -> bool:

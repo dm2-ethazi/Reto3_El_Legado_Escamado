@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -11,6 +11,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from app.importacion.huellas import escribir_atomico, huella_texto
+from app.models.personaje import normalizar_texto
 from app.models.sincronizacion import (
     Lote,
     PaginaDescargada,
@@ -165,22 +166,58 @@ class RepositorioImportacionMemoria:
         self.fallos: list[tuple[UUID, str]] = []
         self._fallo_al_crear = fallo_al_crear
         self._fallo_al_confirmar = fallo_al_confirmar
+        self._secuencia = 0
 
     async def crear_lote(self, lote: Lote) -> Lote:
-        """Registra el lote en estado `en_curso`."""
+        """Registra el lote con una secuencia y rechaza un segundo lote activo."""
         if self._fallo_al_crear is not None:
             raise self._fallo_al_crear
-        creado = replace(lote, iniciado_en=datetime.now(UTC))
+        if await self.lote_activo() is not None:
+            from app.core.exceptions import ConflictoDatosException
+
+            raise ConflictoDatosException("Ya hay un lote de importación activo.")
+        self._secuencia += 1
+        creado = replace(lote, iniciado_en=datetime.now(UTC), secuencia=self._secuencia)
         self.lotes[creado.id] = creado
         return creado
 
-    async def mapa_identificadores(self, fuentes: Iterable[UUID]) -> dict[UUID, UUID]:
-        """Devuelve las fichas ya importadas con ese `fuente_id`."""
+    async def lote_activo(self) -> Lote | None:
+        """Devuelve el lote en curso del doble, si existe."""
+        for lote in self.lotes.values():
+            if lote.estado == "en_curso":
+                return lote
+        return None
+
+    async def mapa_identificadores(
+        self, personajes: Sequence[PersonajeImportado]
+    ) -> dict[UUID, UUID]:
+        """Devuelve las fichas ya importadas por fuente, slug o datos estables."""
         encontrados: dict[UUID, UUID] = {}
-        for fuente in fuentes:
-            personaje = self.personajes.get(fuente)
-            if personaje is not None and personaje.id is not None:
-                encontrados[fuente] = personaje.id
+        for personaje in personajes:
+            existente = self.personajes.get(personaje.fuente_id)
+            if existente is None:
+                existente = next(
+                    (p for p in self.personajes.values() if p.slug == personaje.slug), None
+                )
+            if existente is None:
+                nombre = normalizar_texto(personaje.nombre)
+                existente = next(
+                    (
+                        p
+                        for p in self.personajes.values()
+                        if normalizar_texto(p.nombre) == nombre
+                        and (
+                            (
+                                personaje.nacimiento_provisional
+                                and p.nacimiento_provisional == personaje.nacimiento_provisional
+                            )
+                            or (personaje.imagen_url and p.imagen_url == personaje.imagen_url)
+                        )
+                    ),
+                    None,
+                )
+            if existente is not None and existente.id is not None:
+                encontrados[personaje.fuente_id] = existente.id
         return encontrados
 
     async def slugs_ocupados(self) -> dict[str, UUID | None]:

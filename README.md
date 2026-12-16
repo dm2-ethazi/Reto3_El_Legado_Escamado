@@ -39,7 +39,9 @@ del catálogo, GPS, medios de imagen y vídeo, y complementos de magia en XML.
 - Cada imagen admite 25 MiB (`MAXIMO_SUBIDA_BYTES`) y cada vídeo 50 MiB
   (`MAXIMO_SUBIDA_VIDEO_BYTES`), con una duración máxima de 60 segundos.
 - Las imágenes y los vídeos se eliminan por su identificador con
-  `DELETE /api/v1/multimedia/{id}`.
+  `DELETE /api/v1/multimedia/{id}`, que admite `If-Match` sobre la revisión.
+- La importación se lanza con `POST /api/v1/importaciones` y el CSV
+  simplificado se descarga con `GET /api/v1/exportaciones/csv`.
 
 ## Metodología de trabajo
 

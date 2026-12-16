@@ -27,6 +27,7 @@ from app.models.sincronizacion import (
     RecuentoLote,
 )
 from app.repositories.importacion import RepositorioImportacionPostgreSQL
+from app.repositories.personajes import RepositorioPersonajesPostgreSQL
 
 pytestmark = pytest.mark.integracion
 
@@ -45,6 +46,9 @@ class _Rastro:
     def limpiar(self) -> None:
         """Borra fichas (con sus alias y sincronizaciones) y lotes creados."""
         if self.fuentes:
+            self._conexion.execute(
+                "DELETE FROM identidades WHERE fuente_id = ANY(%s)", (self.fuentes,)
+            )
             self._conexion.execute(
                 "DELETE FROM personajes WHERE fuente_id = ANY(%s)", (self.fuentes,)
             )
@@ -105,7 +109,10 @@ def _confirmar(
 ) -> Lote:
     """Crea el lote y lo confirma con los personajes indicados."""
     lote = Lote(id=uuid4(), origen="potterdb")
-    _ejecutar(repositorio.crear_lote(lote))
+    lote = _ejecutar(repositorio.crear_lote(lote))
+    if rastro is not None:
+        rastro.lotes.append(lote.id)
+        rastro.fuentes.extend(personaje.fuente_id for personaje in personajes)
     confirmado = replace(
         lote,
         estado="completado",
@@ -123,9 +130,6 @@ def _confirmar(
         confirmado_en=datetime.now(UTC),
     )
     _ejecutar(repositorio.confirmar_lote(confirmado, [_pagina(len(personajes))], personajes))
-    if rastro is not None:
-        rastro.lotes.append(lote.id)
-        rastro.fuentes.extend(personaje.fuente_id for personaje in personajes)
     return confirmado
 
 
@@ -163,10 +167,29 @@ def test_confirmar_lote_escribe_ficha_alias_paginas_y_sincronizacion(
     assert [fila_alias[0] for fila_alias in alias] == ["The Boy Who Lived"]
 
     sincronizacion = conexion.execute(
-        "SELECT lote_id, huella FROM sincronizaciones WHERE fuente_id = %s",
+        "SELECT lote_id, huella FROM sincronizaciones_fichas WHERE fuente_id = %s",
         (personaje.fuente_id,),
     ).fetchone()
     assert sincronizacion == (lote.id, "a" * 64)
+
+    cabecera = conexion.execute(
+        "SELECT estado, insertados, actualizados, errores FROM sincronizaciones "
+        "WHERE secuencia = %s",
+        (lote.secuencia,),
+    ).fetchone()
+    assert cabecera == ("completado", 1, 0, 0)
+
+    control = conexion.execute(
+        "SELECT campo, modificado_localmente, secuencia_externa FROM control_campos "
+        "WHERE personaje_id = %s ORDER BY campo",
+        (personaje.id,),
+    ).fetchall()
+    assert ("nombre", False, lote.secuencia) in control
+
+    identidad = conexion.execute(
+        "SELECT baja_en FROM identidades WHERE fuente_id = %s", (personaje.fuente_id,)
+    ).fetchone()
+    assert identidad == (None,)
 
     paginas = conexion.execute(
         "SELECT numero, registros FROM lote_paginas WHERE lote_id = %s", (lote.id,)
@@ -206,6 +229,94 @@ def test_reimportar_conserva_el_uuid_y_no_duplica(
     assert filas[0][3] == 2
 
 
+def test_reimportar_conserva_la_ficha_si_el_origen_cambia_de_id(
+    conexion: psycopg.Connection,
+    repositorio: RepositorioImportacionPostgreSQL,
+    rastro: _Rastro,
+) -> None:
+    original = _personaje(slug=f"harry-{uuid4().hex[:10]}")
+    _confirmar(repositorio, [original], rastro)
+    nuevo_id = uuid4()
+    reimportado = _personaje(
+        fuente_id=nuevo_id,
+        id=uuid4(),
+        nombre="Harry Potter",
+        slug=original.slug,
+        rol="Profesor",
+    )
+
+    _confirmar(repositorio, [reimportado], rastro)
+
+    filas = conexion.execute(
+        "SELECT id, fuente_id, slug, rol, version FROM personajes WHERE slug = %s",
+        (original.slug,),
+    ).fetchall()
+    assert len(filas) == 1
+    assert filas[0][0] == original.id
+    assert filas[0][1] == nuevo_id
+    assert filas[0][2] == original.slug
+    assert filas[0][3] == "Profesor"
+    assert filas[0][4] == 3
+    assert conexion.execute(
+        "SELECT personaje_id FROM sincronizaciones_fichas WHERE fuente_id = %s", (nuevo_id,)
+    ).fetchall() == [(original.id,)]
+    assert (
+        conexion.execute(
+            "SELECT count(*) FROM identidades WHERE fuente_id = %s", (original.fuente_id,)
+        ).fetchone()[0]
+        == 0
+    )
+    assert conexion.execute(
+        "SELECT personaje_id FROM identidades WHERE fuente_id = %s", (nuevo_id,)
+    ).fetchone() == (original.id,)
+
+
+def test_mapa_identificadores_encuentra_por_slug_tras_cambiar_el_id(
+    repositorio: RepositorioImportacionPostgreSQL,
+    rastro: _Rastro,
+) -> None:
+    original = _personaje()
+    _confirmar(repositorio, [original], rastro)
+    nuevo_id = uuid4()
+    reimportado = _personaje(
+        fuente_id=nuevo_id, id=uuid4(), slug=original.slug, nombre=original.nombre
+    )
+
+    identificadores = _ejecutar(repositorio.mapa_identificadores([reimportado]))
+
+    assert identificadores == {nuevo_id: original.id}
+
+
+def test_reimportar_conserva_la_ficha_si_cambia_el_slug(
+    conexion: psycopg.Connection,
+    repositorio: RepositorioImportacionPostgreSQL,
+    rastro: _Rastro,
+) -> None:
+    original = _personaje(
+        nombre="Cedrella Weasley (née Black)",
+        nacimiento_provisional="Between 1915 and 1919",
+    )
+    _confirmar(repositorio, [original], rastro)
+    nuevo_id = uuid4()
+    reimportado = _personaje(
+        fuente_id=nuevo_id,
+        id=uuid4(),
+        nombre=original.nombre,
+        slug=f"cedrella-{uuid4().hex[:8]}",
+        nacimiento_provisional=original.nacimiento_provisional,
+        imagen_url="https://potterdb.example/otra-imagen.png",
+    )
+
+    _confirmar(repositorio, [reimportado], rastro)
+
+    filas = conexion.execute(
+        "SELECT id, fuente_id, slug FROM personajes WHERE nombre = %s",
+        (original.nombre,),
+    ).fetchall()
+    assert len(filas) == 1
+    assert filas[0] == (original.id, nuevo_id, original.slug)
+
+
 def test_el_upsert_conserva_los_cambios_locales(
     conexion: psycopg.Connection,
     repositorio: RepositorioImportacionPostgreSQL,
@@ -236,6 +347,22 @@ def test_el_upsert_conserva_los_cambios_locales(
     conexion.execute(
         "INSERT INTO alias_personajes (personaje_id, alias) VALUES (%s, %s)",
         (personaje.id, f"Mote local {sufijo}"),
+    )
+    conexion.execute(
+        """
+        INSERT INTO control_campos (
+            personaje_id, campo, modificado_localmente, modificado_en, version, estado_valor
+        )         VALUES
+            (%s, 'rol', true, now(), 1, 'presente'),
+            (%s, 'casa', true, now(), 1, 'presente'),
+            (%s, 'descripcion', true, now(), 1, 'presente'),
+            (%s, 'ubicacion_muggle', true, now(), 1, 'presente')
+        ON CONFLICT (personaje_id, campo) DO UPDATE SET
+            modificado_localmente = true,
+            modificado_en = now(),
+            estado_valor = 'presente'
+        """,
+        (personaje.id, personaje.id, personaje.id, personaje.id),
     )
     conexion.commit()
 
@@ -291,7 +418,7 @@ def test_marcar_fallido_no_escribe_ninguna_ficha(
     rastro: _Rastro,
 ) -> None:
     lote = Lote(id=uuid4(), origen="potterdb")
-    _ejecutar(repositorio.crear_lote(lote))
+    lote = _ejecutar(repositorio.crear_lote(lote))
     rastro.lotes.append(lote.id)
 
     _ejecutar(repositorio.marcar_fallido(lote.id, "APIExternaException: sin red"))
@@ -300,11 +427,16 @@ def test_marcar_fallido_no_escribe_ninguna_ficha(
         "SELECT estado, detalle, confirmado_en FROM lotes WHERE id = %s", (lote.id,)
     ).fetchone()
     assert estado == ("fallido", "APIExternaException: sin red", None)
-    for tabla in ("sincronizaciones", "lote_paginas"):
+    for tabla in ("sincronizaciones_fichas", "lote_paginas"):
         total = conexion.execute(
             f"SELECT count(*) FROM {tabla} WHERE lote_id = %s", (lote.id,)
         ).fetchone()[0]
         assert total == 0
+    sincronizacion = conexion.execute(
+        "SELECT estado, errores FROM sincronizaciones WHERE secuencia = %s",
+        (lote.secuencia,),
+    ).fetchone()
+    assert sincronizacion == ("fallido", 1)
 
 
 def test_un_lote_confirmado_no_se_puede_confirmar_dos_veces(
@@ -325,7 +457,7 @@ def test_mapa_de_identificadores_y_slugs_ocupados(
     personaje = _personaje()
     _confirmar(repositorio, [personaje], rastro)
 
-    identificadores = _ejecutar(repositorio.mapa_identificadores([personaje.fuente_id]))
+    identificadores = _ejecutar(repositorio.mapa_identificadores([personaje]))
     slugs = _ejecutar(repositorio.slugs_ocupados())
 
     assert identificadores == {personaje.fuente_id: personaje.id}
@@ -358,6 +490,49 @@ def test_resuelve_la_casa_por_nombre_y_falla_si_no_existe(
         _confirmar(repositorio, [inexistente], rastro)
 
     assert "Durmstrang" in error.value.mensaje
+
+
+def test_la_marca_local_protege_el_campo_al_reimportar(
+    conexion: psycopg.Connection,
+    repositorio: RepositorioImportacionPostgreSQL,
+    configuracion_pruebas: Configuracion,
+    rastro: _Rastro,
+) -> None:
+    personaje = _personaje(rol="Estudiante")
+    _confirmar(repositorio, [personaje], rastro)
+    personajes = RepositorioPersonajesPostgreSQL(configuracion_pruebas)
+    _ejecutar(personajes.registrar_cambios_locales(personaje.id, {"rol"}))
+
+    reimportado = _personaje(fuente_id=personaje.fuente_id, id=personaje.id, rol="Profesor")
+    _confirmar(repositorio, [reimportado], rastro)
+
+    rol = conexion.execute(
+        "SELECT rol FROM personajes WHERE fuente_id = %s", (personaje.fuente_id,)
+    ).fetchone()[0]
+    assert rol == "Estudiante"
+
+
+def test_una_baja_persistente_no_se_resucita_al_reimportar(
+    conexion: psycopg.Connection,
+    repositorio: RepositorioImportacionPostgreSQL,
+    configuracion_pruebas: Configuracion,
+    rastro: _Rastro,
+) -> None:
+    personaje = _personaje()
+    _confirmar(repositorio, [personaje], rastro)
+    personajes = RepositorioPersonajesPostgreSQL(configuracion_pruebas)
+
+    assert _ejecutar(personajes.eliminar(personaje.id)) is True
+    _confirmar(repositorio, [personaje], rastro)
+
+    filas = conexion.execute(
+        "SELECT count(*) FROM personajes WHERE fuente_id = %s", (personaje.fuente_id,)
+    ).fetchone()[0]
+    assert filas == 0
+    baja = conexion.execute(
+        "SELECT baja_en FROM identidades WHERE fuente_id = %s", (personaje.fuente_id,)
+    ).fetchone()[0]
+    assert baja is not None
 
 
 def test_no_inventa_ubicacion_si_el_origen_no_la_trae(

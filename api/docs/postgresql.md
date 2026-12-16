@@ -15,11 +15,13 @@ nuevo.
 | Versión | Archivo | Contenido |
 | --- | --- | --- |
 | 001 | `001_esquema_inicial.sql` | Tipo `tipo_ubicacion`, tablas `casas`, `personajes` y `nacionalidades_confirmadas`, restricciones, índices y disparadores |
-| 006 | `006_medios_gps_recuperacion.sql` | GPS con fecha y origen, vídeos con duración y huella en `medios` (R3-25) |
 | 002 | `002_casas_iniciales.sql` | Las cuatro casas válidas con UUID fijos |
 | 003 | `003_alias_busqueda_sin_tildes.sql` | Extensión `unaccent` y tabla `alias_personajes` (R3-12) |
 | 004 | `004_importacion_lotes.sql` | Tablas `lotes`, `lote_paginas` y `sincronizaciones` de la importación (R3-15) |
 | 005 | `005_multimedia.sql` | Tabla `medios` con un único retrato vigente por ficha (R3-17) |
+| 006 | `006_medios_gps_recuperacion.sql` | GPS con fecha y origen, vídeos con duración y huella en `medios` (R3-25) |
+| 007 | `007_medios_limite_video.sql` | Tope de tamaño por tipo: 25 MiB en imágenes y 50 MiB en vídeos |
+| 008 | `008_contrato_importacion_multimedia.sql` | Secuencia y lote único activo, `sincronizaciones` del contrato, `sincronizaciones_fichas`, `control_campos`, `operaciones_pendientes`, `identidades` y `medios.revision` |
 
 Aplicación manual:
 
@@ -266,25 +268,54 @@ Pendiente de ejecutar por el equipo: `docker compose up --build -d` completo
 `anuario-postgres` detenido perteneciente a otra copia del repositorio
 (`Desktop/Reto3/api`) cuyo nombre choca con el de este proyecto.
 
-## 7. Tablas de la importación (migración 004)
+## 7. Importación y control de sincronización (migraciones 004 y 008)
 
-La importación de R3-15 añade tres tablas. El detalle del flujo está en
+La importación de R3-15 añade tres tablas en la migración 004 y la migración 008
+las adapta al contrato. El detalle del flujo está en
 [importacion.md](importacion.md).
 
 | Tabla | Contenido |
 | --- | --- |
-| `lotes` | Una fila por ejecución: estado (`en_curso`, `completado`, `fallido`), recuentos y huellas de páginas, CSV, XML y binario, ruta del binario, motivo del fallo y fechas |
+| `lotes` | Una fila por ejecución: estado (`en_curso`, `completado`, `fallido`), `secuencia` única, recuentos y huellas de páginas, CSV, XML y binario, ruta del binario, motivo del fallo y fechas |
 | `lote_paginas` | Una fila por página descargada: número, URL, recuento y huella SHA-256 del JSON original |
-| `sincronizaciones` | Procedencia de cada ficha: `fuente_id`, `personaje_id`, lote y huella del registro de PotterDB |
+| `sincronizaciones` | Cabecera de cada lote: `secuencia` única, `origen`, `inicio`, `fin`, `estado`, `insertados`, `actualizados` y `errores` |
+| `sincronizaciones_fichas` | Procedencia de cada ficha: `fuente_id`, `personaje_id`, lote y huella del registro de PotterDB; es la antigua `sincronizaciones`, renombrada en 008 |
+| `control_campos` | Precedencia por campo: clave `(personaje_id, campo)`, marca `modificado_localmente`, `modificado_en`, `ultimo_lote_id`, `secuencia_externa`, `version` y `estado_valor` |
+| `operaciones_pendientes` | Coordinación entre almacenes: `operacion_id`, `lote_id`, `personaje_id`, fase (`CSV`, `BASEX`, `BINARIO`, `POSTGRESQL`), `estado`, `version`, `datos_operacion`, `intentos`, `ultimo_error` y `actualizado_en` |
+| `identidades` | Correspondencia `fuente_id` → `personaje_id` con marca de baja `baja_en` |
 
 Restricciones destacadas: `aceptados + rechazados = registros`; un lote
 `completado` siempre tiene `confirmado_en` y ninguno más lo tiene; un lote
 `fallido` siempre tiene `detalle`; las huellas son 64 caracteres hexadecimales.
+La migración 008 añade el índice único `lotes_secuencia_unica` y el índice
+parcial único `lotes_un_activo` sobre `estado = 'en_curso'`, de modo que solo
+hay un lote activo a la vez. También añade las restricciones de `control_campos`
+(clave única por personaje y campo, campo no vacío, versión positiva y estados
+`presente`, `nulo_intencional` o `perdido`) y de `operaciones_pendientes`
+(estado admitido, fase no vacía e intentos no negativos). `identidades` tiene
+`fuente_id` como clave primaria y un índice por `personaje_id`.
 
-El `upsert` por `fuente_id` conserva los cambios locales: no pisa casa, rol,
-descripción, especie, género ni imagen cuando ya tienen valor, mantiene el slug y
-el GPS, sólo escribe la fecha y la nacionalidad provisionales mientras no estén
-confirmadas y añade alias sin borrar los locales.
+**Binario del lote.** El formato es la versión 3: cabecera `ANUBIN` con versión,
+UUID del lote, `secuencia` y recuento firmados con HMAC-SHA256, y cuerpo
+MessagePack con un mapa `version`, `lote_id`, `secuencia`, `fecha`, `recuento`
+y `personajes` (fichas normalizadas). La recuperación verifica la firma, el lote,
+la secuencia y el recuento antes de deserializar el cuerpo.
+
+**Upsert con control por campo.** Cada campo importable se actualiza solo si
+`control_campos` no lo marca como modificado localmente y su
+`secuencia_externa` no es posterior a la secuencia del lote. Un valor ausente o
+`null` del origen no borra un dato existente, el slug y el GPS se conservan y
+los alias locales no se borran. La importación registra la secuencia en
+`control_campos` y en la cabecera de `sincronizaciones`; una baja con `baja_en`
+no nulo en `identidades` impide resucitar la ficha.
+
+**Detección de la ficha existente.** Antes del upsert, el importador busca cada
+registro entre las fichas ya importadas (`fuente_id` no nulo) por `fuente_id`, por
+`slug`, por nombre normalizado (`unaccent` y minúsculas) con
+`fechanac_provisional` o por nombre normalizado con `imagen_url`. Si la encuentra
+con otro `fuente_id`, conserva el UUID, el slug y los datos locales, y reasigna el
+`fuente_id` en `personajes`, `identidades` y `sincronizaciones_fichas`. Una ficha
+local (`fuente_id` nulo) no se toca.
 
 ## 8. Tabla de medios (migración 005)
 
@@ -303,6 +334,7 @@ La subida de imágenes de R3-17 añade una tabla; el detalle del flujo está en
 | `duracion_segundos` | NUMERIC(8, 3) | Duración real del vídeo, entre 0 y 60; nula en las imágenes |
 | `huella` | CHAR(64) | SHA-256 del contenido, en hexadecimal |
 | `creado_en` | TIMESTAMPTZ | Fecha del alta, que publica la API |
+| `revision` | INTEGER | Empieza en 1 (migración 008), nunca menor que 1; la API la publica como `revision` y `ETag` y la usa con `If-Match` |
 
 Restricciones destacadas: `medios_ruta_unica` evita dos filas para el mismo
 archivo y el índice parcial `medios_un_perfil_por_personaje`
@@ -316,9 +348,15 @@ dos restricciones de tipo y MIME por tres: `medios_tipo_valido`,
 `medios_mime_valido` y `medios_formato_coherente`, que exige que un vídeo traiga
 siempre duración y una imagen nunca. `medios_duracion_valida` repite el tope de
 60 s del dominio y `medios_huella_valida` exige 64 caracteres hexadecimales.
+La migración 008 añade `revision` con valor por defecto 1 y la restricción
+`medios_revision_valida` (`revision >= 1`). La API expone la revisión en los
+metadatos y en `ETag`, y `DELETE /api/v1/multimedia/{id}` acepta `If-Match`:
+una revisión antigua devuelve `409` sin borrar nada. El borrado específico del
+retrato es `DELETE /api/v1/personajes/{id}/multimedia/perfil`.
 
-## 9. Fuera de alcance de este issue
+## 9. Alcance de esta documentación
 
-La tabla `control_campos` no hace falta para la importación: la política de
-`COALESCE` del `upsert` ya conserva lo que el usuario rellenó.
-`operaciones_pendientes` se crea con la coordinación entre almacenes de R3-25.
+Las tablas de importación, control y coordinación se describen en la sección 7
+y en [importacion.md](importacion.md). La revisión y el borrado condicional de
+medios se detallan en [multimedia.md](multimedia.md). Las reglas del esquema
+inicial (migraciones 001–007) se mantienen tal como se describen arriba.

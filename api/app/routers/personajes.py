@@ -14,6 +14,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Query, Request, Response, status
 
+from app.core.etag import CABECERA_ETAG, leer_if_match
 from app.core.exceptions import DatosInvalidosException
 from app.core.urls import url_base
 from app.models.casa import NombreCasa
@@ -32,8 +33,6 @@ from app.schemas.ubicacion import UbicacionEsquema
 from app.services.personajes import ServicioPersonajes
 
 router = APIRouter(prefix="/personajes", tags=["Personajes"])
-
-CABECERA_ETAG = "ETag"
 
 _RESPUESTAS_MAGIA: dict[int | str, dict[str, object]] = {
     400: {"model": RespuestaError, "description": "Datos no válidos o If-Match mal formada."},
@@ -61,29 +60,6 @@ _RESPUESTAS_ESCRITURA: dict[int | str, dict[str, object]] = {
 def obtener_servicio_personajes(peticion: Request) -> ServicioPersonajes:
     """Recupera el servicio construido en el arranque (inyección de dependencias)."""
     return peticion.app.state.servicio_personajes
-
-
-def _version_de_if_match(peticion: Request) -> int | None:
-    """Lee la versión esperada de `If-Match`; `*` o su ausencia no restringen."""
-    valor = peticion.headers.get("If-Match")
-    if valor is None:
-        return None
-    limpio = valor.strip()
-    if limpio in {"", "*"}:
-        return None
-    if limpio.upper().startswith("W/"):
-        limpio = limpio[2:].strip()
-    limpio = limpio.strip('"')
-    try:
-        version = int(limpio)
-    except ValueError as exc:
-        raise DatosInvalidosException(
-            "La cabecera If-Match debe contener la versión del personaje, por ejemplo "
-            'If-Match: "3".'
-        ) from exc
-    if version < 1:
-        raise DatosInvalidosException("La versión indicada en If-Match debe ser positiva.")
-    return version
 
 
 async def _detalle(
@@ -226,7 +202,7 @@ async def reemplazar_personaje(
     servicio: Annotated[ServicioPersonajes, Depends(obtener_servicio_personajes)],
 ) -> PersonajeDetalle:
     """Sustituye la ficha y devuelve la representación resultante."""
-    version_esperada = _version_de_if_match(peticion)
+    version_esperada = leer_if_match(peticion)
     personaje = await servicio.reemplazar(identificador, datos, version_esperada=version_esperada)
     detalle, version = await _detalle(servicio, personaje, peticion)
     respuesta.headers[CABECERA_ETAG] = f'"{version}"'
@@ -251,7 +227,7 @@ async def parchear_personaje(
     servicio: Annotated[ServicioPersonajes, Depends(obtener_servicio_personajes)],
 ) -> PersonajeDetalle:
     """Aplica los cambios enviados y devuelve la ficha actualizada."""
-    version_esperada = _version_de_if_match(peticion)
+    version_esperada = leer_if_match(peticion)
     personaje = await servicio.parchear(identificador, datos, version_esperada=version_esperada)
     detalle, version = await _detalle(servicio, personaje, peticion)
     respuesta.headers[CABECERA_ETAG] = f'"{version}"'
@@ -279,7 +255,7 @@ async def guardar_ubicacion(
     servicio: Annotated[ServicioPersonajes, Depends(obtener_servicio_personajes)],
 ) -> PersonajeDetalle:
     """Guarda o elimina el GPS y devuelve la ficha resultante."""
-    version_esperada = _version_de_if_match(peticion)
+    version_esperada = leer_if_match(peticion)
     personaje = await servicio.guardar_ubicacion(
         identificador, ubicacion, version_esperada=version_esperada
     )
@@ -335,7 +311,7 @@ async def reemplazar_magia(
     servicio: Annotated[ServicioPersonajes, Depends(obtener_servicio_personajes)],
 ) -> ComplementoEsquema:
     """Crea o reemplaza el complemento y devuelve su estado guardado."""
-    revision_esperada = _version_de_if_match(peticion)
+    revision_esperada = leer_if_match(peticion)
     complemento, creado = await servicio.reemplazar_complemento(
         identificador, datos, revision_esperada=revision_esperada
     )
@@ -366,7 +342,7 @@ async def parchear_magia(
     servicio: Annotated[ServicioPersonajes, Depends(obtener_servicio_personajes)],
 ) -> ComplementoEsquema:
     """Aplica los campos enviados y devuelve el complemento resultante."""
-    revision_esperada = _version_de_if_match(peticion)
+    revision_esperada = leer_if_match(peticion)
     complemento = await servicio.parchear_complemento(
         identificador, datos, revision_esperada=revision_esperada
     )
