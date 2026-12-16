@@ -24,6 +24,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Request, Response, UploadFile, status
 
+from app.core.etag import CABECERA_ETAG, leer_if_match
 from app.core.urls import url_base
 from app.models.multimedia import Imagen
 from app.schemas.error import RespuestaError
@@ -132,6 +133,7 @@ async def subir_retrato(
     """Guarda la imagen como retrato vigente de la ficha."""
     imagen = await servicio.subir_imagen(identificador, await archivo.read(), tipo="perfil")
     respuesta.headers["Location"] = f"/api/v1/multimedia/{imagen.id}"
+    respuesta.headers[CABECERA_ETAG] = f'"{imagen.revision}"'
     return ImagenEsquema.desde_dominio(imagen, base=url_base(peticion))
 
 
@@ -158,6 +160,7 @@ async def subir_imagen_galeria(
     """Añade la imagen a la galería de la ficha."""
     imagen = await servicio.subir_imagen(identificador, await archivo.read(), tipo="galeria")
     respuesta.headers["Location"] = f"/api/v1/multimedia/{imagen.id}"
+    respuesta.headers[CABECERA_ETAG] = f'"{imagen.revision}"'
     return ImagenEsquema.desde_dominio(imagen, base=url_base(peticion))
 
 
@@ -184,7 +187,42 @@ async def subir_video(
     """Guarda el vídeo en la galería de la ficha."""
     video = await servicio.subir_video(identificador, await archivo.read())
     respuesta.headers["Location"] = f"/api/v1/multimedia/{video.id}"
+    respuesta.headers[CABECERA_ETAG] = f'"{video.revision}"'
     return VideoEsquema.desde_dominio(video, base=url_base(peticion))
+
+
+@router.delete(
+    "/personajes/{identificador}/multimedia/perfil",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    summary="Eliminar el retrato vigente de la ficha",
+    description=(
+        "Elimina el retrato vigente de la ficha indicada. Admite `If-Match` con "
+        "la revisión del medio, igual que el borrado por UUID. Si la ficha no "
+        "tiene retrato devuelve 404 `MEDIO_NO_ENCONTRADO`."
+    ),
+    responses={
+        204: {"description": "Retrato eliminado."},
+        400: {"model": RespuestaError, "description": "If-Match mal formada."},
+        404: {
+            "model": RespuestaError,
+            "description": "La ficha o su retrato no existen.",
+        },
+        409: {
+            "model": RespuestaError,
+            "description": "La revisión indicada en If-Match no es la actual.",
+        },
+        503: {"model": RespuestaError, "description": "PostgreSQL no está disponible."},
+    },
+)
+async def eliminar_retrato(
+    identificador: UUID,
+    peticion: Request,
+    servicio: Annotated[ServicioMultimedia, Depends(obtener_servicio_multimedia)],
+) -> Response:
+    """Borra el retrato vigente de la ficha y confirma con un 204 sin cuerpo."""
+    await servicio.eliminar_retrato(identificador, revision_esperada=leer_if_match(peticion))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get(
@@ -202,10 +240,12 @@ async def subir_video(
 async def consultar_medio(
     identificador: UUID,
     peticion: Request,
+    respuesta: Response,
     servicio: Annotated[ServicioMultimedia, Depends(obtener_servicio_multimedia)],
 ) -> ImagenEsquema | VideoEsquema:
-    """Devuelve los metadatos del medio consultado."""
+    """Devuelve los metadatos del medio consultado, con su ETag de revisión."""
     medio = await servicio.obtener(identificador)
+    respuesta.headers[CABECERA_ETAG] = f'"{medio.revision}"'
     return esquema_de_medio(medio, base=url_base(peticion))
 
 
@@ -256,18 +296,26 @@ async def descargar_medio(
     description=(
         "Elimina una imagen o un vídeo por su UUID de multimedia: borra la fila "
         "y su archivo. Sirve para cualquier medio (retrato, galería o vídeo). "
-        "Después, sus metadatos y su descarga devuelven 404."
+        "Con `If-Match` se comprueba la revisión del medio y una revisión antigua "
+        "devuelve 409 sin borrar nada. Después, sus metadatos y su descarga "
+        "devuelven 404."
     ),
     responses={
         204: {"description": "Medio eliminado."},
+        400: {"model": RespuestaError, "description": "If-Match mal formada."},
         404: {"model": RespuestaError, "description": "El medio no existe."},
+        409: {
+            "model": RespuestaError,
+            "description": "La revisión indicada en If-Match no es la actual.",
+        },
         503: {"model": RespuestaError, "description": "PostgreSQL no está disponible."},
     },
 )
 async def eliminar_medio(
     identificador: UUID,
+    peticion: Request,
     servicio: Annotated[ServicioMultimedia, Depends(obtener_servicio_multimedia)],
 ) -> Response:
     """Borra la imagen o el vídeo indicado y confirma con un 204 sin cuerpo."""
-    await servicio.eliminar(identificador)
+    await servicio.eliminar(identificador, revision_esperada=leer_if_match(peticion))
     return Response(status_code=status.HTTP_204_NO_CONTENT)

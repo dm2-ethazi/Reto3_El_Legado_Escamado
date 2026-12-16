@@ -7,7 +7,7 @@ optimista usa la columna `version`, que incrementa un disparador de PostgreSQL.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 from uuid import UUID
@@ -117,6 +117,17 @@ class RepositorioPersonajes(Protocol):
 
     async def eliminar(self, identificador: UUID) -> bool:
         """Borra la ficha; devuelve si existía."""
+
+    async def registrar_cambios_locales(
+        self,
+        personaje_id: UUID,
+        campos: Iterable[str],
+        estados: Mapping[str, str] | None = None,
+    ) -> None:
+        """Marca en CONTROL_CAMPOS los campos editados desde la API."""
+
+    async def listar_todos(self) -> list[Personaje]:
+        """Devuelve todas las fichas ordenadas para la exportación CSV."""
 
 
 def _desde_fila(fila: Mapping[str, Any]) -> Personaje:
@@ -336,15 +347,77 @@ class RepositorioPersonajesPostgreSQL(RepositorioPostgreSQL):
         return actualizado
 
     async def eliminar(self, identificador: UUID) -> bool:
-        """Borra la ficha y sus nacionalidades en cascada."""
+        """Da de baja la ficha y deja la marca persistente en IDENTIDADES."""
         async with (
             self._conexion() as conexion,
             conexion.cursor(row_factory=dict_row) as cursor,
         ):
+            await cursor.execute("SELECT fuente_id FROM personajes WHERE id = %s", (identificador,))
+            fila = await cursor.fetchone()
+            if fila is None:
+                return False
+            if fila["fuente_id"] is not None:
+                await cursor.execute(
+                    """
+                    INSERT INTO identidades (fuente_id, personaje_id, baja_en)
+                    VALUES (%s, %s, now())
+                    ON CONFLICT (fuente_id) DO UPDATE SET
+                        personaje_id = EXCLUDED.personaje_id,
+                        baja_en = now()
+                    """,
+                    (fila["fuente_id"], identificador),
+                )
             await cursor.execute(
                 "DELETE FROM personajes WHERE id = %s RETURNING id", (identificador,)
             )
             return await cursor.fetchone() is not None
+
+    async def registrar_cambios_locales(
+        self,
+        personaje_id: UUID,
+        campos: Iterable[str],
+        estados: Mapping[str, str] | None = None,
+    ) -> None:
+        """Marca en CONTROL_CAMPOS los campos editados desde la API."""
+        lista = sorted(set(campos))
+        if not lista:
+            return
+        async with (
+            self._conexion() as conexion,
+            conexion.cursor(row_factory=dict_row) as cursor,
+        ):
+            await cursor.execute("SELECT version FROM personajes WHERE id = %s", (personaje_id,))
+            fila = await cursor.fetchone()
+            if fila is None:
+                raise PersonajeNoEncontradoException(
+                    f"No existe la ficha del personaje {personaje_id}."
+                )
+            for campo in lista:
+                estado = (estados or {}).get(campo, "presente")
+                await cursor.execute(
+                    """
+                    INSERT INTO control_campos (
+                        personaje_id, campo, modificado_localmente, modificado_en,
+                        version, estado_valor
+                    ) VALUES (%s, %s, true, now(), %s, %s)
+                    ON CONFLICT (personaje_id, campo) DO UPDATE SET
+                        modificado_localmente = true,
+                        modificado_en = now(),
+                        version = EXCLUDED.version,
+                        estado_valor = EXCLUDED.estado_valor
+                    """,
+                    (personaje_id, campo, fila["version"], estado),
+                )
+
+    async def listar_todos(self) -> list[Personaje]:
+        """Devuelve todas las fichas ordenadas para la exportación CSV."""
+        async with (
+            self._conexion() as conexion,
+            conexion.cursor(row_factory=dict_row) as cursor,
+        ):
+            await cursor.execute(f"{_SELECCION} ORDER BY lower(p.nombre), p.id")
+            filas = await cursor.fetchall()
+        return [_desde_fila(fila) for fila in filas]
 
     async def _obtener_en(self, cursor: Any, identificador: UUID) -> Personaje | None:
         """Consulta una ficha reutilizando el cursor de la transacción actual."""

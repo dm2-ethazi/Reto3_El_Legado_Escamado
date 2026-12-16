@@ -101,7 +101,13 @@ def test_importacion_completa_escribe_artefactos_y_confirma_el_lote(
     documento = artefactos.xml.read_text(encoding="utf-8")
     assert almacen.documentos[resultado.lote.id] == documento
     assert resultado.lote.huella_xml == huella_texto(documento)
-    assert binario.verificar(artefactos.binario.read_bytes(), CLAVE) == documento
+    mapa = binario.verificar(artefactos.binario.read_bytes(), CLAVE)
+    assert mapa["lote_id"] == str(resultado.lote.id)
+    assert mapa["secuencia"] == resultado.lote.secuencia
+    assert [ficha["nombre"] for ficha in mapa["personajes"]] == [
+        "Harry Potter",
+        "Hermione Granger",
+    ]
     assert resultado.lote.huella_binario == huella_bytes(artefactos.binario.read_bytes())
 
     (confirmado,) = repositorio.confirmaciones

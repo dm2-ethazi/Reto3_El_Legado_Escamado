@@ -468,11 +468,72 @@ def test_borrar_el_retrato_devuelve_la_imagen_del_catalogo(
     assert detalle["multimedia"]["imagenes"] == []
 
 
+def test_borrar_el_retrato_por_la_ruta_especifica(
+    cliente_con_personajes: TestClient,
+) -> None:
+    retrato = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/perfil",
+        png_minimo(),
+    ).json()
+
+    obsoleta = cliente_con_personajes.delete(
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/perfil",
+        headers={"If-Match": '"2"'},
+    )
+    baja = cliente_con_personajes.delete(
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/perfil",
+        headers={"If-Match": '"1"'},
+    )
+    otra_vez = cliente_con_personajes.delete(f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/perfil")
+
+    assert obsoleta.status_code == 409
+    assert baja.status_code == 204
+    assert otra_vez.status_code == 404
+    assert cliente_con_personajes.get(f"/api/v1/multimedia/{retrato['id']}").status_code == 404
+
+
 def test_borrar_un_medio_inexistente_devuelve_404(cliente_con_personajes: TestClient) -> None:
     respuesta = cliente_con_personajes.delete(f"/api/v1/multimedia/{uuid4()}")
 
     assert respuesta.status_code == 404
     assert respuesta.json()["error"] == "MEDIO_NO_ENCONTRADO"
+
+
+def test_el_medio_expone_su_revision_y_if_match_la_comprueba(
+    cliente_con_personajes: TestClient,
+) -> None:
+    creada = _subir(
+        cliente_con_personajes,
+        f"/api/v1/personajes/{ID_PERSONAJE}/multimedia/imagenes",
+        png_minimo(),
+    )
+    cuerpo = creada.json()
+    metadatos = cliente_con_personajes.get(f"/api/v1/multimedia/{cuerpo['id']}")
+
+    assert cuerpo["revision"] == 1
+    assert creada.headers["ETag"] == '"1"'
+    assert metadatos.headers["ETag"] == '"1"'
+    assert metadatos.json()["revision"] == 1
+
+    obsoleta = cliente_con_personajes.delete(
+        f"/api/v1/multimedia/{cuerpo['id']}", headers={"If-Match": '"2"'}
+    )
+    mal_formada = cliente_con_personajes.delete(
+        f"/api/v1/multimedia/{cuerpo['id']}", headers={"If-Match": "la-revision"}
+    )
+
+    assert obsoleta.status_code == 409
+    assert obsoleta.json()["error"] == "CONFLICTO_DATOS"
+    assert mal_formada.status_code == 400
+    assert cliente_con_personajes.get(f"/api/v1/multimedia/{cuerpo['id']}").status_code == 200
+
+    correcta = cliente_con_personajes.delete(
+        f"/api/v1/multimedia/{cuerpo['id']}", headers={"If-Match": '"1"'}
+    )
+
+    assert correcta.status_code == 204
+    assert cliente_con_personajes.get(f"/api/v1/multimedia/{cuerpo['id']}").status_code == 404
 
 
 def test_el_video_aparece_en_la_coleccion_y_en_el_detalle(

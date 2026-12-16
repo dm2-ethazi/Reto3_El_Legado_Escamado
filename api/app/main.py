@@ -12,8 +12,9 @@ from app.core.config import Configuracion, obtener_configuracion
 from app.core.handlers import registrar_manejadores_excepciones
 from app.core.logging import configurar_logging
 from app.middleware.request_id import MiddlewareIdentificadorPeticion
-from app.routers import health, multimedia, personajes
+from app.routers import exportaciones, health, importaciones, multimedia, personajes
 from app.services.health import construir_servicio_salud
+from app.services.importacion import construir_servicio_importacion
 from app.services.multimedia import construir_servicio_multimedia
 from app.services.personajes import construir_servicio_personajes
 
@@ -56,6 +57,7 @@ def crear_aplicacion(configuracion: Configuracion | None = None) -> FastAPI:
         aplicacion.state.servicio_salud = construir_servicio_salud(configuracion_actual, VERSION)
         aplicacion.state.servicio_personajes = construir_servicio_personajes(configuracion_actual)
         aplicacion.state.servicio_multimedia = construir_servicio_multimedia(configuracion_actual)
+        aplicacion.state.servicio_importacion = construir_servicio_importacion(configuracion_actual)
         logger.info("API iniciada (entorno=%s, versión=%s)", configuracion_actual.entorno, VERSION)
         try:
             yield
@@ -84,8 +86,12 @@ def crear_aplicacion(configuracion: Configuracion | None = None) -> FastAPI:
                 "name": "Multimedia",
                 "description": (
                     "Retrato vigente y galería de imágenes: subida multipart, "
-                    "metadatos y descarga por UUID."
+                    "metadatos, revisión y descarga por UUID."
                 ),
+            },
+            {
+                "name": "Importación y exportación",
+                "description": ("Lote de importación de PotterDB y descarga del CSV simplificado."),
             },
         ],
     )
@@ -94,6 +100,8 @@ def crear_aplicacion(configuracion: Configuracion | None = None) -> FastAPI:
     aplicacion.include_router(health.router, prefix="/api/v1")
     aplicacion.include_router(personajes.router, prefix="/api/v1")
     aplicacion.include_router(multimedia.router, prefix="/api/v1")
+    aplicacion.include_router(importaciones.router, prefix="/api/v1")
+    aplicacion.include_router(exportaciones.router, prefix="/api/v1")
     return aplicacion
 
 

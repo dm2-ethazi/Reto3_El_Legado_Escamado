@@ -113,5 +113,6 @@ def test_reanuda_un_lote_real_sin_perder_ni_duplicar_fichas(
         assert conciliacion.conciliado is True
     finally:
         with psycopg.connect(**configuracion.parametros_postgres, autocommit=True) as conexion:
+            conexion.execute("DELETE FROM identidades WHERE fuente_id = ANY(%s)", (fuentes,))
             conexion.execute("DELETE FROM personajes WHERE fuente_id = ANY(%s)", (fuentes,))
             conexion.execute("DELETE FROM lotes WHERE id = %s", (lote_id,))

@@ -5,9 +5,8 @@ Henri Tejada). Es el núcleo común que consumen la aplicación de escritorio
 (JavaFX), la móvil (Android) y el escenario 3D (Unity).
 
 - **Estado:** versión 0.1.0; CRUD de personajes, importación de PotterDB,
-  medios de imagen y vídeo, y magia en XML implementados. Falta el merge de
-  R3-15, R3-20 y R3-25 y el contrato HTTP completo (ver
-  [estado](#8-estado-del-proyecto)).
+  medios de imagen y vídeo, magia en XML, importación HTTP y exportación CSV
+  implementados (ver [estado](#8-estado-del-proyecto)).
 - **Integración continua:** `.github/workflows/ci-backend.yml` (Ruff, pytest con
   cobertura mínima del 80 % y arranque de la API).
 - **Prefijo de las rutas funcionales:** `/api/v1`
@@ -95,10 +94,13 @@ estén sanos antes de arrancar). Los datos viven en los volúmenes
 | GET | `/api/v1/personajes/{id}/multimedia` | Retrato vigente y galería de la ficha |
 | POST | `/api/v1/personajes/{id}/multimedia/perfil` | Sube o reemplaza el retrato (`multipart`) |
 | POST | `/api/v1/personajes/{id}/multimedia/imagenes` | Añade una imagen a la galería (`multipart`) |
+| DELETE | `/api/v1/personajes/{id}/multimedia/perfil` | Elimina el retrato vigente; admite `If-Match` |
 | POST | `/api/v1/personajes/{id}/multimedia/videos` | Añade un vídeo de 60 s como máximo (`multipart`) |
 | GET | `/api/v1/multimedia/{id}` | Metadatos del medio |
 | GET | `/api/v1/multimedia/{id}/contenido` | Descarga el archivo con su MIME real |
-| DELETE | `/api/v1/multimedia/{id}` | Elimina una imagen o un vídeo; `204` sin cuerpo |
+| DELETE | `/api/v1/multimedia/{id}` | Elimina una imagen o un vídeo; `204` sin cuerpo; admite `If-Match` |
+| POST | `/api/v1/importaciones` | Lanza un lote de PotterDB; `201` con el resumen del lote |
+| GET | `/api/v1/exportaciones/csv` | Descarga el CSV simplificado de cinco columnas |
 
 ### Filtros del listado
 
@@ -151,9 +153,12 @@ curl -F "archivo=@retrato.png" \
   original del cliente nunca toca el disco.
 - Subir un perfil nuevo sustituye al anterior en la misma transacción y después
   borra su archivo: el UUID antiguo pasa a responder `404`.
+- `GET /api/v1/multimedia/{id}` devuelve la `revision` del medio y su `ETag`.
 - `DELETE /api/v1/multimedia/{id}` borra una imagen (retrato o galería) o un
   vídeo: quita la fila en PostgreSQL y después el archivo. Si el UUID no existe,
-  incluido un medio ya borrado, devuelve `404 MEDIO_NO_ENCONTRADO`.
+  incluido un medio ya borrado, devuelve `404 MEDIO_NO_ENCONTRADO`. Con
+  `If-Match`, una revisión antigua devuelve `409` sin borrar nada y una
+  cabecera mal formada devuelve `400`.
 - Una ficha inexistente devuelve `404 PERSONAJE_NO_ENCONTRADO` antes de escribir
   nada, así que no quedan filas ni archivos.
 - Cada imagen trae `url`, la dirección completa de descarga: un `GET` a esa
@@ -263,6 +268,7 @@ el servicio `migraciones` de Compose) y registradas en `migraciones_aplicadas`:
 | 005 | `005_multimedia.sql` | `medios` con un único retrato vigente por ficha (R3-17) |
 | 006 | `006_medios_gps_recuperacion.sql` | GPS con fecha y origen, vídeos con duración y huella en `medios` (R3-25) |
 | 007 | `007_medios_limite_video.sql` | Tope de tamaño por tipo: 25 MiB en imágenes y 50 MiB en vídeos |
+| 008 | `008_contrato_importacion_multimedia.sql` | Secuencia y lote único activo, `sincronizaciones` del contrato, `control_campos`, `operaciones_pendientes`, `identidades` y revisión de `medios` |
 
 La suma de control se calcula sobre el contenido con saltos de línea LF, de modo
 que el mismo fichero produce la misma huella en un clon Windows (CRLF) y en
@@ -397,11 +403,11 @@ psycopg no admite el `ProactorEventLoop`.
 | R3-06 | Repositorios, modelos y respuestas API | Fusionado en `api` |
 | R3-03 | GitHub Actions con Ruff, pytest y validación de PR | Fusionado en `api` (PR #35) |
 | R3-12 | CRUD, filtros, alias y paginación | Fusionado en `api` (PR #36) |
-| R3-14 | Contrato HTTP completo y ampliación de CI/CD | Pendiente |
-| R3-15 | Importación PotterDB, CSV, BaseX, binario y PostgreSQL | Implementado en `feature/importacion-potterdb-api` |
+| R3-14 | Contrato HTTP completo y ampliación de CI/CD | Fusionado en `api` |
+| R3-15 | Importación PotterDB, CSV, BaseX, binario y PostgreSQL | Fusionado en `api` |
 | R3-17 | Subida y lectura inicial de medios | Implementado y mergeado en `api` (PR #44) |
-| R3-25 | Validar medios y GPS, recuperar un lote | Implementado en `feature/medios-gps-recuperacion-api` |
-| R3-20 | Endpoints XML y verificación de la ficha combinada | Implementado en `feature/magia-crud-api` |
+| R3-25 | Validar medios y GPS, recuperar un lote | Fusionado en `api` (PR #49) |
+| R3-20 | Endpoints XML y verificación de la ficha combinada | Fusionado en `api` (PR #48) |
 
 ## 9. Verificación ejecutada
 

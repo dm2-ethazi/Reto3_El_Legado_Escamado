@@ -24,7 +24,7 @@ from app.repositories.base import RepositorioPostgreSQL
 
 _SELECCION = """
 SELECT id, personaje_id, tipo, mime, bytes, ruta, ancho, alto,
-       duracion_segundos, huella, creado_en
+       duracion_segundos, huella, creado_en, revision
   FROM medios
 """
 
@@ -63,6 +63,7 @@ def _desde_fila(fila: Mapping[str, Any]) -> Medio:
             fecha=fila["creado_en"],
             huella=fila["huella"],
             duracion_segundos=float(fila["duracion_segundos"]),
+            revision=fila["revision"],
         )
     return Imagen(
         id=fila["id"],
@@ -75,6 +76,7 @@ def _desde_fila(fila: Mapping[str, Any]) -> Medio:
         alto=fila["alto"],
         fecha=fila["creado_en"],
         huella=fila["huella"],
+        revision=fila["revision"],
     )
 
 
@@ -167,7 +169,7 @@ class RepositorioMultimediaPostgreSQL(RepositorioPostgreSQL):
                     duracion_segundos, huella
                 )
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                RETURNING id, creado_en
+                RETURNING id, creado_en, revision
                 """,
                 (
                     medio.personaje_id,
@@ -184,5 +186,5 @@ class RepositorioMultimediaPostgreSQL(RepositorioPostgreSQL):
             fila = await cursor.fetchone()
             if fila is None:
                 raise PersistenciaException("No se pudo guardar el medio de la ficha.")
-        guardado = replace(medio, id=fila["id"], fecha=fila["creado_en"])
+        guardado = replace(medio, id=fila["id"], fecha=fila["creado_en"], revision=fila["revision"])
         return guardado, anterior

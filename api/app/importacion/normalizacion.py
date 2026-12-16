@@ -312,9 +312,13 @@ def asignar_identificadores(
     asignados: list[PersonajeImportado] = []
 
     for personaje in personajes:
+        existente = personaje.fuente_id in existentes
         identificador = existentes.get(personaje.fuente_id) or uuid5(
             ESPACIO_UUID, str(personaje.fuente_id)
         )
+        if existente:
+            # El origen puede cambiar el fuente_id; el slug sigue siendo de esta ficha.
+            ocupados[personaje.slug] = personaje.fuente_id
         asignados.append(
             replace(
                 personaje,

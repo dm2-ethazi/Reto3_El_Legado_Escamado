@@ -59,8 +59,11 @@ class Lote:
     detalle: str | None = None
     iniciado_en: datetime | None = None
     confirmado_en: datetime | None = None
+    secuencia: int | None = None
 
     def __post_init__(self) -> None:
+        if self.secuencia is not None and self.secuencia < 1:
+            raise DatosInvalidosException("La secuencia del lote debe ser positiva.")
         if not self.origen.strip():
             raise DatosInvalidosException("El origen del lote no puede estar vacío.")
         if self.estado == "completado" and self.confirmado_en is None:
@@ -130,6 +133,59 @@ class PersonajeImportado:
             "huella": self.huella,
         }
 
+    def a_dict(self) -> dict[str, Any]:
+        """Representación tipada para el binario MessagePack del lote."""
+        if self.id is None:
+            raise DatosInvalidosException("La ficha importada aún no tiene identificador.")
+        return {
+            "id": str(self.id),
+            "fuente_id": str(self.fuente_id),
+            "nombre": self.nombre,
+            "slug": self.slug,
+            "casa": self.casa,
+            "rol": self.rol,
+            "descripcion": self.descripcion,
+            "nacimiento_provisional": self.nacimiento_provisional,
+            "nacionalidad_provisional": self.nacionalidad_provisional,
+            "alias": list(self.alias),
+            "especie": self.especie,
+            "genero": self.genero,
+            "imagen_url": self.imagen_url,
+            "huella": self.huella,
+        }
+
+    @classmethod
+    def desde_dict(cls, datos: Mapping[str, Any]) -> PersonajeImportado:
+        """Reconstruye la ficha normalizada desde el mapa MessagePack."""
+        alias = datos.get("alias") or []
+        if not isinstance(alias, list):
+            raise DatosInvalidosException("Los alias del binario deben ser una lista.")
+
+        def _texto(clave: str) -> str | None:
+            valor = datos.get(clave)
+            if valor is None:
+                return None
+            if not isinstance(valor, str):
+                raise DatosInvalidosException(f"El campo '{clave}' del binario debe ser texto.")
+            return valor
+
+        return cls(
+            id=UUID(str(datos["id"])),
+            fuente_id=UUID(str(datos["fuente_id"])),
+            nombre=str(datos["nombre"]),
+            slug=str(datos["slug"]),
+            casa=_texto("casa"),
+            rol=_texto("rol"),
+            descripcion=_texto("descripcion"),
+            nacimiento_provisional=_texto("nacimiento_provisional"),
+            nacionalidad_provisional=_texto("nacionalidad_provisional"),
+            alias=tuple(str(valor) for valor in alias),
+            especie=_texto("especie"),
+            genero=_texto("genero"),
+            imagen_url=_texto("imagen_url"),
+            huella=str(datos["huella"]),
+        )
+
     @classmethod
     def desde_fila(cls, fila: Mapping[str, str]) -> PersonajeImportado:
         """Reconstruye la ficha desde una fila del CSV técnico."""
@@ -172,3 +228,28 @@ class Sincronizacion:
     huella: str
     lote_id: UUID | None = None
     importado_en: datetime | None = None
+
+
+OperacionEstado = Literal["PENDIENTE", "PARCIAL", "COMPLETADO", "FALLIDO"]
+
+
+@dataclass(frozen=True, slots=True)
+class OperacionPendiente:
+    """Registro persistente de una operación coordinada entre almacenes."""
+
+    operacion_id: UUID
+    fase: str
+    estado: OperacionEstado = "PENDIENTE"
+    lote_id: UUID | None = None
+    personaje_id: UUID | None = None
+    version: int | None = None
+    datos_operacion: Mapping[str, Any] = field(default_factory=dict)
+    intentos: int = 0
+    ultimo_error: str | None = None
+    actualizado_en: datetime | None = None
+
+    def __post_init__(self) -> None:
+        if not self.fase.strip():
+            raise DatosInvalidosException("La fase de la operación no puede estar vacía.")
+        if self.intentos < 0:
+            raise DatosInvalidosException("Los intentos de la operación no pueden ser negativos.")

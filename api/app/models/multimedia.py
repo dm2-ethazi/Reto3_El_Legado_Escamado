@@ -46,6 +46,7 @@ class Multimedia:
     fecha: datetime
     id: UUID | None = None
     huella: str | None = None
+    revision: int = 1
 
     MIMES_ADMITIDOS: ClassVar[frozenset[str]] = frozenset()
     # Cada especialización fija su tope; la base no se instancia.
@@ -79,6 +80,12 @@ class Multimedia:
             raise ArchivoDemasiadoGrandeException(f"El archivo supera el límite de {maximo} bytes.")
         if not isinstance(self.fecha, datetime):
             raise ArchivoInvalidoException("La fecha del archivo no es válida.")
+        if (
+            isinstance(self.revision, bool)
+            or not isinstance(self.revision, int)
+            or self.revision < 1
+        ):
+            raise ArchivoInvalidoException("La revisión del medio debe ser un entero positivo.")
         if self.huella is not None:
             huella = self.huella.strip().lower()
             object.__setattr__(self, "huella", huella)
