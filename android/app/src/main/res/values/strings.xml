@@ -11,6 +11,12 @@
     <string name="about_label">Acerca de</string>
     <string name="about_text">Busca personajes, filtra por casa y consulta su ficha. Cambia la foto de perfil desde la cámara o la galería, añade imágenes y vídeos de hasta 60 segundos y guarda tu lugar favorito por GPS.</string>
 
+    <!-- Idioma -->
+    <string name="home_language_label">Idioma</string>
+    <string name="lang_es">Español</string>
+    <string name="lang_eu">Euskara</string>
+    <string name="lang_en">English</string>
+
     <!-- Estado de conexión -->
     <string name="connection_label">Conexión</string>
     <string name="connection_status">Sin comprobar</string>

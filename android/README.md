@@ -47,7 +47,15 @@ La app lee la dirección base de `SharedPreferences` (`Ajustes.kt`), así que se
 ### Inicio (`MainActivity`)
 - Portada del anuario con indicador del estado de la API: **Conectado** (verde), **Parcial** (naranja) o **Sin conexión** (rojo).
 - Al entrar o volver a la pantalla se consulta `GET /api/v1/health`; mientras se espera se ven tres puntos en movimiento.
+- Desplegable **Idioma** (Español, Euskara, English) que cambia el idioma de toda la app y se guarda entre sesiones.
 - Accesos a **Alumnado** y **Conexión**.
+
+## Idiomas
+
+- Textos en `res/values/strings.xml` (español, por defecto), `res/values-eu/strings.xml` (euskera) y `res/values-en/strings.xml` (inglés). Las tres versiones tienen las mismas claves.
+- El idioma se elige en el desplegable de la pantalla de Inicio; `Idioma.kt` aplica el cambio con `AppCompatDelegate.setApplicationLocales` y la app se recrea con los textos nuevos.
+- Android 13 o superior guarda el idioma en el sistema; en Android 11 y 12 lo guarda AppCompat mediante el servicio `AppLocalesMetadataHolderService` del manifiesto (`autoStoreLocales=true`).
+- Sin elección guardada, sigue el idioma del dispositivo si es euskera o inglés; si no, usa el español.
 
 ### Conexión (`ConexionActivity`)
 - Edita y valida la dirección de la API y la guarda.
@@ -123,6 +131,7 @@ Todas las peticiones se hacen fuera del hilo principal con `HttpURLConnection`; 
 app/src/main/java/com/dm2/anuariomagico/
   ApiClient.kt          Cliente HTTP y llamadas a la API
   Ajustes.kt            Dirección de la API en SharedPreferences
+  Idioma.kt             Idiomas admitidos y cambio de idioma con AppCompat
   Salud.kt              Interpretación de /api/v1/health
   Personaje.kt          Modelo del listado
   Detalle.kt            Modelo de la ficha y de los medios

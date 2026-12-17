@@ -6,6 +6,9 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -61,6 +64,30 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.navConexion).setOnClickListener {
             startActivity(Intent(this, ConexionActivity::class.java))
+        }
+
+        prepararSelectorIdioma()
+    }
+
+    /** Desplegable de la portada para cambiar el idioma de toda la app. */
+    private fun prepararSelectorIdioma() {
+        val selector = findViewById<Spinner>(R.id.languageSpinner)
+        val etiquetas = listOf(
+            getString(R.string.lang_es),
+            getString(R.string.lang_eu),
+            getString(R.string.lang_en)
+        )
+        val adaptador = ArrayAdapter(this, android.R.layout.simple_spinner_item, etiquetas)
+        adaptador.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        selector.adapter = adaptador
+        selector.setSelection(Idioma.OPCIONES.indexOf(Idioma.actual(this)).coerceAtLeast(0), false)
+        selector.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val elegido = Idioma.OPCIONES[position]
+                if (elegido != Idioma.actual(this@MainActivity)) Idioma.aplicar(elegido)
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
     }
 

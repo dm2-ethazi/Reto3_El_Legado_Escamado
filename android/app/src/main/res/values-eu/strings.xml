@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Urtekari Digitala</string>
+
+    <!-- Goiburua -->
+    <string name="home_title">Urtekari Digitala</string>
+    <string name="home_subtitle">Magia Akademia</string>
+    <string name="home_book_desc">Urtekariaren liburu irekia</string>
+
+    <!-- Honi buruz -->
+    <string name="about_label">Honi buruz</string>
+    <string name="about_text">Bilatu pertsonaiak, iragazi etxeen arabera eta kontsultatu haien fitxa. Aldatu profil-argazkia kameratik edo galeriatik, gehitu 60 segundo arteko irudiak eta bideoak eta gorde zure leku gogokoena GPS bidez.</string>
+
+    <!-- Hizkuntza -->
+    <string name="home_language_label">Hizkuntza</string>
+    <string name="lang_es">Español</string>
+    <string name="lang_eu">Euskara</string>
+    <string name="lang_en">English</string>
+
+    <!-- Konexio-egoera -->
+    <string name="connection_label">Konexioa</string>
+    <string name="connection_status">Egiaztatu gabe</string>
+    <string name="connection_checking">Egiaztatzen…</string>
+    <string name="connection_online">Konektatuta</string>
+    <string name="connection_offline">Konexiorik ez</string>
+    <string name="connection_partial">Partziala</string>
+
+    <!-- Beheko nabigazioa -->
+    <string name="nav_home">Hasiera</string>
+    <string name="nav_students">Ikasleak</string>
+    <string name="nav_connection">Konexioa</string>
+
+    <!-- Ikasleen zerrenda -->
+    <string name="alumnado_title">Ikasleak</string>
+    <string name="alumnado_search_hint">Bilatu izenaren edo ezizenaren arabera</string>
+    <string name="alumnado_all">Denak</string>
+    <string name="alumnado_no_house">Etxerik ez</string>
+    <string name="alumnado_loading">APIa kontsultatzen…</string>
+    <string name="alumnado_loading_body">GET /api/v1/personajes</string>
+    <string name="alumnado_empty_title">APIak ez zuen ikaslerik itzuli</string>
+    <string name="alumnado_empty_body">Kontsultak behar bezala erantzun zuen, baina zerrenda hutsik iritsi zen.</string>
+    <string name="alumnado_no_match_title">Ikasle batek ere ez du bat egiten</string>
+    <string name="alumnado_no_match_body">Saiatu beste izen batekin edo kendu etxe-iragazkia.</string>
+    <string name="alumnado_error_title">Ezin izan da APIa kontsultatu</string>
+    <string name="alumnado_error_body">Egiaztatu FastAPI %1$s helbidean erantzuten duen</string>
+    <string name="alumnado_retry">Saiatu berriro</string>
+    <string name="alumnado_refresh">Eguneratu zerrenda</string>
+    <string name="back">Itzuli</string>
+
+    <!-- Konexioa -->
+    <string name="conexion_title">Konexioa</string>
+    <string name="conexion_server">Zerbitzaria</string>
+    <string name="conexion_server_label">APIaren helbidea</string>
+    <string name="conexion_url_hint">https://uncivil-kindred-clock.ngrok-free.dev</string>
+    <string name="conexion_url_invalid">Helbide baliogabea. Erabili http(s)://host, adibidez https://uncivil-kindred-clock.ngrok-free.dev</string>
+    <string name="conexion_health">APIaren osasuna</string>
+    <string name="conexion_endpoint">Amaiera-puntua</string>
+    <string name="conexion_version">Bertsioa</string>
+    <string name="conexion_environment">Ingurunea</string>
+    <string name="conexion_services">Zerbitzuak</string>
+    <string name="conexion_services_value">%1$d / %2$d erabilgarri</string>
+    <string name="conexion_latency">Latentzia</string>
+    <string name="conexion_state_degraded">APIak «%1$s» erantzun zuen</string>
+    <string name="conexion_error_hint">Egiaztatu helbidea eta FastAPI oraindik martxan dagoela; berriro saia zaitezke aplikazioa itxi gabe.</string>
+    <string name="conexion_state_unknown">Egiaztatu gabe</string>
+    <string name="conexion_state_checking">Egiaztatzen…</string>
+    <string name="conexion_state_ok">Konektatuta</string>
+    <string name="conexion_state_partial">Partziala</string>
+    <string name="conexion_state_error">Errorea</string>
+    <string name="conexion_services_down">Erantzunik gabeko zerbitzuak: %1$s</string>
+    <string name="conexion_check">Gorde eta egiaztatu</string>
+    <string name="conexion_ms">%1$d ms</string>
+    <string name="conexion_no_value">—</string>
+    <string name="conexion_note">Egiaztapen bakoitzak GET /api/v1/health deitzen du gordetako helbidean. Aplikazioak ez du kopia lokalik gordetzen ez gailuaren daturik bidaltzen.</string>
+
+    <!-- Fitxa -->
+    <string name="ficha_title">Fitxa</string>
+    <string name="ficha_role">Rola</string>
+    <string name="ficha_species">Espeziea</string>
+    <string name="ficha_gender">Generoa</string>
+    <string name="ficha_birth">Jaiotza</string>
+    <string name="ficha_birth_provisional">Behin-behineko jaiotza</string>
+    <string name="ficha_nationality">Nazionalitatea</string>
+    <string name="ficha_nationality_provisional">Behin-behineko nazionalitatea</string>
+    <string name="ficha_alias">Ezizena</string>
+    <string name="ficha_description">Deskribapena</string>
+    <string name="ficha_loading">Fitxa osoa kargatzen…</string>
+    <string name="ficha_error_body">Ezin izan da fitxa kargatu. Egiaztatu FastAPI %1$s helbidean erantzuten duen</string>
+    <string name="ficha_retry">Saiatu berriro</string>
+    <string name="ficha_not_found_body">Identifikatzaile hori ez dago APIan. Itzuli zerrendara eta aukeratu beste ikasle bat.</string>
+    <string name="ficha_source">Fitxa osoa GET /api/v1/personajes/{identificador}(e)tik lortuta.</string>
+    <!-- Orrikatutako zerrenda -->
+    <string name="alumnado_count_all">%1$d pertsonaia</string>
+    <string name="alumnado_matches">%1$d bat-etortze</string>
+    <string name="alumnado_page_prev">Aurrekoa</string>
+    <string name="alumnado_page_next">Hurrengoa</string>
+    <string name="alumnado_page_count">%1$d / %2$d orria</string>
+    <string name="alumnado_page_single">%1$d. orria</string>
+
+    <!-- Fitxaren multimedia -->
+    <string name="ficha_media_title">Multimedia eskuragarriak</string>
+    <string name="ficha_camera">Aldatu profil-argazkia</string>
+    <string name="ficha_take_photo">Atera argazkia</string>
+    <string name="ficha_pick_gallery">Aukeratu galeriatik</string>
+    <string name="ficha_photo_soon">Kamera oraindik ez dago erabilgarri</string>
+    <string name="ficha_multimedia">Multimedia</string>
+    <string name="multimedia_title_name">%1$s: multimedia</string>
+    <string name="multimedia_tab_images">Irudiak (%1$d)</string>
+    <string name="multimedia_tab_videos">Bideoak (%1$d)</string>
+    <string name="multimedia_tab_places">Lekuak (%1$d)</string>
+    <string name="multimedia_add_image">Gehitu irudia</string>
+    <string name="multimedia_add_video">Gehitu bideoa</string>
+    <string name="multimedia_add_place">Gehitu lekua</string>
+    <string name="multimedia_edit">Aldatu</string>
+    <string name="multimedia_empty_images">Oraindik ez dago irudirik</string>
+    <string name="multimedia_empty_videos">Oraindik ez dago bideorik</string>
+    <string name="multimedia_empty_places">Oraindik ez dago gordetako lekurik</string>
+    <string name="multimedia_menu">Multimedia-aren aukerak</string>
+    <string name="multimedia_delete">Ezabatu</string>
+    <string name="multimedia_removed">Multimedia ezabatuta</string>
+    <string name="multimedia_api_locked">Multimedia hau API-tik dator eta ezin da aplikaziotik kendu.</string>
+    <string name="multimedia_place_removed">Kokalekua ezabatuta</string>
+    <string name="multimedia_video_error">Ezin izan da bideoa erreproduzitu</string>
+    <string name="video_cargando">Bideoa kargatzen…</string>
+    <string name="multimedia_close">Itxi</string>
+
+    <!-- Gehitu irudia -->
+    <string name="agregar_imagen_title">Gehitu irudia</string>
+    <string name="agregar_select_image">Hautatu irudi bat</string>
+    <string name="agregar_select_image_hint">JPG, PNG (geh. 25 MB)</string>
+    <string name="agregar_gallery">Aukeratu galeriatik</string>
+    <string name="agregar_camera">Atera argazkia</string>
+    <string name="agregar_save_image">Gorde biltegian</string>
+    <string name="agregar_no_image">Hautatu irudi bat lehenik</string>
+    <string name="agregar_imagen_guardada">Irudia galeriara gehituta</string>
+    <string name="subida_en_curso">Irudia igotzen…</string>
+    <string name="subida_perfil_ok">Profil-argazkia eguneratuta</string>
+    <string name="subida_error">Ezin izan da irudia igo</string>
+
+    <!-- Gehitu bideoa -->
+    <string name="agregar_video_title">Gehitu bideoa</string>
+    <string name="agregar_select_video">Hautatu bideo bat</string>
+    <string name="agregar_select_video_hint">MP4 (geh. 60 s)</string>
+    <string name="agregar_video_selected">Hautatutako bideoa: %1$s</string>
+    <string name="agregar_duration">Iraupena</string>
+    <string name="agregar_size">Tamaina</string>
+    <string name="agregar_valid">Baliozkoa</string>
+    <string name="agregar_too_long">Luzeegia</string>
+    <string name="agregar_video_rule">Bideoak 60 segundo iraupen maximoa izan behar du.</string>
+    <string name="agregar_save_video">Gorde biltegian</string>
+    <string name="agregar_no_video">Hautatu bideo bat lehenik</string>
+    <string name="agregar_video_largo">Bideoak 60 segundo baino gehiago ditu</string>
+    <string name="agregar_video_guardado">Bideoa biltegian gordeta</string>
+    <string name="agregar_play">Erreproduzitu bideoa</string>
+
+    <!-- Gehitu kokalekua -->
+    <string name="agregar_ubicacion_title">Gehitu kokalekua</string>
+    <string name="agregar_ubicacion_edit_title">Aldatu kokalekua</string>
+    <string name="agregar_place_updated">Kokalekua eguneratuta: %1$s</string>
+    <string name="agregar_place_saving">Kokalekua gordetzen…</string>
+    <string name="agregar_place_error">Ezin izan da kokalekua gorde</string>
+    <string name="agregar_place_name">Lekuaren izena</string>
+    <string name="agregar_place_hint">Adib.: Esmeralda lakua</string>
+    <string name="agregar_lat_hint">41.380881</string>
+    <string name="agregar_lng_hint">2.122818</string>
+    <string name="agregar_place_bad_coords">Latitudea -90 eta 90 artean eta longitudea -180 eta 180 artean</string>
+    <string name="agregar_lat">Latitudea</string>
+    <string name="agregar_lng">Longitudea</string>
+    <string name="agregar_save_place">Gorde kokalekua</string>
+    <string name="agregar_place_no_name">Idatzi lekuaren izena</string>
+    <string name="agregar_place_no_point">Sakatu mapan lekua markatzeko</string>
+    <string name="agregar_place_saved">Kokalekua gordeta: %1$s</string>
+    <string name="agregar_place_here">Zentratu nire kokalekuan</string>
+    <string name="agregar_map">Lekuaren mapa</string>
+    <string name="gps_permiso_denegado">Kokaleku-baimenik ez. Mapan markatu dezakezu lekua edo idatzi koordenatuak.</string>
+    <string name="gps_sin_senal">Ez dago kokalekurik erabilgarri. Aktibatu GPSa edo markatu lekua mapan.</string>
+
+    <!-- Kamera, baimenak eta bideoaren igoera -->
+    <string name="camara_permiso_denegado">Kamera-baimenik ez. Galeriatik irudi bat hauta dezakezu.</string>
+    <string name="camara_error">Ezin izan da kamera ireki</string>
+    <string name="agregar_record_video">Grabatu bideoa</string>
+    <string name="agregar_video_permiso">Kamera edo mikrofonoko baimenik ez. Galeriatik bideo bat hauta dezakezu.</string>
+    <string name="agregar_too_short">Laburregia</string>
+    <string name="agregar_bad_type">Formatu baliogabea</string>
+    <string name="agregar_too_big">Handiegia</string>
+    <string name="agregar_not_valid">Ez da baliozkoa</string>
+    <string name="agregar_video_mime">MP4 edo WebM bideoak baino ez dira onartzen</string>
+    <string name="agregar_video_grande">Bideoak 50 MB baino gehiago ditu</string>
+    <string name="agregar_video_corto">Bideoa laburregia da</string>
+    <string name="subiendo_video">Bideoa igotzen…</string>
+    <string name="agregar_video_subido">Bideoa galeriara gehituta</string>
+    <string name="agregar_video_api_error">Ezin izan da bideoa igo</string>
+    <string name="agregar_video_saving">Bideoa gordetzen…</string>
+
+    <string name="ficha_video_local">Gailuko bideoa</string>
+    <string name="ficha_media_image">Irudia · %1$s · %2$s</string>
+    <string name="ficha_media_video">Bideoa · %1$s · %2$s · %3$s</string>
+</resources>
