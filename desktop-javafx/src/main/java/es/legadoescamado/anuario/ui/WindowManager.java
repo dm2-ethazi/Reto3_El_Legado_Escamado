@@ -12,7 +12,7 @@ import javafx.stage.Stage;
 
 import java.util.Comparator;
 
-/** Pointer operations use JavaFX screen coordinates and the monitor work area. */
+/** Calcula el movimiento y el tamaño de la ventana con coordenadas de pantalla y el área útil de cada monitor. */
 final class WindowManager {
     private static final double RESIZE_MARGIN = 5;
     private final Stage stage;
@@ -121,7 +121,7 @@ final class WindowManager {
             stage.setHeight(height);
             maximized.set(false);
         }
-        // Keep enough of the caption visible to grab it again, including between monitors.
+        // Deja visible parte de la barra para poder arrastrar la ventana incluso entre monitores.
         double visible = caption.getLayoutBounds().getHeight();
         stage.setX(clamp(pressBounds.getMinX() + event.getScreenX() - pressX,
                 area.getMinX() - stage.getWidth() + visible, area.getMaxX() - visible));

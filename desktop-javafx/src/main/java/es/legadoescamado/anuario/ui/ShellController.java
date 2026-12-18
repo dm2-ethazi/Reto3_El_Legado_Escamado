@@ -1,6 +1,13 @@
 package es.legadoescamado.anuario.ui;
 
+import es.legadoescamado.anuario.AppLog;
+
+import es.legadoescamado.anuario.config.Texts;
+
+import static es.legadoescamado.anuario.config.Texts.tr;
+
 import es.legadoescamado.anuario.api.ApiClient;
+import es.legadoescamado.anuario.api.Transfers;
 import es.legadoescamado.anuario.characters.CharacterRepository;
 import es.legadoescamado.anuario.characters.MockCharacterRepository;
 import es.legadoescamado.anuario.characters.HttpCharacterRepository;
@@ -17,6 +24,8 @@ import javafx.fxml.FXMLLoader;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.Tooltip;
+import javafx.stage.Stage;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
@@ -33,7 +42,6 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.text.TextAlignment;
 import javafx.util.Duration;
 
@@ -42,6 +50,7 @@ import java.util.Map;
 import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
 
+/** Coordina la navegación principal, las preferencias de conexión y la sincronización del anuario. */
 public final class ShellController {
     private static final PseudoClass ONLINE = PseudoClass.getPseudoClass("online");
     private static final PseudoClass OFFLINE = PseudoClass.getPseudoClass("offline");
@@ -54,11 +63,12 @@ public final class ShellController {
     @FXML private VBox sidebar;
     @FXML private StackPane brandMark;
     @FXML private ImageView brandLogo;
-    @FXML private VBox menu;
+    @FXML private VBox menu, secondaryMenu;
     @FXML private Label connectionStatus;
     @FXML private Label connectionDetail;
     @FXML private Label connectionSecondary;
     @FXML private Button refreshConnection;
+    @FXML private Button keyboardHelp;
     @FXML private ScrollPane viewport;
     @FXML private StackPane mainArea;
     @FXML private ImageView mainBackground;
@@ -77,6 +87,11 @@ public final class ShellController {
     private boolean readingSettings;
     private boolean saving;
     private VBox settings;
+    private VBox sync;
+    @FXML private javafx.scene.control.ComboBox<Texts.Language> language;
+    @FXML private Label languageLabel;
+    private final LanguagePreference preference = new LanguagePreference(this::refreshLanguage);
+    private SettingsView settingsView = new SettingsView(preference);
     private Label settingsResult;
     private Label settingsFeedback;
     private Button testConnection;
@@ -86,6 +101,9 @@ public final class ShellController {
     private Section activeSection;
     private Node studentsView;
     private StudentsController studentsController;
+    private Node reportsView;
+    private ReportsController reportsController;
+    private final boolean demo = Boolean.getBoolean("anuario.students.demo");
     private final ReadOnlyStringWrapper windowTitle = new ReadOnlyStringWrapper();
 
     public ReadOnlyStringProperty windowTitleProperty() {
@@ -96,6 +114,9 @@ public final class ShellController {
     private void initialize() {
         ResponsiveLayout.bindShell(shell, sidebar, mainArea);
         ResponsiveLayout.coverTopRight(mainArea, mainBackground);
+        keyboardHelp.setGraphic(Icons.create("keyboard", "nav-icon"));
+        keyboardHelp.setTooltip(new Tooltip(tr("atajos_de_teclado_f1")));
+        keyboardHelp.setOnAction(event -> KeyboardNavigation.showHelp(keyboardHelp));
         shell.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             keyboardInput = true;
             navigation.values().forEach(item ->
@@ -105,9 +126,10 @@ public final class ShellController {
             keyboardInput = false;
             navigation.values().forEach(item -> item.pseudoClassStateChanged(KEYBOARD_FOCUS, false));
         });
+        secondaryMenu.disableProperty().bind(menu.disableProperty());
         ToggleGroup group = new ToggleGroup();
         for (Section section : Section.values()) {
-            ToggleButton item = new ToggleButton(section.title, Icons.create(section.icon, "nav-icon"));
+            ToggleButton item = new ToggleButton(section.title(), Icons.create(section.icon, "nav-icon"));
             item.setId(section.icon + "-nav");
             item.getStyleClass().add("nav-item");
             item.focusedProperty().addListener((observable, wasFocused, focused) ->
@@ -131,7 +153,7 @@ public final class ShellController {
                 }
             });
             navigation.put(section, item);
-            menu.getChildren().add(item);
+            (section == Section.ABOUT ? secondaryMenu : menu).getChildren().add(item);
         }
         refreshConnection.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.TAB && event.isShiftDown() && !event.isControlDown()
@@ -141,14 +163,14 @@ public final class ShellController {
             }
         });
         for (Section section : SHORTCUTS) {
-            var title = new Label(section.title);
+            var title = new Label(section.title());
             title.getStyleClass().add("card-title");
             title.setWrapText(true);
             title.setTextAlignment(TextAlignment.CENTER);
             title.setAlignment(Pos.CENTER);
             title.setMaxWidth(Double.MAX_VALUE);
             title.setMinHeight(Region.USE_PREF_SIZE);
-            var description = new Label(section.description);
+            var description = new Label(section.description());
             description.getStyleClass().add("card-description");
             description.setWrapText(true);
             description.setTextAlignment(TextAlignment.CENTER);
@@ -165,8 +187,8 @@ public final class ShellController {
                     card.widthProperty().subtract(Bindings.createDoubleBinding(
                             () -> card.getInsets().getLeft() + card.getInsets().getRight(), card.insetsProperty()))));
             card.setId(section.icon + "-shortcut");
-            card.setAccessibleText(section.title);
-            card.setAccessibleHelp("Abrir sección. Funcionalidad pendiente.");
+            card.setAccessibleText(section.title());
+            card.setAccessibleHelp(section.description());
             card.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             card.getStyleClass().add("shortcut");
             card.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
@@ -176,10 +198,52 @@ public final class ShellController {
             });
             shortcuts.getChildren().add(card);
         }
+        languageLabel.setGraphic(Icons.create("language", "service-icon"));
+        languageLabel.setLabelFor(language);
+        preference.connect(language);
         ResponsiveLayout.bindDashboard(mainArea, hero, shortcuts);
         navigate(Section.HOME);
         connectionDetail.setMinHeight(Region.USE_PREF_SIZE);
         bindBrandLogo();
+    }
+
+    private void refreshLanguage() {
+        var host = (StackPane) shell.getParent();
+        var section = activeSection;
+        String draft = apiUrl == null ? null : apiUrl.getText();
+        stopMedia();
+        previewSequence++;
+        probeId++;
+        settings = sync = null;
+        testConnection = null;
+        settingsView = new SettingsView(preference);
+        syncView = new SyncView();
+        studentsView = reportsView = null;
+        studentsController = null;
+        reportsController = null;
+        activeSection = null;
+        var loader = new FXMLLoader(getClass().getResource("fxml/shell.fxml"), Texts.bundle());
+        loader.setControllerFactory(type -> this);
+        try {
+            loader.load();
+        } catch (IOException failure) {
+            throw new java.io.UncheckedIOException(failure);
+        }
+        host.getChildren().setAll(shell);
+        if (lastHealth != null) renderStatus(lastHealth);
+        if (importing) {
+            syncPage();
+            syncView.spinner.setVisible(true);
+            syncView.availability.setText(tr("importacion_en_curso_2"));
+        }
+        if (draft != null) {
+            settingsPage();
+            apiUrl.setText(draft);
+        }
+        showSection(section);
+        if (host.getScene() != null && host.getScene().getWindow() instanceof Stage stage) {
+            stage.setFullScreenExitHint(tr("exitFullScreen"));
+        }
     }
 
     private void bindBrandLogo() {
@@ -187,7 +251,8 @@ public final class ShellController {
         double aspectRatio = crop.getWidth() / crop.getHeight();
         var preferredWidth = brandMark.widthProperty().multiply(0.74);
         brandMark.prefHeightProperty().bind(preferredWidth.divide(aspectRatio));
-        // The layout can shrink the holder at short heights without shrinking the navigation.
+        // Mantiene visible el logotipo cuando queda poca altura para la navegación.
+        brandMark.minHeightProperty().bind(Bindings.min(preferredWidth, 54).divide(aspectRatio));
         brandLogo.fitWidthProperty().bind(Bindings.max(1, Bindings.min(
                 preferredWidth, brandMark.heightProperty().multiply(aspectRatio))));
         brandLogo.layoutXProperty().bind(brandMark.widthProperty().subtract(brandLogo.fitWidthProperty()).divide(2));
@@ -196,39 +261,61 @@ public final class ShellController {
     }
 
     private void navigate(Section section) {
+        if (saving && activeSection == Section.SETTINGS) {
+            navigation.get(activeSection).setSelected(true);
+            return;
+        }
         if (section != activeSection && studentsController != null && studentsController.hasForm()) {
             navigation.get(activeSection).setSelected(true);
             studentsController.leaveForm(() -> showSection(section));
+            return;
+        }
+        if (section != activeSection && studentsController != null && studentsController.blocksClose()) {
+            navigation.get(activeSection).setSelected(true);
+            studentsController.leaveMagic(() -> showSection(section));
             return;
         }
         showSection(section);
     }
 
     private void showSection(Section section) {
+        showSection(section, false);
+    }
+
+    private void showSection(Section section, boolean fromMemberReport) {
         navigation.get(section).setSelected(true);
         if (activeSection == section) {
             return;
         }
+        Section previousSection = activeSection;
+        if (previousSection == Section.REPORTS) reportsController.deactivate();
         activeSection = section;
-        windowTitle.set("Anuario Digital — " + (section == Section.HOME ? "Principal" : section.title));
+        windowTitle.set(tr("anuario_digital_2") + (section == Section.HOME ? tr("principal") : section.title()));
         Node content = switch (section) {
             case HOME -> dashboard;
-            case STUDENTS -> studentsPage();
+            case STUDENTS, MEDIA -> studentsPage();
+            case REPORTS -> reportsPage(fromMemberReport ? () -> navigate(previousSection) : null);
             case SETTINGS -> settingsPage();
-            case ABOUT -> page(section, paragraph("Reto 03 · El Legado Escamado"));
-            default -> page(section, paragraph("Funcionalidad pendiente de implementación."));
+            case ABOUT -> aboutPage();
+            case SYNC -> syncPage();
         };
-        boolean showingStudents = section == Section.STUDENTS;
+        boolean showingStudents = section == Section.STUDENTS || section == Section.MEDIA;
+        boolean showingReports = section == Section.REPORTS;
         if (showingStudents) {
-            windowTitle.set("Anuario Digital — " + studentsController.sectionTitleProperty().get());
+            studentsController.setMediaPicker(section == Section.MEDIA);
+            windowTitle.set(tr("anuario_digital_2") + studentsController.sectionTitleProperty().get());
         }
-        viewport.setVisible(!showingStudents);
-        viewport.setManaged(!showingStudents);
+        viewport.setVisible(!showingStudents && !showingReports);
+        viewport.setManaged(!showingStudents && !showingReports);
         if (studentsView != null) {
             studentsView.setVisible(showingStudents);
             studentsView.setManaged(showingStudents);
         }
-        if (!showingStudents) {
+        if (reportsView != null) {
+            reportsView.setVisible(showingReports);
+            reportsView.setManaged(showingReports);
+        }
+        if (!showingStudents && !showingReports) {
             viewport.setContent(content);
             viewport.setFitToHeight(section == Section.HOME);
         }
@@ -236,74 +323,131 @@ public final class ShellController {
         viewport.setVvalue(0);
     }
 
-    public boolean confirmMemberFormBeforeClose(Runnable close) {
+    public boolean confirmMagicBeforeClose(Runnable close) {
         if (studentsController == null || !studentsController.blocksClose()) return false;
         showSection(Section.STUDENTS);
-        studentsController.leaveForm(close);
+        studentsController.leaveMagic(close);
         return true;
     }
 
     private Node studentsPage() {
         if (studentsView == null) {
-            var loader = new FXMLLoader(getClass().getResource("students.fxml"));
+            var loader = new FXMLLoader(getClass().getResource("fxml/students.fxml"), Texts.bundle());
             try {
                 studentsView = loader.load();
                 mainArea.getChildren().add(studentsView);
             } catch (IOException failure) {
-                throw new IllegalStateException("No se pudo abrir la vista de Comunidad educativa", failure);
+                throw new IllegalStateException(tr("no_se_pudo_abrir_la_vista_de"), failure);
             }
-            boolean demo = Boolean.parseBoolean(System.getProperty("anuario.students.demo", "false"));
             CharacterRepository repository = demo ? new MockCharacterRepository(java.nio.file.Path.of(
                     System.getProperty("anuario.students.store", "datos-locales/personajes.json")))
                     : new HttpCharacterRepository(apiClient, () -> baseUrl);
             studentsController = loader.getController();
             studentsController.sectionTitleProperty().addListener((property, previous, title) -> {
-                if (activeSection == Section.STUDENTS) {
-                    windowTitle.set("Anuario Digital — " + title);
+                if (activeSection == Section.STUDENTS || activeSection == Section.MEDIA) {
+                    windowTitle.set(tr("anuario_digital_2") + title);
                 }
             });
-            studentsController.open(repository, demo);
+            studentsController.open(repository, demo, member -> {
+                showSection(Section.REPORTS, true);
+                reportsController.generateIndividual();
+            });
         }
         return studentsView;
     }
 
+    private Node reportsPage(Runnable returnToMember) {
+        studentsPage();
+        if (reportsView == null) {
+            var loader = new FXMLLoader(getClass().getResource("fxml/reports.fxml"), Texts.bundle());
+            try {
+                reportsView = loader.load();
+                mainArea.getChildren().add(reportsView);
+            } catch (IOException failure) {
+                throw new IllegalStateException(tr("no_se_pudo_abrir_la_vista_de_2"), failure);
+            }
+            reportsController = loader.getController();
+        }
+        reportsController.open(studentsController.repository(), studentsController.reportFilters(),
+                studentsController.reportSelection(), demo, returnToMember);
+        reportsController.configureCsv(demo ? null : transfers());
+        return reportsView;
+    }
+
+    public boolean closeMediaViewer() {
+        return studentsController != null && studentsController.closeMediaViewer();
+    }
+
+    public void installKeyboardNavigation(Stage stage) {
+        new KeyboardNavigation(stage, this);
+    }
+
+    boolean openMemberSearch() { return openMemberAction("#search"); }
+
+    boolean createFromHome() { return openMemberAction("#create"); }
+
+    private boolean openMemberAction(String selector) {
+        if (activeSection != Section.HOME) return false;
+        navigate(Section.STUDENTS);
+        return activeSection == Section.STUDENTS && KeyTips.activate(studentsView.lookup(selector));
+    }
+
+    boolean editSelectedMember() { return memberSection() && studentsController.editSelectedMember(); }
+
+    boolean deleteSelectedMember() { return memberSection() && studentsController.deleteSelectedMember(); }
+
+    boolean downloadFromViewer() { return memberSection() && studentsController.downloadFromViewer(); }
+
+    boolean deleteViewerItem() { return memberSection() && studentsController.deleteViewerItem(); }
+
+    boolean refreshActivePage() {
+        return switch (activeSection) {
+            case STUDENTS, MEDIA -> studentsController.refreshDisplayedData();
+            case REPORTS -> KeyTips.activate(reportsView.lookup("#individual"))
+                    || KeyTips.activate(reportsView.lookup("#listing"));
+            case HOME, SYNC, SETTINGS -> {
+                checkConnection();
+                yield true;
+            }
+            case ABOUT -> false;
+        };
+    }
+
+    private boolean memberSection() {
+        return activeSection == Section.STUDENTS || activeSection == Section.MEDIA;
+    }
+
+    public void stopMedia() {
+        if (studentsController != null) studentsController.stopMedia();
+        if (reportsController != null) reportsController.deactivate();
+    }
+
     private VBox settingsPage() {
         if (settings != null) return settings;
-        apiUrl = new TextField(baseUrl);
-        apiUrl.setId("apiUrl");
-        apiUrl.getStyleClass().add("form-input");
-        Label caption = new Label("URL del servidor");
-        caption.setLabelFor(apiUrl);
-        settingsResult = paragraph("Sin comprobaciones.");
-        settingsResult.setId("apiSettingsResult");
-        settingsFeedback = paragraph("");
-        settingsFeedback.getStyleClass().add("form-message");
-        settingsFeedback.visibleProperty().bind(settingsFeedback.textProperty().isNotEmpty());
-        settingsFeedback.managedProperty().bind(settingsFeedback.visibleProperty());
-        testConnection = apiButton("Probar conexión", "testApiConnection", this::previewConnection);
-        Button save = apiButton("Guardar configuración", "saveApiSettings", () -> saveSettings(apiUrl.getText()));
-        Button restore = apiButton("Restaurar valores predeterminados", "restoreApiSettings",
-                () -> saveSettings(ApiConfiguration.DEFAULT_URL));
-        var actions = new FlowPane(testConnection, save, restore);
-        actions.getStyleClass().add("api-settings-actions");
-        settings = page(Section.SETTINGS, paragraph("Conexión con la API"), caption, apiUrl, actions,
-                settingsFeedback, settingsResult);
+        var loader = new FXMLLoader(getClass().getResource("fxml/settings.fxml"), Texts.bundle());
+        loader.setController(settingsView);
+        try {
+            settings = loader.load();
+        } catch (IOException failure) {
+            throw new IllegalStateException(tr("no_se_pudo_abrir_configuracion"), failure);
+        }
+        apiUrl = settingsView.apiUrl;
+        apiUrl.setText(baseUrl);
+        settingsResult = settingsView.apiSettingsResult;
+        settingsFeedback = settingsView.feedback;
+        testConnection = settingsView.testApiConnection;
+        testConnection.setOnAction(event -> previewConnection());
+        settingsView.saveApiSettings.setOnAction(event -> saveSettings(apiUrl.getText()));
+        settingsView.restoreApiSettings.setOnAction(event -> saveSettings(ApiConfiguration.DEFAULT_URL));
         settings.setDisable(readingSettings);
         apiUrl.textProperty().addListener((property, previous, current) -> {
+            AccessibilitySupport.error(apiUrl, null);
             previewSequence++;
             testConnection.setDisable(false);
             showSettingsResult(lastHealth, lastChecked, baseUrl);
         });
         showSettingsResult(lastHealth, lastChecked, baseUrl);
         return settings;
-    }
-
-    private Button apiButton(String label, String id, Runnable action) {
-        Button button = new Button(label);
-        button.setId(id);
-        button.getStyleClass().add("action-button");
-        button.setOnAction(event -> action.run());
-        return button;
     }
 
     private void previewConnection() {
@@ -316,7 +460,7 @@ public final class ShellController {
         }
         long sequence = ++previewSequence;
         testConnection.setDisable(true);
-        settingsResult.setText("Comprobando conexión…");
+        settingsView.checking(baseUrl, configuration.baseUrl().toString());
         apiClient.checkHealth(configuration).thenAccept(status -> Platform.runLater(() -> {
             if (sequence != previewSequence) return;
             testConnection.setDisable(false);
@@ -329,6 +473,7 @@ public final class ShellController {
             return ApiConfiguration.parse(value);
         } catch (IllegalArgumentException exception) {
             settingsFeedback.setText(exception.getMessage());
+            AccessibilitySupport.error(apiUrl, exception.getMessage());
             apiUrl.requestFocus();
             return null;
         }
@@ -337,11 +482,12 @@ public final class ShellController {
     private void saveSettings(String value) {
         ApiConfiguration configuration = parseDraft(value);
         if (configuration == null || saving) return;
-        ConfirmationDialog.ask(apiUrl, new ConfirmationDialog.Spec("Guardar configuración",
-                "La aplicación usará esta dirección en los próximos arranques.", "settings", null,
+        ConfirmationDialog.ask(apiUrl, new ConfirmationDialog.Spec(tr("guardar_configuracion"),
+                tr("la_aplicacion_usara_esta_direccion_en_los"), "settings", null,
                 java.util.List.of(configuration.baseUrl().toString()),
-                ConfirmationDialog.Kind.WARNING, "Confirmar cambio"), () -> {
+                ConfirmationDialog.Kind.WARNING, tr("confirmar_cambio")), () -> {
             saving = true;
+            menu.setDisable(true);
             settings.setDisable(true);
             CompletableFuture.runAsync(() -> {
                 try {
@@ -351,10 +497,15 @@ public final class ShellController {
                 }
             }).whenComplete((ignored, failure) -> Platform.runLater(() -> {
                 saving = false;
+                menu.setDisable(false);
                 settings.setDisable(false);
                 if (failure != null) {
-                    settingsFeedback.setText("No se pudo guardar la configuración.");
+                    settingsFeedback.setText(tr("no_se_pudo_guardar_la_configuracion"));
                     return;
+                }
+                if (sync != null && !matchesActiveUrl(configuration)) {
+                    probeId++;
+                    syncView.clearBatch();
                 }
                 baseUrl = configuration.baseUrl().toString();
                 if (studentsController != null) studentsController.refreshApiSource();
@@ -363,25 +514,112 @@ public final class ShellController {
                 apiUrl.setText(baseUrl);
                 previewSequence++;
                 checking = false;
-                settingsFeedback.setText("Configuración guardada.");
+                settingsFeedback.setText(tr("configuracion_guardada"));
                 checkConnection();
             }));
         });
     }
-    private VBox page(Section section, Node... body) {
-        Label title = new Label(section.title);
-        title.getStyleClass().add("page-title");
-        title.setWrapText(true);
-        VBox page = new VBox(title);
-        page.getStyleClass().add("section-page");
-        page.getChildren().addAll(body);
-        return page;
+    private VBox syncPage() {
+        if (sync != null) {
+            probe();
+            return sync;
+        }
+        var loader = new FXMLLoader(getClass().getResource("fxml/sync.fxml"), Texts.bundle());
+        loader.setController(syncView);
+        try {
+            sync = loader.load();
+        } catch (IOException failure) {
+            throw new IllegalStateException(tr("no_se_pudo_abrir_sincronizacion"), failure);
+        }
+        syncView.configure(connectionStatus, connectionDetail, demo);
+        syncView.updateYearbook.setOnAction(event -> reloadYearbook());
+        syncView.importPotter.setOnAction(event -> confirmImport());
+        probe();
+        return sync;
     }
 
-    private Label paragraph(String text) {
-        Label label = new Label(text);
-        label.setWrapText(true);
-        return label;
+    private SyncView syncView = new SyncView();
+    private boolean importing;
+    private long probeId;
+
+    private Transfers transfers() {
+        return apiClient.transfers(ApiConfiguration.parse(baseUrl).baseUrl());
+    }
+
+    private void probe() {
+        long id = ++probeId;
+        syncView.importPotter.setDisable(true);
+        if (demo || importing) return;
+        syncView.availability.setText(tr("comprobando_compatibilidad"));
+        try { ApiConfiguration.parse(baseUrl); }
+        catch (IllegalArgumentException invalid) {
+            syncView.availability.setText(tr("revisa_la_direccion_de_fastapi_en_configuracion"));
+            return;
+        }
+        transfers().routes().whenComplete((routes, error) -> Platform.runLater(() -> {
+            if (id != probeId || importing) return;
+            boolean enabled = error == null && routes.post();
+            syncView.importPotter.setDisable(!enabled);
+            syncView.availability.setText(enabled ? tr("servicio_de_importacion_disponible")
+                    : tr("importacion_no_disponible_comprueba_la_conexion_y"));
+        }));
+    }
+
+    private void reloadYearbook() {
+        if (studentsController == null) {
+            studentsPage();
+            studentsView.setManaged(false);
+            studentsView.setVisible(false);
+        } else studentsController.updateYearbook();
+        if (activeSection == Section.REPORTS) reportsController.reloadMembers();
+        checkConnection();
+    }
+
+    private void confirmImport() {
+        if (demo || importing || syncView.importPotter.isDisabled()) return;
+        var source = transfers();
+        ConfirmationDialog.ask(syncView.importPotter, new ConfirmationDialog.Spec(tr("sincronizar_con_potterdb"),
+                tr("fastapi_consultara_potterdb_para_incorporar_personajes_y")
+                + tr("conservara_los_cambios_locales_segun_las_reglas"),
+                "sync", null, java.util.List.of(), ConfirmationDialog.Kind.WARNING, tr("sincronizar")),
+                () -> startImport(source));
+    }
+
+    private void startImport(Transfers source) {
+        if (importing || demo || !source.base().equals(transfers().base())) return;
+        importing = true;
+        syncView.importPotter.setDisable(true);
+        syncView.spinner.setVisible(true);
+        syncView.availability.setText(tr("importacion_en_curso_2"));
+        syncView.clearBatch();
+        source.start().whenComplete((batch, error) -> Platform.runLater(() -> {
+            importing = false;
+            syncView.spinner.setVisible(false);
+            probe();
+            if (!source.base().equals(transfers().base())) return;
+            if (error != null) {
+                var cause = es.legadoescamado.anuario.api.ApiFailure.cause(error);
+                syncView.outcome.setText(cause instanceof Transfers.ImportError ? cause.getMessage()
+                        : tr("resultado_desconocido_el_servidor_podria_seguir_trabajando"));
+                return;
+            }
+            syncView.showBatch(batch);
+            if ("completado".equals(batch.estado())) reloadYearbook();
+        }));
+    }
+
+    private VBox aboutPage() {
+        var loader = new FXMLLoader(getClass().getResource("fxml/about.fxml"), Texts.bundle());
+        try {
+            VBox page = loader.load();
+            for (String icon : new String[]{"book", "students", "wand", "settings", "keyboard"}) {
+                Label heading = (Label) loader.getNamespace().get(icon);
+                heading.setGraphic(Icons.create(icon, "sync-symbol"));
+            }
+            return page;
+        } catch (IOException failure) {
+            throw new IllegalStateException(tr("no_se_pudo_abrir_acerca_de"), failure);
+        }
     }
 
     public void startMonitoring() {
@@ -395,8 +633,9 @@ public final class ShellController {
         }).thenAccept(saved -> Platform.runLater(() -> {
             if (!readingSettings) return;
             readingSettings = false;
+            boolean changed = !saved.equals(baseUrl);
             baseUrl = saved;
-            if (studentsController != null) studentsController.refreshApiSource();
+            if (changed && studentsController != null) studentsController.refreshApiSource();
             if (settings != null) {
                 settings.setDisable(false);
                 apiUrl.setText(baseUrl);
@@ -424,20 +663,21 @@ public final class ShellController {
         try {
             configuration = ApiConfiguration.parse(baseUrl);
         } catch (IllegalArgumentException exception) {
-            showStatus(new ApiClient.HealthCheck(ApiClient.State.ERROR, "Configuración inválida",
+            showStatus(new ApiClient.HealthCheck(ApiClient.State.ERROR, tr("configuracion_invalida"),
                     exception.getMessage(), null, ""));
             return;
         }
         checking = true;
-        connectionStatus.setText("Comprobando conexión…");
+        connectionStatus.setText(tr("comprobando_conexion"));
         connectionStatus.setGraphic(new ProgressIndicator());
         connectionStatus.pseudoClassStateChanged(CHECKING, true);
         setConnectionColors(false, false, false);
-        connectionDetail.setText("Consultando FastAPI...");
-        connectionSecondary.setText("Esperando respuesta.");
+        connectionDetail.setText(tr("consultando_fastapi"));
+        connectionSecondary.setText(tr("esperando_respuesta"));
         refreshConnection.setDisable(true);
-        if (showActiveCheckInSettings()) settingsResult.setText("Comprobando conexión…");
+        if (showActiveCheckInSettings()) settingsView.checking(baseUrl, baseUrl);
         apiClient.checkHealth(configuration).thenAccept(status -> Platform.runLater(() -> {
+            // Una comprobación anterior podría mostrar el estado de otra dirección de la API.
             if (request != requestSequence) return;
             checking = false;
             showStatus(status);
@@ -451,8 +691,22 @@ public final class ShellController {
     }
 
     private void showStatus(ApiClient.HealthCheck status) {
+        if (lastHealth == null || lastHealth.state() != status.state()) {
+            String state = switch (status.state()) {
+                case AVAILABLE -> "Conectada";
+                case DEGRADED -> "Servicio degradado";
+                case DISCONNECTED -> "Desconectada";
+                case ERROR -> "Error de conexión";
+            };
+            AppLog.event(status.available() ? java.util.logging.Level.INFO : java.util.logging.Level.WARNING,
+                    "FastAPI", state, null);
+        }
         lastHealth = status;
         lastChecked = java.time.Instant.now();
+        renderStatus(status);
+    }
+
+    private void renderStatus(ApiClient.HealthCheck status) {
         connectionStatus.pseudoClassStateChanged(CHECKING, false);
         connectionStatus.setGraphic(Icons.create(switch (status.state()) {
             case AVAILABLE -> "check";
@@ -460,20 +714,24 @@ public final class ShellController {
             case DISCONNECTED, ERROR -> "disconnected";
         }, "connection-icon"));
         if (status.state() == ApiClient.State.AVAILABLE) {
-            connectionStatus.setText("API disponible");
+            connectionStatus.setText(tr("api_disponible"));
             connectionDetail.setText("FastAPI v" + status.health().version());
-            connectionSecondary.setText("PostgreSQL y BaseX disponibles.");
+            connectionSecondary.setText(tr("postgresql_y_basex_disponibles"));
         } else if (status.state() == ApiClient.State.DEGRADED) {
-            connectionStatus.setText("API degradada");
-            connectionDetail.setText("FastAPI responde.");
+            connectionStatus.setText(tr("api_degradada"));
+            connectionDetail.setText(tr("fastapi_responde"));
             var unavailable = status.health().servicios().stream().filter(service -> !service.available())
                     .map(service -> serviceName(service.nombre())).toList();
-            connectionSecondary.setText((unavailable.size() == 1 ? "No disponible: " : "No disponibles: ")
+            connectionSecondary.setText((unavailable.size() == 1 ? tr("no_disponible") : tr("no_disponibles"))
                     + String.join(" + ", unavailable));
+        } else if (status.state() == ApiClient.State.ERROR) {
+            connectionStatus.setText(tr("error_de_api"));
+            connectionDetail.setText(status.label());
+            connectionSecondary.setText(tr("revisa_configuracion"));
         } else {
-            connectionStatus.setText("API desconectada");
-            connectionDetail.setText("No se pudo conectar.");
-            connectionSecondary.setText("Comprueba la conexión.");
+            connectionStatus.setText(tr("api_desconectada"));
+            connectionDetail.setText(tr("no_se_pudo_conectar"));
+            connectionSecondary.setText(tr("comprueba_la_conexion"));
         }
         setConnectionColors(status.state() == ApiClient.State.AVAILABLE,
                 status.state() == ApiClient.State.DEGRADED, status.state() == ApiClient.State.DISCONNECTED
@@ -500,20 +758,15 @@ public final class ShellController {
     }
 
     private void showSettingsResult(ApiClient.HealthCheck result, java.time.Instant checked, String address) {
-        if (result == null) {
-            settingsResult.setText("Sin comprobaciones.");
-            return;
-        }
+        settingsView.showStatus(baseUrl, address, result, checked);
+        if (result == null) return;
         var detail = new java.util.StringJoiner("\n");
-        detail.add(result.label()).add(address)
-                .add("Última comprobación · " + java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")
-                        .withZone(java.time.ZoneId.systemDefault()).format(checked));
         if (!result.detail().isBlank()) detail.add(result.detail());
         if (result.health() != null) {
-            detail.add("Versión " + result.health().version() + " · " + result.health().entorno());
+            detail.add(tr("version") + result.health().version() + " · " + result.health().entorno());
             for (var service : result.health().servicios()) {
                 String latency = service.latenciaMs() == null ? "" : " · %.1f ms".formatted(service.latenciaMs());
-                detail.add(serviceName(service.nombre()) + " · " + (service.available() ? "Disponible" : "No disponible") + latency);
+                detail.add(serviceName(service.nombre()) + " · " + (service.available() ? tr("disponible") : tr("no_disponible_2")) + latency);
             }
         }
         settingsResult.setText(detail.toString());
@@ -523,7 +776,7 @@ public final class ShellController {
         return switch (name.toLowerCase(java.util.Locale.ROOT)) {
             case "postgresql" -> "PostgreSQL";
             case "basex" -> "BaseX";
-            default -> "Servicio";
+            default -> tr("servicio");
         };
     }
 }

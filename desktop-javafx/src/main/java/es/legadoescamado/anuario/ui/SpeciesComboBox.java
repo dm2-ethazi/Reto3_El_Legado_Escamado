@@ -1,5 +1,7 @@
 package es.legadoescamado.anuario.ui;
 
+import static es.legadoescamado.anuario.config.Texts.tr;
+
 import es.legadoescamado.anuario.characters.SpeciesCatalog.Entry;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -18,6 +20,7 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
+/** Permite filtrar las especies con el teclado y mantiene la selección al actualizar las sugerencias. */
 final class SpeciesComboBox extends ComboBox<Entry> {
     private final TextField search = getEditor();
     private final ReadOnlyObjectWrapper<Entry> choice = new ReadOnlyObjectWrapper<>();
@@ -29,26 +32,27 @@ final class SpeciesComboBox extends ComboBox<Entry> {
         this.options = options;
         this.available = available;
         getStyleClass().add("species-options");
-        search.setAccessibleText("Buscar especie");
+        search.setAccessibleText(tr("buscar_especie"));
+        search.accessibleHelpProperty().bind(accessibleHelpProperty());
         setEditable(true);
         setMinWidth(0);
         setVisibleRowCount(9);
         setConverter(new StringConverter<>() {
-            @Override public String toString(Entry value) { return value == null ? "" : value.label(); }
+            @Override public String toString(Entry value) { return value == null ? "" : SpeciesPicker.optionLabel(value); }
             @Override public Entry fromString(String text) { return choice.get(); }
         });
         setCellFactory(list -> new ListCell<>() {
             @Override protected void updateItem(Entry entry, boolean empty) {
                 super.updateItem(entry, empty);
                 boolean disabled = !empty && entry != null && !available.test(entry);
-                setText(empty || entry == null ? null : entry.label() + (disabled ? " (no disponible)" : ""));
+                setText(empty || entry == null ? null : SpeciesPicker.optionLabel(entry) + (disabled ? tr("no_disponible_3") : ""));
                 setDisable(disabled);
                 setWrapText(true);
             }
         });
+        ResponsiveLayout.stylePopup(this);
         skinProperty().addListener((property, before, skin) -> {
             if (skin instanceof ComboBoxListViewSkin<?> listSkin) {
-                listSkin.getPopupContent().getStyleClass().add("anuario-scroll");
                 listSkin.getPopupContent().addEventFilter(KeyEvent.KEY_PRESSED, this::navigate);
             }
         });
@@ -77,8 +81,8 @@ final class SpeciesComboBox extends ComboBox<Entry> {
     }
 
     private void filterEditor(String text) {
-        if (updatingOptions || text.equals(choice.get().label())
-                || getValue() != null && text.equals(getValue().label())) return;
+        if (updatingOptions || text.equals(SpeciesPicker.optionLabel(choice.get()))
+                || getValue() != null && text.equals(SpeciesPicker.optionLabel(getValue()))) return;
         int caret = search.getCaretPosition();
         searching = true;
         navigated = false;
@@ -92,7 +96,7 @@ final class SpeciesComboBox extends ComboBox<Entry> {
     private void restoreOptions() {
         searching = false;
         navigated = false;
-        updateOptions("", choice.get() == null ? "" : choice.get().label());
+        updateOptions("", choice.get() == null ? "" : SpeciesPicker.optionLabel(choice.get()));
     }
 
     private void updateOptions(String query, String editorText) {

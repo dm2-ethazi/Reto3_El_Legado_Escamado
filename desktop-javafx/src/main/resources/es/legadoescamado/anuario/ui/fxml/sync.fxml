@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      styleClass="section-page, sync-page" stylesheets="@../css/sync.css" minWidth="0">
+    <Label text="%sincronizacion" styleClass="page-title"/>
+    <VBox styleClass="sync-panel">
+        <HBox alignment="CENTER_LEFT" spacing="12">
+            <Label fx:id="yearbook" text="%datos_del_anuario" styleClass="sync-title" wrapText="true"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="status" styleClass="sync-badge" minWidth="-Infinity"/>
+        </HBox>
+        <Label fx:id="description" wrapText="true"
+               text="%recarga_desde_fastapi_los_cambios_de_javafx"/>
+        <FlowPane styleClass="sync-actions">
+            <Button fx:id="updateYearbook" text="%actualizar_datos_del_anuario" styleClass="service-button, contrast"
+                    accessibleHelp="%recargar_los_cambios_de_otros_clientes_sin"/>
+        </FlowPane>
+    </VBox>
+    <VBox styleClass="sync-panel, sync-source">
+        <Label fx:id="source" text="%actualizacion_desde_potterdb" styleClass="sync-title" wrapText="true"/>
+        <Label wrapText="true" text="%anade_personajes_y_actualiza_datos_externos_conservando"/>
+        <HBox alignment="CENTER_LEFT" spacing="12" styleClass="sync-actions">
+            <Button fx:id="importPotter" text="%sincronizar_con_potterdb" styleClass="service-button, primary"
+                    accessibleHelp="%confirmar_la_importacion_completa_en_fastapi"/>
+            <ProgressIndicator fx:id="spinner" visible="false" maxHeight="26" maxWidth="26" accessibleText="%importacion_en_curso"/>
+        </HBox>
+        <Label fx:id="availability" wrapText="true" styleClass="sync-note"/>
+    </VBox>
+    <VBox styleClass="sync-panel">
+        <Label fx:id="results" text="%resultado_de_la_ultima_operacion" styleClass="sync-title" wrapText="true"/>
+        <Label fx:id="outcome" wrapText="true" styleClass="sync-error"/>
+        <GridPane fx:id="metrics" visible="false" hgap="10" vgap="10" minWidth="0">
+            <VBox alignment="CENTER" styleClass="sync-metric" minWidth="0">
+                <Label fx:id="records" text="—" styleClass="sync-value"/>
+                <Label text="%registros_descargados" wrapText="true" textAlignment="CENTER" styleClass="sync-caption"/>
+            </VBox>
+            <VBox alignment="CENTER" styleClass="sync-metric" minWidth="0">
+                <Label fx:id="accepted" text="—" styleClass="sync-value"/>
+                <Label text="%aceptados" wrapText="true" textAlignment="CENTER" styleClass="sync-caption"/>
+            </VBox>
+            <VBox alignment="CENTER" styleClass="sync-metric" minWidth="0">
+                <Label fx:id="rejected" text="—" styleClass="sync-value"/>
+                <Label text="%rechazados" wrapText="true" textAlignment="CENTER" styleClass="sync-caption"/>
+            </VBox>
+            <VBox alignment="CENTER" styleClass="sync-metric" minWidth="0">
+                <Label fx:id="pages" text="—" styleClass="sync-value"/>
+                <Label text="%paginas_procesadas" wrapText="true" textAlignment="CENTER" styleClass="sync-caption"/>
+            </VBox>
+        </GridPane>
+        <Label fx:id="result" text="%aun_no_hay_lotes_en_esta_sesion" wrapText="true" maxWidth="Infinity" styleClass="sync-note, sync-empty"/>
+        <Label fx:id="times" wrapText="true" styleClass="sync-note"/>
+    </VBox>
+</VBox>

@@ -1,5 +1,7 @@
 package es.legadoescamado.anuario.config;
 
+import static es.legadoescamado.anuario.config.Texts.tr;
+
 import java.net.URI;
 import java.time.Duration;
 import java.io.IOException;
@@ -7,9 +9,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
+/** Valida la dirección base del servicio, guarda la preferencia local y construye la URL de comprobación. */
 public record ApiConfiguration(URI baseUrl) {
     public static final Duration TIMEOUT = Duration.ofSeconds(4);
-    public static final String DEFAULT_URL = "http://127.0.0.1:8000";
+    public static final String DEFAULT_URL = "https://uncivil-kindred-clock.ngrok-free.dev/";
 
     public static Path settingsFile() {
         return Path.of(System.getProperty("anuario.api.settings", "datos-locales/api-url.txt"));
@@ -42,7 +45,7 @@ public record ApiConfiguration(URI baseUrl) {
                 || baseUrl.getHost() == null || baseUrl.getUserInfo() != null
                 || baseUrl.getQuery() != null || baseUrl.getFragment() != null
                 || baseUrl.getPort() == 0 || baseUrl.getPort() > 65535) {
-            throw new IllegalArgumentException("Introduce una URL base HTTP o HTTPS válida, sin credenciales, consulta ni fragmento.");
+            throw new IllegalArgumentException(tr("baseUrl"));
         }
         String normalized = baseUrl.normalize().toString().replaceFirst("/+$", "");
         if (normalized.endsWith("/api/v1") && baseUrl.getRawPath().length() >= 7) {
@@ -64,7 +67,7 @@ public record ApiConfiguration(URI baseUrl) {
         try {
             return new ApiConfiguration(URI.create(value.strip()));
         } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException("Introduce una URL base HTTP o HTTPS válida, sin credenciales, consulta ni fragmento.",
+            throw new IllegalArgumentException(tr("baseUrl"),
                     exception);
         }
     }

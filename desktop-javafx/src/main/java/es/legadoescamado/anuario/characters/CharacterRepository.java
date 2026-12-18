@@ -9,14 +9,20 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
+/** Define las consultas paginadas y las operaciones de edición comunes al anuario local y al remoto. */
 public interface CharacterRepository {
     CompletionStage<Page> search(Query query);
+
+    /** Devuelve páginas de la tabla tras aplicar las reglas de admisión de la comunidad. */
+    default CompletionStage<Page> searchMembers(Query query) {
+        return search(query);
+    }
 
     default CompletionStage<Optional<CharacterProfile>> findById(UUID id) {
         return CompletableFuture.failedFuture(new UnsupportedOperationException("Consulta individual no configurada"));
     }
 
-    /** Loads the detail view and preserves the HTTP error reference when the backend returns one. */
+    /** Carga la ficha y conserva la referencia del error HTTP si el servidor la proporciona. */
     default CompletionStage<Optional<CharacterProfile>> loadDetail(UUID id) {
         return findById(id);
     }
@@ -59,7 +65,7 @@ public interface CharacterRepository {
 
     enum SpeciesMatch { EXACT, CATALOG, UNSPECIFIED }
 
-    // The UI and repository use zero-based pages, independently of any HTTP representation.
+    // La interfaz y el repositorio numeran las páginas desde cero, independientemente de la API.
     record Query(String text, CharacterProfile.House house, MemberEligibility.Role role,
                  int page, int size, List<Sort> sort, String species, SpeciesMatch speciesMatch) {
         public Query(String text, CharacterProfile.House house, MemberEligibility.Role role,
@@ -87,9 +93,17 @@ public interface CharacterRepository {
         }
     }
 
-    record Page(List<CharacterProfile> items, int total) {
+    /** Las filas de origen incluyen los perfiles descartados por el filtro local de admisión. */
+    record SourceRow(UUID id, Integer version) {}
+
+    record Page(List<CharacterProfile> items, int total, List<SourceRow> sourceRows) {
+        public Page(List<CharacterProfile> items, int total) {
+            this(items, total, items.stream().map(profile -> new SourceRow(profile.id(), null)).toList());
+        }
+
         public Page {
             items = List.copyOf(items);
+            sourceRows = List.copyOf(sourceRows);
         }
     }
 }

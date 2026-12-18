@@ -1,5 +1,9 @@
 package es.legadoescamado.anuario.api;
 
+import es.legadoescamado.anuario.AppLog;
+
+import static es.legadoescamado.anuario.config.Texts.tr;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -26,19 +30,19 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeoutException;
 
+/** Centraliza las peticiones HTTP, la lectura de respuestas y la identificación de errores de la API. */
 public final class ApiClient {
-    private static final System.Logger LOG = System.getLogger(ApiClient.class.getName());
 
     public static final class OperationTimeout extends IllegalStateException {
         OperationTimeout(boolean writing, Throwable cause) {
-            super(writing ? "Se agotó el tiempo de espera. Comprueba si el servidor aplicó el cambio antes de volver a guardar."
-                    : "Se agotó el tiempo de espera de FastAPI.", cause);
+            super(writing ? tr("se_agoto_el_tiempo_de_espera_comprueba")
+                    : tr("se_agoto_el_tiempo_de_espera_de"), cause);
         }
     }
 
     public static final class ConnectionFailure extends IllegalStateException {
         ConnectionFailure(Throwable cause) {
-            super("No se pudo conectar con FastAPI.", cause);
+            super(tr("no_se_pudo_conectar_con_fastapi"), cause);
         }
     }
 
@@ -46,13 +50,17 @@ public final class ApiClient {
         private final String requestId;
 
         ProtocolFailure(String requestId, Throwable cause) {
-            super("FastAPI devolvió datos incompatibles."
-                    + (requestId.isEmpty() ? "" : " Referencia de petición: " + requestId), cause);
+            super(tr("fastapi_devolvio_datos_incompatibles")
+                    + (requestId.isEmpty() ? "" : tr("referencia_de_peticion_2") + requestId), cause);
             this.requestId = requestId;
         }
 
         public String requestId() { return requestId; }
     }
+    public Transfers transfers(URI base) {
+        return new Transfers(http, mapper, base, Duration.ofMinutes(15));
+    }
+
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(ApiConfiguration.TIMEOUT)
             .build();
@@ -72,8 +80,9 @@ public final class ApiClient {
     public <T> CompletableFuture<T> writeJson(URI uri, String method, int status, JsonNode body,
                                                String etag, BiFunction<JsonNode, HttpHeaders, T> decode) {
         var builder = request(uri).header("Content-Type", "application/json");
-        // The deployed FastAPI server discards request bodies during a cleartext HTTP/2 upgrade.
+        // El servidor FastAPI pierde el cuerpo de la petición al negociar HTTP/2 sin cifrado.
         if ("http".equalsIgnoreCase(uri.getScheme())) builder.version(HttpClient.Version.HTTP_1_1);
+        // If-Match permite al servidor rechazar la escritura si la versión leída ya ha cambiado.
         if (etag != null) builder.header("If-Match", etag);
         String json = body.toString();
         return send(builder.method(method, HttpRequest.BodyPublishers.ofString(json)).build(),
@@ -81,8 +90,115 @@ public final class ApiClient {
     }
 
     public CompletableFuture<Void> delete(URI uri) {
-        return send(request(uri).DELETE().build(), 204, false, (body, headers) -> true)
+        return delete(uri, null);
+    }
+
+    public CompletableFuture<Void> delete(URI uri, String etag) {
+        var builder = request(uri).DELETE();
+        if (etag != null) builder.header("If-Match", etag);
+        return send(builder.build(), 204, false, (body, headers) -> true)
                 .thenApply(ignored -> null);
+    }
+
+    public CompletableFuture<Void> upload(URI uri, java.nio.file.Path file, String mime) throws java.io.IOException {
+        return send(multipart(uri, file, mime), 201, false, (json, headers) -> true)
+                .thenApply(ignored -> null);
+    }
+
+    private HttpRequest multipart(URI uri, java.nio.file.Path file, String mime)
+            throws java.io.IOException {
+        String boundary = "anuario-" + java.util.UUID.randomUUID();
+        String header = "--" + boundary + "\r\n"
+                + "Content-Disposition: form-data; name=\"archivo\"; filename=\"archivo\"\r\n"
+                + "Content-Type: " + mime + "\r\n\r\n";
+        var body = HttpRequest.BodyPublishers.concat(HttpRequest.BodyPublishers.ofString(header),
+                HttpRequest.BodyPublishers.ofFile(file),
+                HttpRequest.BodyPublishers.ofString("\r\n--" + boundary + "--\r\n"));
+        return request(uri).timeout(Duration.ofMinutes(3)).version(HttpClient.Version.HTTP_1_1)
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary).POST(body).build();
+    }
+
+    public CompletableFuture<Void> download(URI uri, java.nio.file.Path destination, long limit, boolean replace) {
+        return download(uri, destination, limit, replace, null, -1);
+    }
+
+    /** Contrasta el contenido binario con sus metadatos antes de guardar la copia local. */
+    public CompletableFuture<Void> download(URI uri, java.nio.file.Path destination, long limit, boolean replace,
+                                            String expectedMime, long expectedBytes) {
+        if (expectedBytes > limit || limit <= 0) {
+            return CompletableFuture.failedFuture(new java.io.IOException("El medio supera el límite de descarga."));
+        }
+        var request = request(uri).setHeader("Accept", expectedMime == null ? "application/octet-stream" : expectedMime)
+                .timeout(Duration.ofMinutes(3)).GET().build();
+        var exchange = HttpLog.send(http, request, HttpResponse.BodyHandlers.ofInputStream());
+        var stream = new java.util.concurrent.atomic.AtomicReference<java.io.InputStream>();
+        var result = new CompletableFuture<Void>();
+        exchange.whenCompleteAsync((response, failure) -> {
+            if (failure != null) {
+                result.completeExceptionally(ApiFailure.cause(failure));
+                return;
+            }
+            java.nio.file.Path temporary = null;
+            try (var input = response.body()) {
+                stream.set(input);
+                if (result.isDone()) return;
+                if (response.statusCode() != 200) {
+                    throw new ApiFailure.ResponseException(new ApiFailure(response.statusCode(), "", "",
+                            ApiFailure.safeReference(response.headers().firstValue("X-Request-ID").orElse(""))));
+                }
+                String mime = response.headers().firstValue("Content-Type").orElse("").split(";", 2)[0].strip();
+                if (expectedMime != null && !expectedMime.equalsIgnoreCase(mime)) {
+                    throw new java.io.IOException("El archivo recibido no coincide con el tipo multimedia esperado.");
+                }
+                long declared = response.headers().firstValueAsLong("Content-Length").orElse(-1);
+                if (declared > limit) throw new java.io.IOException("El medio supera el límite de descarga.");
+                if (expectedBytes > 0 && declared >= 0 && declared != expectedBytes) {
+                    throw new java.io.IOException("El tamaño del archivo no coincide con sus metadatos.");
+                }
+                var target = destination.toAbsolutePath();
+                temporary = java.nio.file.Files.createTempFile(target.getParent(), "anuario-", ".part");
+                try (var output = java.nio.file.Files.newOutputStream(temporary)) {
+                    byte[] buffer = new byte[64 * 1024];
+                    long bytes = 0;
+                    int count;
+                    while (!result.isDone() && (count = input.read(buffer)) != -1) {
+                        bytes += count;
+                        if (bytes > limit) throw new java.io.IOException("El medio supera el límite de descarga.");
+                        output.write(buffer, 0, count);
+                    }
+                    if (!result.isDone() && (bytes == 0 || declared >= 0 && bytes != declared
+                            || expectedBytes > 0 && bytes != expectedBytes)) {
+                        throw new java.io.IOException("La descarga del medio está incompleta.");
+                    }
+                }
+                if (result.isDone()) return;
+                if (replace) java.nio.file.Files.move(temporary, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                else java.nio.file.Files.move(temporary, target);
+                result.complete(null);
+            } catch (java.io.IOException | RuntimeException error) {
+                result.completeExceptionally(error);
+            } finally {
+                stream.set(null);
+                if (temporary != null) {
+                    try { java.nio.file.Files.deleteIfExists(temporary); }
+                    catch (java.io.IOException error) { AppLog.event(java.util.logging.Level.WARNING, "ApiClient", "No se pudo retirar una descarga temporal", error); }
+                }
+            }
+        });
+        result.orTimeout(3, TimeUnit.MINUTES).whenCompleteAsync((ignored, failure) -> {
+            if (failure == null) return;
+            exchange.cancel(true);
+            var input = stream.get();
+            if (input != null) {
+                try { input.close(); }
+                catch (java.io.IOException error) { AppLog.event(java.util.logging.Level.FINE, "ApiClient", "Error al cerrar la descarga", error); }
+            }
+        });
+        var outward = result.copy();
+        outward.whenComplete((ignored, failure) -> {
+            if (ApiFailure.cause(failure) instanceof java.util.concurrent.CancellationException) result.cancel(true);
+        });
+        return AppLog.observe("ApiClient", "Descarga multimedia", outward);
     }
 
     private static HttpRequest.Builder request(URI uri) {
@@ -91,8 +207,8 @@ public final class ApiClient {
 
     private <T> CompletableFuture<Optional<T>> send(HttpRequest request, int status, boolean allowNotFound,
                                                     BiFunction<JsonNode, HttpHeaders, T> decode) {
-        return http.sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                .orTimeout(ApiConfiguration.TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)
+        var exchange = HttpLog.send(http, request, HttpResponse.BodyHandlers.ofString());
+        var result = exchange.orTimeout(request.timeout().orElse(ApiConfiguration.TIMEOUT).toMillis(), TimeUnit.MILLISECONDS)
                 .handle((response, failure) -> {
                     if (failure != null) {
                         var cause = ApiFailure.cause(failure);
@@ -100,15 +216,13 @@ public final class ApiClient {
                             throw new OperationTimeout(!request.method().equals("GET"), cause);
                         }
                         if (cause instanceof java.net.ProtocolException) {
-                            throw new IllegalStateException("FastAPI devolvió una respuesta HTTP incompatible.", cause);
+                            throw new IllegalStateException(tr("fastapi_devolvio_una_respuesta_http_incompatible"), cause);
                         }
                         throw new ConnectionFailure(cause);
                     }
                     if (response.statusCode() == 404 && allowNotFound) return Optional.<T>empty();
                     if (response.statusCode() != status) {
                         var error = ApiFailure.from(response, mapper);
-                        LOG.log(System.Logger.Level.DEBUG, "FastAPI {0} → HTTP {1}, petición {2}",
-                                request.method(), response.statusCode(), error.requestId());
                         if (response.statusCode() >= 200 && response.statusCode() < 300) {
                             throw protocolFailure(response, null);
                         }
@@ -123,12 +237,17 @@ public final class ApiClient {
                         throw protocolFailure(response, invalid);
                     }
                 });
+        result.whenComplete((value, failure) -> {
+            // Propaga la cancelación a la petición HTTP para detener también la transferencia.
+            if (result.isCancelled()) exchange.cancel(true);
+        });
+        return request.method().equals("GET") ? result
+                : AppLog.observe("FastAPI", HttpLog.mutation(request), result);
     }
 
     private static ProtocolFailure protocolFailure(HttpResponse<?> response, Throwable cause) {
         String reference = ApiFailure.safeReference(response.headers().firstValue("X-Request-ID").orElse(""));
-        LOG.log(System.Logger.Level.DEBUG, "Respuesta FastAPI incompatible, HTTP {0}, petición {1}",
-                response.statusCode(), reference);
+        AppLog.event(java.util.logging.Level.SEVERE, "ApiClient", "Respuesta FastAPI incompatible", cause);
         return new ProtocolFailure(reference, cause);
     }
 
@@ -142,7 +261,7 @@ public final class ApiClient {
                 .header("Accept", "application/json")
                 .GET()
                 .build();
-        return http.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+        return HttpLog.send(http, request, HttpResponse.BodyHandlers.ofString())
                 .handle((response, failure) -> failure == null ? parse(response) : transportError(failure));
     }
 
@@ -156,17 +275,17 @@ public final class ApiClient {
                 if (degraded == (status == 503)
                         && degraded == health.servicios().stream().anyMatch(service -> !service.available())) {
                     return new HealthCheck(degraded ? State.DEGRADED : State.AVAILABLE,
-                            degraded ? "API degradada" : "API disponible · " + health.version(),
+                            degraded ? tr("api_degradada") : tr("api_disponible_2") + health.version(),
                             "", health, reference);
                 }
             } catch (JsonProcessingException | IllegalArgumentException | DateTimeParseException ignored) {
-                // A 503 may also carry the general error envelope.
+                // Un error 503 también puede usar la estructura general de errores.
             }
         }
-        if (status == 200) return new HealthCheck(State.ERROR, "Respuesta de salud inválida",
-                "La respuesta no coincide con el contrato de salud.", null, reference);
+        if (status == 200) return new HealthCheck(State.ERROR, tr("respuesta_de_salud_invalida"),
+                tr("la_respuesta_no_coincide_con_el_contrato"), null, reference);
         var error = ApiFailure.from(response, mapper);
-        return new HealthCheck(State.ERROR, "Error de API (HTTP " + status + ")", error.userMessage(),
+        return new HealthCheck(State.ERROR, tr("error_de_api_http") + status + ")", error.userMessage(),
                 null, error.requestId());
     }
 
@@ -208,14 +327,14 @@ public final class ApiClient {
                 ? failure.getCause()
                 : failure;
         return switch (cause) {
-            case HttpTimeoutException ignored -> new HealthCheck(State.DISCONNECTED, "API desconectada",
-                    "Se agotó el tiempo de espera.", null, "");
-            case javax.net.ssl.SSLException ignored -> new HealthCheck(State.ERROR, "Error de conexión segura",
-                    "Comprueba la dirección HTTPS y el certificado del servidor.", null, "");
-            case java.net.ProtocolException ignored -> new HealthCheck(State.ERROR, "Respuesta HTTP inválida",
-                    "Comprueba la dirección y el protocolo del servidor.", null, "");
-            default -> new HealthCheck(State.DISCONNECTED, "API desconectada",
-                    "No se pudo establecer la comunicación con FastAPI.", null, "");
+            case HttpTimeoutException ignored -> new HealthCheck(State.DISCONNECTED, tr("api_desconectada"),
+                    tr("se_agoto_el_tiempo_de_espera"), null, "");
+            case javax.net.ssl.SSLException ignored -> new HealthCheck(State.ERROR, tr("error_de_conexion_segura"),
+                    tr("comprueba_la_direccion_https_y_el_certificado"), null, "");
+            case java.net.ProtocolException ignored -> new HealthCheck(State.ERROR, tr("respuesta_http_invalida"),
+                    tr("comprueba_la_direccion_y_el_protocolo_del"), null, "");
+            default -> new HealthCheck(State.DISCONNECTED, tr("api_desconectada"),
+                    tr("no_se_pudo_establecer_la_comunicacion_con"), null, "");
         };
     }
 
@@ -233,7 +352,7 @@ public final class ApiClient {
 
         public String detail() {
             if (requestId.isEmpty()) return message;
-            String reference = "Referencia de petición: " + requestId;
+            String reference = tr("referencia_de_peticion") + requestId;
             return message.isEmpty() ? reference : message + " " + reference;
         }
     }

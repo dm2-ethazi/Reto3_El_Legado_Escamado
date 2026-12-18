@@ -1,12 +1,13 @@
 package es.legadoescamado.anuario.ui;
 
+import static es.legadoescamado.anuario.config.Texts.tr;
+
 import es.legadoescamado.anuario.characters.NationalityCatalog;
 import es.legadoescamado.anuario.characters.NationalityCatalog.Entry;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.TextField;
-import javafx.scene.control.skin.ComboBoxListViewSkin;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -20,43 +21,48 @@ import java.util.LinkedHashSet;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Filtra las opciones según el texto escrito y reúne las nacionalidades seleccionadas en el formulario. */
 final class NationalityPicker extends VBox {
-    private static final Entry UNSPECIFIED = new Entry("", "Unspecified", "No especificada");
+    private final Entry UNSPECIFIED = new Entry("", "Unspecified", tr("no_especificada"));
     private final LinkedHashSet<String> selected = new LinkedHashSet<>();
     private final ComboBox<Entry> options = new ComboBox<>();
     private final TextField search = options.getEditor();
     private final FlowPane tags = new FlowPane();
-    private final Button clear = new Button("Limpiar selección");
+    private final Button clear = new Button(tr("limpiar_seleccion"));
     private boolean resettingEditor;
 
     NationalityPicker(List<String> initial) {
         selected.addAll(initial);
         getStyleClass().add("nationality-picker");
-        search.setAccessibleText("Buscar nacionalidad");
+        search.setAccessibleText(tr("buscar_nacionalidad"));
         options.setId("nationalityOptions");
         options.getStyleClass().add("nationality-options");
-        options.setAccessibleText("Buscar nacionalidad");
-        options.setPromptText("Buscar nacionalidad...");
+        options.setAccessibleText(tr("buscar_nacionalidad"));
+        AccessibilitySupport.describe(options, tr("opcional_busca_y_selecciona_una_nacionalidad_despues"));
+        AccessibilitySupport.describe(search, options.getAccessibleHelp());
+        options.setPromptText(tr("buscar_nacionalidad_2"));
         options.setEditable(true);
         options.setMinWidth(0);
         options.setMaxWidth(Double.MAX_VALUE);
-        options.skinProperty().addListener((property, before, skin) -> {
-            if (skin instanceof ComboBoxListViewSkin<?> listSkin) {
-                listSkin.getPopupContent().getStyleClass().add("anuario-scroll");
-            }
-        });
+        ResponsiveLayout.stylePopup(options);
         options.setConverter(new StringConverter<>() {
             @Override public String toString(Entry value) {
-                return value == null ? "" : value.label();
+                return value == null ? "" : value.displayLabel();
             }
 
             @Override public Entry fromString(String text) {
                 return options.getItems().stream()
-                        .filter(entry -> entry.matchesExactly(text))
+                        .filter(entry -> entry.displayLabel().equalsIgnoreCase(text) || entry.matchesExactly(text))
                         .findFirst().orElse(null);
             }
         });
-        Button add = action("Añadir", "addNationality");
+        Button add = action(tr("anadir"), "addNationality");
+        add.setAccessibleText(tr("anadir_nacionalidad_seleccionada"));
+        clear.setAccessibleText(tr("quitar_todas_las_nacionalidades"));
+        // Reserva el ancho del texto y los márgenes definidos por CSS antes de repartir el espacio restante.
+        add.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        add.setMaxWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        HBox.setHgrow(add, Priority.NEVER);
         clear.setId("clearNationalities");
         clear.getStyleClass().add("students-action");
         HBox.setHgrow(options, Priority.ALWAYS);
@@ -132,8 +138,8 @@ final class NationalityPicker extends VBox {
     }
 
     private void filterEditor(String query) {
-        if (resettingEditor || (options.getValue() != null && options.getValue().label().equals(query))) return;
-        // Clearing the selection can update the editor through the ComboBox skin.
+        if (resettingEditor || (options.getValue() != null && options.getValue().displayLabel().equals(query))) return;
+        // Al borrar la selección, JavaFX puede cambiar también el texto del editor.
         int caret = search.getCaretPosition();
         updateOptions(query);
         search.positionCaret(caret);
@@ -157,7 +163,8 @@ final class NationalityPicker extends VBox {
         for (String id : selected) {
             String label = NationalityCatalog.label(id);
             var remove = action(label + "  ×", "removeNationality-" + id);
-            remove.setAccessibleText("Quitar nacionalidad " + label);
+            remove.setAccessibleText(tr("quitar_nacionalidad") + label);
+            AccessibilitySupport.describe(remove, tr("elimina_esta_nacionalidad_de_la_seleccion_del"));
             remove.setOnAction(event -> {
                 selected.remove(id);
                 refresh();

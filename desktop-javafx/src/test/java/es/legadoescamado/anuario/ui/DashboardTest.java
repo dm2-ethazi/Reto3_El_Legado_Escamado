@@ -1,10 +1,13 @@
 package es.legadoescamado.anuario.ui;
 
+import es.legadoescamado.anuario.config.Texts;
+
 import es.legadoescamado.anuario.AnuarioApp;
 import es.legadoescamado.anuario.characters.CharacterProfile;
 import es.legadoescamado.anuario.characters.CharacterRepository;
 import es.legadoescamado.anuario.characters.MemberEligibility;
 import es.legadoescamado.anuario.characters.SpeciesCatalog;
+import es.legadoescamado.anuario.characters.StudentFacts;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXMLLoader;
@@ -15,25 +18,34 @@ import javafx.scene.Scene;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.DateCell;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Slider;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.skin.ComboBoxListViewSkin;
 import javafx.scene.image.WritableImage;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.ScrollEvent;
+import javafx.scene.Node;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.media.MediaPlayer;
+import javafx.scene.media.MediaView;
 import javafx.scene.paint.Color;
 import javafx.scene.robot.Robot;
 import javafx.scene.text.Text;
@@ -43,6 +55,7 @@ import javafx.stage.Window;
 import javafx.stage.Screen;
 import javafx.stage.StageStyle;
 import javafx.stage.WindowEvent;
+import javafx.util.Duration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.AfterAll;
@@ -51,14 +64,18 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -73,6 +90,824 @@ class DashboardTest {
     @AfterAll
     static void stopJavaFx() {
         Platform.exit();
+    }
+
+    @Test
+    void keyboardNavigationKeepsKeyTipsAndActionsInTheirActiveContext(@org.junit.jupiter.api.io.TempDir Path dir)
+            throws Exception {
+        String oldDemo = System.setProperty("anuario.students.demo", "true");
+        String oldStore = System.setProperty("anuario.students.store", dir.resolve("personajes.json").toString());
+        String oldSettings = System.setProperty("anuario.api.settings", dir.resolve("api.txt").toString());
+        String oldUrl = System.setProperty("anuario.api.base-url", "http://127.0.0.1:1");
+        String oldMap = System.setProperty("anuario.map.online", "false");
+        var app = new AnuarioApp();
+        Stage window = null;
+        try {
+            window = runOnFxThread(() -> {
+                var stage = new Stage();
+                app.start(stage);
+                return stage;
+            });
+            var stage = window;
+            var scene = stage.getScene();
+            await(stage::isFocused);
+            System.out.printf(java.util.Locale.ROOT, "Escala de salida JavaFX %.2f × %.2f%n",
+                    runOnFxThread(stage::getOutputScaleX), runOnFxThread(stage::getOutputScaleY));
+            runOnFxThread(() -> {
+                scene.lookup("#home-nav").requestFocus();
+                key(scene, KeyCode.TAB, false, false);
+                assertSame(scene.lookup("#students-nav"), scene.getFocusOwner());
+                key(scene, KeyCode.TAB, false, true);
+                assertSame(scene.lookup("#home-nav"), scene.getFocusOwner());
+                key(scene, KeyCode.ALT, false, false);
+                assertTrue(keyTipCodes(scene).containsAll(List.of("I", "P", "R", "S", "C", "M", "A")));
+                assertTrue(scene.lookup("#keyTips").isMouseTransparent());
+                saveSnapshot(scene, "atajos-inicio.png");
+                key(scene, KeyCode.ALT, false, false);
+                assertNull(scene.lookup("#keyTips"));
+                Node root = scene.getRoot();
+                root.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ALT, false, false, true, false));
+                root.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.TAB, false, false, true, false));
+                root.fireEvent(new KeyEvent(KeyEvent.KEY_RELEASED, "", "", KeyCode.ALT, false, false, false, false));
+                assertNull(scene.lookup("#keyTips"));
+                key(scene, KeyCode.ALT, false, false);
+                key(scene, KeyCode.Z, false, false);
+                assertTrue(keyTipCodes(scene).contains("P"));
+                key(scene, KeyCode.P, false, false);
+                return null;
+            });
+            await(() -> keyTipCodes(scene).containsAll(List.of("BU", "NU", "TB")),
+                    () -> "Indicadores de Comunidad educativa: " + keyTipCodes(scene));
+            runOnFxThread(() -> {
+                stage.setWidth(1000);
+                stage.setHeight(720);
+                return null;
+            });
+            await(() -> Math.abs(scene.getWidth() - 1000) <= 1 && keyTipCodes(scene).contains("BU"));
+            runOnFxThread(() -> {
+                assertDistinctTipPositions(scene);
+                saveSnapshot(scene, "atajos-personajes-compacto.png");
+                key(scene, KeyCode.B, false, false);
+                key(scene, KeyCode.U, false, false);
+                assertNull(scene.lookup("#keyTips"));
+                var search = (TextField) scene.lookup("#search");
+                assertSame(search, scene.getFocusOwner());
+                search.setText("Inés Tejeda");
+                return null;
+            });
+            await(() -> resultCount(scene).equals("1–1 de 1 resultado"));
+            runOnFxThread(() -> {
+                var search = (TextField) scene.lookup("#search");
+                key(scene, KeyCode.ALT, false, false);
+                key(scene, KeyCode.A, true, false);
+                assertNull(scene.lookup("#keyTips"));
+                assertEquals(search.getText(), search.getSelectedText());
+                search.positionCaret(0);
+                key(scene, KeyCode.DELETE, false, false);
+                assertNull(scene.lookup("#confirmationOverlay"));
+                assertEquals("nés Tejeda", search.getText());
+                search.setText("Inés Tejeda");
+                key(scene, KeyCode.N, true, false);
+                assertTrue(scene.lookup("#studentForm").isVisible());
+                key(scene, KeyCode.ALT, false, false);
+                return null;
+            });
+            await(() -> keyTipCodes(scene).containsAll(List.of("GU", "QC", "FD")),
+                    () -> "Indicadores del formulario: " + keyTipCodes(scene));
+            runOnFxThread(() -> {
+                saveSnapshot(scene, "atajos-formulario.png");
+                key(scene, KeyCode.ESCAPE, false, false);
+                assertNull(scene.lookup("#keyTips"));
+                key(scene, KeyCode.S, true, false);
+                assertTrue(textOf(scene, "#studentFormError").contains("Indica el nombre"));
+                var birth = (DatePicker) scene.lookup("#confirmedBirthDate");
+                birth.show();
+                key(scene, KeyCode.ESCAPE, false, false);
+                assertTrue(scene.lookup("#studentForm").isVisible());
+                birth.hide();
+                var house = (ComboBox<?>) scene.lookup("#studentHouse");
+                house.show();
+                key(scene, KeyCode.S, true, false);
+                assertTrue(scene.lookup("#studentForm").isVisible());
+                house.hide();
+                key(scene, KeyCode.ESCAPE, false, false);
+                assertNull(scene.lookup("#studentForm"));
+                key(scene, KeyCode.F5, false, false);
+                return null;
+            });
+            await(() -> resultCount(scene).equals("1–1 de 1 resultado"));
+            runOnFxThread(() -> {
+                key(scene, KeyCode.F, true, false);
+                assertSame(scene.lookup("#search"), scene.getFocusOwner());
+                var table = (TableView<?>) scene.lookup("#table");
+                table.getSelectionModel().selectFirst();
+                table.requestFocus();
+                key(scene, KeyCode.DELETE, false, false);
+                assertTrue(scene.lookup("#confirmationOverlay").isVisible());
+                assertSame(scene.lookup("#cancelConfirmation"), scene.getFocusOwner());
+                key(scene, KeyCode.ESCAPE, false, false);
+                assertNull(scene.lookup("#confirmationOverlay"));
+                key(scene, KeyCode.E, true, false);
+                assertTrue(scene.lookup("#studentForm").isVisible());
+                key(scene, KeyCode.ESCAPE, false, false);
+                key(scene, KeyCode.ENTER, false, false);
+                return null;
+            });
+            await(() -> scene.lookup("#detailTabs").isVisible());
+            runOnFxThread(() -> {
+                key(scene, KeyCode.ALT, false, false);
+                assertTrue(keyTipCodes(scene).containsAll(List.of("TP", "TX", "TM", "TU")), keyTipCodes(scene).toString());
+                key(scene, KeyCode.T, false, false);
+                key(scene, KeyCode.X, false, false);
+                return null;
+            });
+            await(() -> keyTipCodes(scene).contains("XD"));
+            runOnFxThread(() -> {
+                saveSnapshot(scene, "atajos-magia.png");
+                key(scene, KeyCode.T, false, false);
+                key(scene, KeyCode.U, false, false);
+                return null;
+            });
+            await(() -> keyTipCodes(scene).contains("UA"));
+            runOnFxThread(() -> {
+                saveSnapshot(scene, "atajos-gps.png");
+                key(scene, KeyCode.T, false, false);
+                key(scene, KeyCode.M, false, false);
+                return null;
+            });
+            await(() -> keyTipCodes(scene).containsAll(List.of("WF", "WI")),
+                    () -> "Indicadores de Multimedia: " + keyTipCodes(scene));
+            runOnFxThread(() -> {
+                saveSnapshot(scene, "atajos-multimedia.png");
+                scene.getRoot().fireEvent(new MouseEvent(MouseEvent.MOUSE_PRESSED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
+                        false, false, false, false, true, false, false, false, false, true, null));
+                assertNull(scene.lookup("#keyTips"));
+                key(scene, KeyCode.P, true, false);
+                assertTrue(scene.lookup("#reports").isVisible());
+                key(scene, KeyCode.ALT, false, false);
+                return null;
+            });
+            await(() -> keyTipCodes(scene).containsAll(List.of("YL", "YI", "GI")),
+                    () -> "Indicadores de Informes PDF: " + keyTipCodes(scene));
+            runOnFxThread(() -> {
+                key(scene, KeyCode.Y, false, false);
+                key(scene, KeyCode.L, false, false);
+                return null;
+            });
+            await(() -> keyTipCodes(scene).contains("GB"));
+            runOnFxThread(() -> {
+                saveSnapshot(scene, "atajos-informes.png");
+                key(scene, KeyCode.S, false, false);
+                return null;
+            });
+            await(() -> scene.lookup("#updateYearbook") != null && keyTipCodes(scene).contains("HC"));
+            assertFalse(runOnFxThread(() -> keyTipCodes(scene).contains("HS")));
+            runOnFxThread(() -> {
+                saveSnapshot(scene, "atajos-sincronizacion.png");
+                key(scene, KeyCode.C, false, false);
+                return null;
+            });
+            await(() -> keyTipCodes(scene).contains("HG"));
+            runOnFxThread(() -> {
+                saveSnapshot(scene, "atajos-configuracion.png");
+                key(scene, KeyCode.ESCAPE, false, false);
+                key(scene, KeyCode.F1, false, false);
+                scene.getRoot().applyCss();
+                assertEquals(6, scene.lookup("#confirmationOverlay").lookupAll(".keyboard-help-heading").size());
+                saveSnapshot(scene, "atajos-ayuda.png");
+                key(scene, KeyCode.ESCAPE, false, false);
+                assertNull(scene.lookup("#confirmationOverlay"));
+                key(scene, KeyCode.F11, false, false);
+                return null;
+            });
+            await(stage::isFullScreen);
+            runOnFxThread(() -> { key(scene, KeyCode.ESCAPE, false, false); return null; });
+            await(() -> !stage.isFullScreen());
+        } finally {
+            var stage = window;
+            runOnFxThread(() -> { app.stop(); if (stage != null) stage.close(); return null; });
+            restoreProperty("anuario.students.demo", oldDemo);
+            restoreProperty("anuario.students.store", oldStore);
+            restoreProperty("anuario.api.settings", oldSettings);
+            restoreProperty("anuario.api.base-url", oldUrl);
+            restoreProperty("anuario.map.online", oldMap);
+        }
+    }
+
+    private static void key(Scene scene, KeyCode code, boolean control, boolean shift) {
+        for (var type : List.of(KeyEvent.KEY_PRESSED, KeyEvent.KEY_RELEASED)) {
+            Node target = scene.getFocusOwner() == null ? scene.getRoot() : scene.getFocusOwner();
+            target.fireEvent(new KeyEvent(type, "", "", code, shift, control,
+                    code == KeyCode.ALT && type == KeyEvent.KEY_PRESSED, false));
+        }
+    }
+
+    private static List<String> keyTipCodes(Scene scene) {
+        Node layer = scene.lookup("#keyTips");
+        return layer == null ? List.of() : layer.lookupAll(".key-tip").stream().filter(Node::isVisible)
+                .map(Label.class::cast).map(Label::getText).toList();
+    }
+
+    private static void assertDistinctTipPositions(Scene scene) {
+        var badges = scene.lookup("#keyTips").lookupAll(".key-tip").stream().filter(Node::isVisible).toList();
+        for (int i = 0; i < badges.size(); i++) {
+            var bounds = badges.get(i).localToScene(badges.get(i).getLayoutBounds());
+            assertTrue(bounds.getMinX() >= 0 && bounds.getMinY() >= 0
+                    && bounds.getMaxX() <= scene.getWidth() && bounds.getMaxY() <= scene.getHeight());
+            for (int j = i + 1; j < badges.size(); j++) {
+                assertFalse(bounds.intersects(badges.get(j).localToScene(badges.get(j).getLayoutBounds())));
+            }
+        }
+    }
+
+    @Test
+    void accessibilityAssociatesFormLabelsAndExposesValidationHelp() throws Exception {
+        runOnFxThread(() -> {
+            var writes = new AtomicInteger();
+            var form = new StudentForm(null, true, (editor, saved) -> writes.incrementAndGet(),
+                    id -> java.util.concurrent.CompletableFuture.completedFuture(java.util.Optional.empty()), () -> {});
+            var stage = new Stage();
+            var scene = new Scene(new ConfirmationDialog(form), 1060, 740);
+            ResponsiveLayout.configureScene(scene);
+            stage.setScene(scene);
+            stage.show();
+            try {
+                var name = (TextField) scene.lookup("#studentName");
+                assertTrue(name.getAccessibleHelp().contains("160"));
+                assertTrue(form.lookupAll(".member-field-label").stream().map(Label.class::cast)
+                        .anyMatch(label -> label.getLabelFor() == name));
+                for (String id : List.of("#studentHouse", "#memberRole", "#memberSpecies", "#studentGender",
+                        "#confirmedBirthDate", "#nationalityOptions", "#studentDescription")) {
+                    Node field = scene.lookup(id);
+                    assertTrue(field != null && field.getAccessibleHelp() != null && !field.getAccessibleHelp().isBlank(), id);
+                    assertTrue(form.lookupAll(".member-field-label").stream().map(Label.class::cast)
+                            .anyMatch(label -> label.getLabelFor() == field), id);
+                }
+                fire(scene, "#saveStudent");
+                assertEquals(0, writes.get());
+                assertTrue(name.getAccessibleHelp().startsWith("Error:"));
+                assertSame(name, scene.getFocusOwner());
+                name.setText("Miembro de prueba");
+                assertFalse(name.getAccessibleHelp().startsWith("Error:"));
+                var loader = new FXMLLoader(getClass().getResource("fxml/reports.fxml"), Texts.bundle());
+                Parent reports = loader.load();
+                for (String id : List.of("listingName", "houseFilter", "roleFilter", "speciesFilter", "personName", "personResults")) {
+                    Node field = (Node) loader.getNamespace().get(id);
+                    Label label = (Label) loader.getNamespace().get(id + "Label");
+                    assertSame(field, label.getLabelFor(), id);
+                    assertFalse(field.getAccessibleHelp().isBlank(), id);
+                }
+                var gps = new TextField();
+                var gpsError = new Label("Latitud fuera de rango");
+                gpsError.setVisible(false);
+                AccessibilitySupport.fieldError(gps, gpsError, "Latitud entre -90 y 90 grados.");
+                assertFalse(gps.getAccessibleHelp().startsWith("Error:"));
+                gpsError.setVisible(true);
+                assertTrue(gps.getAccessibleHelp().contains("Latitud fuera de rango"));
+                gpsError.setVisible(false);
+                assertFalse(gps.getAccessibleHelp().startsWith("Error:"));
+            } finally { stage.close(); }
+            return null;
+        });
+    }
+
+    @Test
+    void birthDateAllowsPastAndTodayAndRejectsFutureInBothForms() throws Exception {
+        var original = new CharacterProfile(UUID.randomUUID(), "Miembro de prueba", CharacterProfile.House.GRYFFINDOR,
+                "Profesor", null, "Agosto de 1881", null, null, null, null, null, null, null, List.of(), null, List.of());
+        var today = LocalDate.now();
+        var past = today.minusMonths(1).withDayOfMonth(10);
+        var future = today.plusDays(1);
+        for (boolean editing : List.of(false, true)) {
+            runOnFxThread(() -> {
+                var writes = new AtomicInteger();
+                var form = new StudentForm(editing ? original : null, true, (editor, saved) -> writes.incrementAndGet(),
+                        id -> java.util.concurrent.CompletableFuture.completedFuture(java.util.Optional.empty()), () -> {});
+                var stage = new Stage();
+                var scene = new Scene(new ConfirmationDialog(form), 1060, 740);
+                ResponsiveLayout.configureScene(scene);
+                stage.setScene(scene);
+                stage.show();
+                try {
+                    if (!editing) {
+                        ((TextField) scene.lookup("#studentName")).setText("Miembro de prueba");
+                        select(scene, "#studentHouse", CharacterProfile.House.GRYFFINDOR);
+                        select(scene, "#memberRole", MemberEligibility.Role.TEACHER);
+                    } else {
+                        assertTrue(form.lookupAll(".student-source-suggestion").stream().map(Label.class::cast)
+                                .anyMatch(label -> label.getText().contains("Agosto de 1881")));
+                    }
+                    var birth = (DatePicker) scene.lookup("#confirmedBirthDate");
+                    birth.show();
+                    var tomorrow = birthDayCell(future);
+                    assertTrue(tomorrow.isDisabled());
+                    assertEquals(Color.GRAY, tomorrow.getTextFill());
+                    assertFalse(birthDayCell(today).isDisabled());
+                    clickBirthDay(today);
+                    assertEquals(today, birth.getValue());
+                    assertEquals(StudentFacts.DATE.format(today), birth.getEditor().getText());
+
+                    birth.setValue(past.plusDays(1));
+                    birth.show();
+                    assertFalse(birthDayCell(past).isDisabled());
+                    clickBirthDay(past);
+                    assertFalse(birth.isShowing());
+                    assertEquals(past, birth.getValue());
+
+                    for (var date : List.of(LocalDate.of(1681, 8, 15), today)) {
+                        birth.getEditor().setText(StudentFacts.DATE.format(date));
+                        dispatchKey(birth, KeyEvent.KEY_RELEASED, KeyCode.ENTER);
+                        assertEquals(date, birth.getValue());
+                    }
+                    birth.getEditor().setText(StudentFacts.DATE.format(future));
+                    dispatchKey(birth, KeyEvent.KEY_RELEASED, KeyCode.ENTER);
+                    assertEquals(today, birth.getValue());
+                    assertBirthDateNotice(scene);
+                    fire(scene, "#confirmOperation");
+                    assertEquals(StudentFacts.DATE.format(future), birth.getEditor().getText());
+
+                    birth.getEditor().setText(StudentFacts.DATE.format(future.plusDays(1)));
+                    birth.commitValue();
+                    assertEquals(today, birth.getValue());
+                    fire(scene, "#saveStudent");
+                    assertBirthDateNotice(scene);
+                    assertEquals(0, writes.get());
+                } finally {
+                    ConfirmationDialog.dismiss(scene);
+                    stage.close();
+                }
+                return null;
+            });
+        }
+    }
+
+    private static DateCell birthDayCell(LocalDate date) {
+        return Window.getWindows().stream().filter(PopupWindow.class::isInstance)
+                .filter(Window::isShowing).flatMap(window -> window.getScene().getRoot().lookupAll(".day-cell").stream())
+                .filter(DateCell.class::isInstance).map(DateCell.class::cast)
+                .filter(cell -> date.equals(cell.getItem())).findFirst().orElseThrow();
+    }
+
+    private static void clickBirthDay(LocalDate date) {
+        birthDayCell(date).fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 1, 1, 1, 1, MouseButton.PRIMARY, 1,
+                false, false, false, false, false, false, false, false, false, true, null));
+    }
+
+    private static void assertBirthDateNotice(Scene scene) {
+        scene.getRoot().applyCss();
+        assertTrue(scene.lookup("#confirmationOverlay").lookupAll(".label").stream().filter(Label.class::isInstance)
+                .map(Label.class::cast).anyMatch(label ->
+                        label.getText().equals("La fecha de nacimiento no puede ser posterior a la fecha actual")));
+    }
+
+    @Test
+    void videoViewportDoesNotDependOnNativeMediaDimensions() throws Exception {
+        runOnFxThread(() -> {
+            var view = new javafx.scene.media.MediaView();
+            var frame = StudentMediaController.videoViewport(view);
+            assertFalse(view.isManaged());
+            assertTrue(view.isPreserveRatio());
+            assertEquals(0.0, frame.prefWidth(-1));
+            assertEquals(0.0, frame.prefHeight(-1));
+            frame.resize(640, 360);
+            frame.layout();
+            assertEquals(640.0, view.getFitWidth());
+            assertEquals(360.0, view.getFitHeight());
+            frame.resize(300, 500);
+            frame.layout();
+            assertEquals(300.0, view.getFitWidth());
+            assertEquals(500.0, view.getFitHeight());
+            assertEquals(300.0, ((javafx.scene.shape.Rectangle) frame.getClip()).getWidth());
+            return null;
+        });
+    }
+
+    @Test
+    void shortVideoFinishesAndKeepsItsPlayerAcrossFullscreen(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        Path store = dir.resolve("personajes.json");
+        Path clip = dir.resolve("video-prueba.mp4");
+        try (var source = getClass().getResourceAsStream("/demo/media/Prueba de color.mp4")) {
+            java.nio.file.Files.copy(source, clip);
+        }
+        var repo = new es.legadoescamado.anuario.characters.MockCharacterRepository(store);
+        var member = repo.searchMembers(new CharacterRepository.Query("Inés Tejeda", null, null, 0, 10, List.of()))
+                .toCompletableFuture().get(5, TimeUnit.SECONDS).items().getFirst();
+        repo.importMedia(member.id(), es.legadoescamado.anuario.characters.MediaRepository.Kind.VIDEO,
+                List.of(clip), 4_000L).toCompletableFuture().get(5, TimeUnit.SECONDS);
+        String oldDemo = System.setProperty("anuario.students.demo", "true");
+        String oldStore = System.setProperty("anuario.students.store", store.toString());
+        var app = new AnuarioApp();
+        Stage window = null;
+        try {
+            window = runOnFxThread(() -> {
+                var stage = new Stage();
+                app.start(stage);
+                stage.toFront();
+                stage.requestFocus();
+                return stage;
+            });
+            var stage = window;
+            var scene = stage.getScene();
+            await(stage::isFocused);
+            runOnFxThread(() -> { dispatchKey(scene.getRoot(), KeyEvent.KEY_RELEASED, KeyCode.F11); return null; });
+            await(stage::isFullScreen);
+            runOnFxThread(() -> { dispatchKey(scene.getRoot(), KeyEvent.KEY_RELEASED, KeyCode.F11); return null; });
+            await(() -> !stage.isFullScreen());
+
+            runOnFxThread(() -> {
+                ((ToggleButton) scene.lookup("#media-nav")).fire();
+                ((TextField) scene.lookup("#search")).setText("Inés Tejeda");
+                return null;
+            });
+            await(() -> resultCount(scene).equals("1–1 de 1 resultado"));
+            runOnFxThread(() -> {
+                var table = (TableView<?>) scene.lookup("#table");
+                table.getSelectionModel().selectFirst();
+                table.requestFocus();
+                dispatchKey(table, KeyEvent.KEY_PRESSED, KeyCode.ENTER);
+                return null;
+            });
+            await(() -> scene.lookup("#videoGallery") != null);
+            runOnFxThread(() -> {
+                scene.getRoot().applyCss();
+                scene.getRoot().layout();
+                var videos = (javafx.scene.layout.TilePane) scene.lookup("#videoGallery");
+                Node shortClip = videos.getChildren().stream().filter(card -> card.lookupAll(".label").stream()
+                        .anyMatch(node -> ((Label) node).getText().equals("video-prueba.mp4"))).findFirst().orElseThrow();
+                shortClip.lookupAll(".button").stream().map(Button.class::cast)
+                        .filter(button -> button.getText().equals("Reproducir")).findFirst().orElseThrow().fire();
+                return null;
+            });
+            await(() -> scene.lookup("#playVideo") instanceof Button button && !button.isDisabled(),
+                    () -> textOf(scene, "#videoStatus"));
+            var view = runOnFxThread(() -> (MediaView) ((javafx.scene.layout.StackPane) scene.lookup("#videoViewport"))
+                    .getChildren().getFirst());
+            var playback = runOnFxThread(view::getMediaPlayer);
+            var seek = runOnFxThread(() -> (Slider) scene.lookup("#mediaSeek"));
+            var volume = runOnFxThread(() -> (Slider) scene.lookup("#mediaVolume"));
+            var before = runOnFxThread(() -> {
+                volume.setValue(0.35);
+                assertEquals(4, scene.getRoot().lookupAll(".video-icon-button").size());
+                var frame = scene.lookup("#videoViewport").getLayoutBounds();
+                ((Button) scene.lookup("#playVideo")).requestFocus();
+                key(scene, KeyCode.SPACE, false, false);
+                return frame;
+            });
+            await(() -> playback.getCurrentTime().greaterThan(Duration.millis(450)));
+            runOnFxThread(() -> {
+                assertEquals(before, scene.lookup("#videoViewport").getLayoutBounds());
+                assertVideoAspectRatio(view);
+                key(scene, KeyCode.SPACE, false, false);
+                return null;
+            });
+            await(() -> playback.getStatus() == MediaPlayer.Status.PAUSED);
+
+            runOnFxThread(() -> {
+                key(scene, KeyCode.UP, false, false);
+                assertEquals(0.40, volume.getValue(), 0.001);
+                key(scene, KeyCode.DOWN, false, false);
+                assertEquals(0.35, volume.getValue(), 0.001);
+                key(scene, KeyCode.M, false, false);
+                assertTrue(playback.isMute());
+                key(scene, KeyCode.M, false, false);
+                assertFalse(playback.isMute());
+                key(scene, KeyCode.RIGHT, false, false);
+                assertEquals(seek.getMax(), seek.getValue());
+                return null;
+            });
+            await(() -> playback.getCurrentTime().toMillis() >= seek.getMax() - 150);
+            runOnFxThread(() -> {
+                key(scene, KeyCode.LEFT, false, false);
+                assertEquals(0, seek.getValue());
+                return null;
+            });
+            await(() -> playback.getCurrentTime().lessThan(Duration.millis(150)));
+            runOnFxThread(() -> {
+                key(scene, KeyCode.END, false, false);
+                assertEquals(seek.getMax(), seek.getValue());
+                return null;
+            });
+            await(() -> playback.getCurrentTime().toMillis() >= seek.getMax() - 150);
+            runOnFxThread(() -> {
+                key(scene, KeyCode.HOME, false, false);
+                assertEquals(0, seek.getValue());
+                return null;
+            });
+            await(() -> playback.getCurrentTime().lessThan(Duration.millis(150)));
+            var pausedAt = runOnFxThread(playback::getCurrentTime);
+            runOnFxThread(() -> { key(scene, KeyCode.F, false, false); return null; });
+            await(() -> stage.isFullScreen() && scene.getHeight() >= Screen.getPrimary().getBounds().getHeight() - 2);
+            runOnFxThread(() -> {
+                assertSame(playback, view.getMediaPlayer());
+                assertEquals(pausedAt, playback.getCurrentTime());
+                assertEquals(0.35, playback.getVolume(), 0.001);
+                assertEquals("Salir de pantalla completa", scene.lookup("#fullscreenVideo").getAccessibleText());
+                assertVideoAspectRatio(view);
+                key(scene, KeyCode.ALT, false, false);
+                assertTrue(keyTipCodes(scene).containsAll(List.of("VR", "VF", "VU")));
+                saveSnapshot(scene, "reproductor-pantalla-completa.png");
+                key(scene, KeyCode.F1, false, false);
+                assertTrue(scene.lookup("#confirmationOverlay").isVisible());
+                key(scene, KeyCode.ESCAPE, false, false);
+                assertTrue(stage.isFullScreen());
+                dispatchKey(scene.getRoot(), KeyEvent.KEY_PRESSED, KeyCode.ESCAPE);
+                return null;
+            });
+            await(() -> !stage.isFullScreen() && scene.lookup("#videoPresentation") == null);
+            runOnFxThread(() -> {
+                assertSame(playback, view.getMediaPlayer());
+                assertEquals(pausedAt, playback.getCurrentTime());
+                var frame = scene.lookup("#videoViewport");
+                frame.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 1, 1, 1, 1, MouseButton.PRIMARY, 2,
+                        false, false, false, false, false, false, false, false, false, true, null));
+                return null;
+            });
+            await(() -> stage.isFullScreen() && scene.lookup("#videoPresentation") != null);
+            runOnFxThread(() -> { fire(scene, "#fullscreenVideo"); return null; });
+            await(() -> !stage.isFullScreen() && scene.lookup("#videoPresentation") == null);
+            runOnFxThread(() -> {
+                assertSame(playback, view.getMediaPlayer());
+                assertEquals(pausedAt, playback.getCurrentTime());
+                fire(scene, "#playVideo");
+                return null;
+            });
+            await(() -> playback.getCurrentTime().greaterThan(pausedAt.add(Duration.millis(200))));
+            assertVideoFinished(scene, seek, playback);
+            runOnFxThread(() -> { saveSnapshot(scene, "reproductor-finalizado.png"); return null; });
+
+            runOnFxThread(() -> {
+                fire(scene, "#playVideo");
+                assertEquals(0, seek.getValue());
+                assertSame(playback, view.getMediaPlayer());
+                assertEquals(0.35, playback.getVolume(), 0.001);
+                return null;
+            });
+            await(() -> playback.getStatus() == MediaPlayer.Status.PLAYING
+                    && playback.getCurrentTime().greaterThan(Duration.millis(450))
+                    && playback.getCurrentTime().lessThan(Duration.millis(1500)),
+                    () -> "Repetición: " + playback.getStatus() + ", reloj " + playback.getCurrentTime());
+            runOnFxThread(() -> { fire(scene, "#restartVideo"); assertEquals(0, seek.getValue()); return null; });
+            await(() -> playback.getStatus() == MediaPlayer.Status.PLAYING && seek.getValue() < 450);
+            assertVideoFinished(scene, seek, playback);
+
+            runOnFxThread(() -> {
+                seek.setValue(seek.getMax() / 2);
+                seek.fireEvent(new MouseEvent(MouseEvent.MOUSE_RELEASED, 1, 1, 1, 1, MouseButton.PRIMARY, 1,
+                        false, false, false, false, false, false, false, false, false, true, null));
+                return null;
+            });
+            await(() -> playback.getStatus() == MediaPlayer.Status.PAUSED && playback.getCurrentTime().toMillis() > seek.getMax() * 0.35
+                    && playback.getCurrentTime().toMillis() < seek.getMax() * 0.65,
+                    () -> "Búsqueda tras finalizar: " + playback.getStatus() + ", reloj " + playback.getCurrentTime());
+            runOnFxThread(() -> { fire(scene, "#playVideo"); return null; });
+            assertVideoFinished(scene, seek, playback);
+            runOnFxThread(() -> { fire(scene, "#restartVideo"); assertEquals(0, seek.getValue()); return null; });
+            await(() -> playback.getStatus() == MediaPlayer.Status.PAUSED && playback.getCurrentTime().lessThan(Duration.millis(150)),
+                    () -> "Reinicio tras finalizar: " + playback.getStatus() + ", reloj " + playback.getCurrentTime());
+        } finally {
+            Stage stage = window;
+            runOnFxThread(() -> {
+                app.stop();
+                if (stage != null) stage.close();
+                return null;
+            });
+            restoreProperty("anuario.students.store", oldStore);
+            restoreProperty("anuario.students.demo", oldDemo);
+        }
+    }
+
+    private void assertVideoFinished(Scene scene, Slider seek, MediaPlayer playback) throws Exception {
+        await(() -> seek.getValue() == seek.getMax()
+                        && "Reproducir".equals(scene.lookup("#playVideo").getAccessibleText()),
+                () -> "Fin del vídeo: " + playback.getStatus() + ", reloj " + playback.getCurrentTime()
+                        + ", indicador " + seek.getValue() + " / " + seek.getMax());
+        runOnFxThread(() -> {
+            var times = scene.lookup(".video-timeline").lookupAll(".video-time").stream()
+                    .map(node -> ((Label) node).getText()).toList();
+            assertEquals(List.of("0:04", "0:04"), times);
+            assertEquals(playback.getTotalDuration().toMillis(), seek.getValue());
+            assertEquals("Reproducir", scene.lookup("#playVideo").getAccessibleText());
+            return null;
+        });
+    }
+
+    private static void assertVideoAspectRatio(MediaView view) {
+        var video = view.getMediaPlayer().getMedia();
+        var bounds = view.getLayoutBounds();
+        assertEquals((double) video.getWidth() / video.getHeight(), bounds.getWidth() / bounds.getHeight(), 0.01);
+        assertTrue(bounds.getWidth() <= view.getFitWidth() + 1);
+        assertTrue(bounds.getHeight() <= view.getFitHeight() + 1);
+    }
+
+    private static void dispatchKey(Node target, javafx.event.EventType<KeyEvent> type, KeyCode key) {
+        target.fireEvent(new KeyEvent(type, "", "", key, false, false, false, false));
+    }
+
+    @Test
+    void oversizedVideoShowsAcknowledgementWithoutStartingAnUpload(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        var repo = new es.legadoescamado.anuario.characters.MockCharacterRepository(dir.resolve("personajes.json"));
+        var member = repo.searchMembers(new CharacterRepository.Query("Harry Potter", null, null, 0, 10, List.of()))
+                .toCompletableFuture().get(5, TimeUnit.SECONDS).items().getFirst();
+        var original = repo.findMedia(member.id()).toCompletableFuture().get(5, TimeUnit.SECONDS);
+        Path large = dir.resolve("demasiado-grande.mp4");
+        try (var file = new java.io.RandomAccessFile(large.toFile(), "rw")) {
+            file.setLength(es.legadoescamado.anuario.characters.MediaRepository.VIDEO_LIMIT + 1);
+        }
+        var loader = new FXMLLoader(AnuarioApp.class.getResource("ui/fxml/student-media.fxml"), Texts.bundle());
+        var writes = new AtomicInteger();
+        Stage stage = runOnFxThread(() -> {
+            var scene = new Scene(new ConfirmationDialog(loader.load()), 1000, 720);
+            ResponsiveLayout.configureScene(scene);
+            var window = new Stage();
+            window.setScene(scene);
+            window.show();
+            var controller = loader.<StudentMediaController>getController();
+            controller.configure(repo, saved -> writes.incrementAndGet());
+            controller.showMember(member);
+            controller.setActive(true);
+            return window;
+        });
+        try {
+            var scene = stage.getScene();
+            await(() -> scene.lookup("#addVideo") != null);
+            runOnFxThread(() -> {
+                loader.<StudentMediaController>getController().importSelection(
+                        es.legadoescamado.anuario.characters.MediaRepository.Kind.VIDEO, List.of(large));
+                scene.getRoot().applyCss();
+                scene.getRoot().layout();
+                var overlay = scene.lookup("#confirmationOverlay");
+                assertTrue(overlay.isVisible());
+                String message = overlay.lookupAll(".label").stream().map(Label.class::cast)
+                        .map(Label::getText).filter(label -> label.contains("50 MiB")).findFirst().orElseThrow();
+                assertTrue(message.contains("demasiado-grande.mp4"));
+                assertTrue(message.contains("52.428.801 bytes"));
+                assertTrue(message.contains("No se ha enviado"));
+                assertEquals("Aceptar", ((Button) scene.lookup("#confirmOperation")).getText());
+                fire(scene, "#confirmOperation");
+                assertNull(scene.lookup("#confirmationOverlay"));
+                return null;
+            });
+            assertEquals(0, writes.get());
+            assertEquals(original, repo.findMedia(member.id()).toCompletableFuture().get(5, TimeUnit.SECONDS));
+        } finally {
+            runOnFxThread(() -> { loader.<StudentMediaController>getController().setActive(false); stage.close(); return null; });
+        }
+    }
+
+    @Test
+    void locationMapKeepsThePinWhileBrowsingAndResizing(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)
+            throws Exception {
+        var app = new AnuarioApp();
+        var opened = new java.util.concurrent.atomic.AtomicReference<String>();
+        var window = runOnFxThread(() -> {
+            var stage = new Stage();
+            String demo = System.setProperty("anuario.students.demo", "true");
+            String store = System.setProperty("anuario.students.store", dir.resolve("members.json").toString());
+            try {
+                app.start(stage);
+                StudentLocationController.configureBrowser(stage.getScene(), opened::set);
+                ((ToggleButton) stage.getScene().lookup("#students-nav")).fire();
+                ((TextField) stage.getScene().lookup("#search")).setText("Harry Potter");
+            } finally {
+                restoreProperty("anuario.students.demo", demo);
+                restoreProperty("anuario.students.store", store);
+            }
+            return stage;
+        });
+        var scene = window.getScene();
+        String oldGooglePage = System.setProperty("anuario.map.google.page", "");
+        String oldMapAvailability = System.getProperty("anuario.map.online");
+        try {
+            await(() -> resultCount(scene).equals("1–1 de 1 resultado"));
+            runOnFxThread(() -> { selectTableDetail(scene, 0); return null; });
+            await(() -> detailShows(scene, "Harry Potter"));
+            runOnFxThread(() -> { selectLocationTab(scene); return null; });
+            await(() -> scene.lookup("#locationMap") instanceof LocationMap map && map.getWidth() > 0);
+            awaitCartography(scene);
+            var view = runOnFxThread(() -> {
+                var map = (LocationMap) scene.lookup("#locationMap");
+                assertTrue(detailText(scene, "OpenStreetMap"));
+                assertTrue(scene.lookup("#locationAttribution").isVisible());
+                fire(scene, "#openLocation");
+                assertEquals("https://www.google.com/maps/search/?api=1&query=51.508120%2C-0.128440", opened.get());
+                assertNull(scene.lookup("#openGoogleEmbed"));
+                fire(scene, "#openGoogleSatellite");
+                assertEquals("https://www.google.com/maps/@?api=1&map_action=map&center=51.508120%2C-0.128440&basemap=satellite&zoom=15",
+                        opened.get());
+                var center = map.markerPosition();
+                sendMapKey(map, KeyEvent.KEY_PRESSED, KeyCode.RIGHT);
+                double displacement = center.getX() - map.markerPosition().getX();
+                assertEquals(64, displacement, 0.1);
+                javafx.event.Event.fireEvent(map, new ScrollEvent(ScrollEvent.SCROLL, 100, 100, 100, 100,
+                        false, false, false, false, false, false, 0, 40, 0, 40,
+                        ScrollEvent.HorizontalTextScrollUnits.NONE, 0, ScrollEvent.VerticalTextScrollUnits.NONE, 0, 0, null));
+                assertEquals(displacement * 2, center.getX() - map.markerPosition().getX(), 0.1);
+                fire(scene, "#centerLocation");
+                assertEquals(center.getX(), map.markerPosition().getX(), 0.1);
+                assertEquals(center.getY(), map.markerPosition().getY(), 0.1);
+                fire(scene, "#zoomOutLocation");
+                fire(scene, "#expandLocationMap");
+                assertNotEquals(scene, map.getScene());
+                return map;
+            });
+            try {
+                await(() -> view.getWidth() > 750);
+                awaitCartography(runOnFxThread(view::getScene));
+                runOnFxThread(() -> {
+                    var expanded = view.getScene();
+                    saveSnapshot(expanded, "ubicacion-mapa-ampliado.png");
+                    fire(expanded, "#expandLocationMap");
+                    assertSame(view, scene.lookup("#locationMap"));
+                    return null;
+                });
+            } finally {
+                runOnFxThread(() -> {
+                    if (view.getScene() != null && view.getScene() != scene) ((Stage) view.getScene().getWindow()).close();
+                    return null;
+                });
+            }
+
+            runOnFxThread(() -> {
+                window.setWidth(1000);
+                window.setHeight(720);
+                return null;
+            });
+            await(() -> Math.abs(scene.getWidth() - 1000) < 2 && Math.abs(scene.getHeight() - 720) < 2);
+            awaitCartography(scene);
+            runOnFxThread(() -> {
+                assertTrue(view.getWidth() > 500 && view.getHeight() > 150);
+                assertEquals(51.508120, Double.parseDouble(((Label) scene.lookup("#locationLatitude")).getText().split(" ")[1]), 0.000001);
+                saveSnapshot(scene, "ubicacion-1000x720.png");
+                window.setMaximized(true);
+                return null;
+            });
+            await(window::isMaximized);
+            awaitCartography(scene);
+            runOnFxThread(() -> { saveSnapshot(scene, "ubicacion-maximizada.png"); window.setMaximized(false); return null; });
+            await(() -> !window.isMaximized());
+            runOnFxThread(() -> { sendMapKey(scene.getRoot(), KeyEvent.KEY_RELEASED, KeyCode.F11); return null; });
+            await(window::isFullScreen);
+            awaitCartography(scene);
+            runOnFxThread(() -> {
+                saveSnapshot(scene, "ubicacion-f11.png");
+                sendMapKey(scene.getRoot(), KeyEvent.KEY_RELEASED, KeyCode.F11);
+                return null;
+            });
+            await(() -> !window.isFullScreen());
+
+            runOnFxThread(() -> {
+                System.setProperty("anuario.map.online", "false");
+                fire(scene, "#centerLocation");
+                assertTrue(detailText(scene, "Mapa no disponible"));
+                fire(scene, "#openLocation");
+                assertEquals("https://www.google.com/maps/search/?api=1&query=51.508120%2C-0.128440", opened.get());
+                restoreProperty("anuario.map.online", oldMapAvailability);
+                fire(scene, "#editLocation");
+                assertEquals("-0.128440", ((TextField) scene.lookup("#locationLon")).getText());
+                System.setProperty("anuario.map.google.page", "https://maps.example.org/dein/google-maps.html");
+                fire(scene, "#cancelLocation");
+                assertTrue(detailText(scene, "-0.128440"));
+                fire(scene, "#openGoogleEmbed");
+                assertEquals("https://maps.example.org/dein/google-maps.html#coordinates=51.508120%2C-0.128440", opened.get());
+                fire(scene, "#back");
+                ((TextField) scene.lookup("#search")).setText("Hermione Granger");
+                return null;
+            });
+            await(() -> {
+                var table = (TableView<?>) scene.lookup("#table");
+                return table.getItems().size() == 1 && ((CharacterProfile) table.getItems().getFirst()).nombre().equals("Hermione Granger");
+            });
+            runOnFxThread(() -> { selectTableDetail(scene, 0); return null; });
+            await(() -> detailShows(scene, "Hermione Granger"));
+            runOnFxThread(() -> { selectLocationTab(scene); return null; });
+            await(() -> scene.lookup("#locationEmpty") != null);
+            runOnFxThread(() -> {
+                assertNull(scene.lookup("#locationMap"));
+                assertNull(scene.lookup("#openLocation"));
+                return null;
+            });
+        } finally {
+            restoreProperty("anuario.map.google.page", oldGooglePage);
+            restoreProperty("anuario.map.online", oldMapAvailability);
+            runOnFxThread(() -> { window.close(); app.stop(); return null; });
+        }
+    }
+
+    private void awaitCartography(Scene scene) throws Exception {
+        if (Boolean.getBoolean("anuario.map.online")) {
+            await(() -> scene.lookup(".location-map-status") instanceof Label label
+                    && (!label.isVisible() || !label.getText().startsWith("Cargando")));
+        }
+    }
+
+    private static void selectLocationTab(Scene scene) {
+        var tabs = (TabPane) scene.lookup("#detailTabs");
+        tabs.getSelectionModel().select(tabs.getTabs().stream().filter(tab -> tab.getText().equals("Ubicación"))
+                .findFirst().orElseThrow());
+    }
+
+    private static void sendMapKey(Node target, javafx.event.EventType<KeyEvent> type, KeyCode code) {
+        javafx.event.Event.fireEvent(target, new KeyEvent(type, "", "", code, false, false, false, false));
     }
 
     @Test
@@ -115,7 +950,7 @@ class DashboardTest {
                 var previous = System.clearProperty("anuario.students.demo");
                 var base = System.setProperty("anuario.api.base-url", "http://127.0.0.1:" + server.getAddress().getPort());
                 try {
-                    Parent root = FXMLLoader.load(AnuarioApp.class.getResource("ui/shell.fxml"));
+                    Parent root = FXMLLoader.load(AnuarioApp.class.getResource("ui/fxml/shell.fxml"), Texts.bundle());
                     var scene = new Scene(root, 900, 645);
                     ResponsiveLayout.configureScene(scene);
                     var stage = new Stage();
@@ -131,7 +966,7 @@ class DashboardTest {
             try {
                 var scene = window.getScene();
                 await(() -> resultCount(scene).equals("1–10 de 21 resultados"));
-                assertEquals(List.of("size=10&page=1"), requests);
+                assertEquals(List.of("size=100&page=1"), requests);
                 runOnFxThread(() -> {
                     assertEquals("Todas las especies", ((ComboBox<?>) scene.lookup("#speciesFilter")).getValue().toString());
                     select(scene, "#pageSize", 5);
@@ -147,12 +982,19 @@ class DashboardTest {
                     ((TextField) scene.lookup("#search")).setText("Álias");
                     return null;
                 });
-                String combined = "size=5&q=%C3%81lias&casa=Gryffindor&rol=Estudiante";
+                String combined = "size=100&nombre=%C3%81lias&casa=Gryffindor&rol=Estudiante";
                 await(() -> requests.getLast().equals(combined + "&page=1") && resultCount(scene).equals("1–5 de 21 resultados"));
                 int beforeSpecies = requests.size();
+                var speciesPicker = runOnFxThread(() -> (ComboBox<?>) scene.lookup("#speciesFilter"));
                 runOnFxThread(() -> {
-                    var combo = (ComboBox<?>) scene.lookup("#speciesFilter");
-                    combo.requestFocus();
+                    window.toFront();
+                    window.requestFocus();
+                    speciesPicker.requestFocus();
+                    return null;
+                });
+                await(() -> window.isFocused() && (speciesPicker.isFocused() || speciesPicker.getEditor().isFocused()));
+                runOnFxThread(() -> {
+                    var combo = speciesPicker;
                     combo.show();
                     combo.getEditor().setText("hÓmbre");
                     assertTrue(combo.getItems().stream().anyMatch(value -> "Hombre lobo".equals(value.toString())));
@@ -161,14 +1003,15 @@ class DashboardTest {
                     assertEquals("Todas las especies", combo.getValue().toString());
                     return null;
                 });
-                await(() -> ((ComboBox<?>) scene.lookup("#speciesFilter")).isShowing());
+                await(() -> speciesPicker.isShowing()
+                        && ((ComboBoxListViewSkin<?>) speciesPicker.getSkin()).getPopupContent().localToScreen(0, 0) != null);
                 runOnFxThread(() -> { new Robot().keyType(KeyCode.ENTER); return null; });
                 String werewolf = combined + "&especie=Human+%28werewolf%29";
                 await(() -> requests.getLast().equals(werewolf + "&page=1") && resultCount(scene).equals("1–5 de 21 resultados"));
                 assertEquals(beforeSpecies + 1, requests.size());
                 runOnFxThread(() -> { fire(scene, "#next"); return null; });
                 await(() -> resultCount(scene).equals("6–10 de 21 resultados"));
-                assertEquals(werewolf + "&page=2", requests.getLast());
+                assertEquals(werewolf + "&page=1", requests.getLast());
                 runOnFxThread(() -> { selectTableDetail(scene, 0); return null; });
                 await(() -> detailShows(scene, "Miembro de prueba"));
                 int beforeUnavailable = requests.size();
@@ -198,7 +1041,7 @@ class DashboardTest {
                 });
                 await(() -> resultCount(scene).equals("1–5 de 21 resultados"));
                 assertEquals(beforeUnavailable + 2, requests.size());
-                assertEquals("size=5&page=1", requests.getLast());
+                assertEquals("size=100&page=1", requests.getLast());
                 runOnFxThread(() -> {
                     assertEquals("", ((TextField) scene.lookup("#search")).getText());
                     assertEquals("Todos los roles", ((ComboBox<?>) scene.lookup("#roleFilter")).getValue());
@@ -208,6 +1051,8 @@ class DashboardTest {
                     select(scene, "#speciesFilter", SpeciesCatalog.forValue("Ghost"));
                     return null;
                 });
+                await(() -> requests.getLast().contains("especie=Human+%28formerly%29%2C+Ghost"),
+                        () -> "No se solicitó la especie Fantasma. Última petición: " + requests.getLast());
                 await(() -> scene.lookup("#listing .content-status").isVisible());
                 runOnFxThread(() -> {
                     assertEquals("Tiempo de espera agotado.", textOf(scene, "#listing .content-status-secondary"));
@@ -217,7 +1062,7 @@ class DashboardTest {
                     return null;
                 });
                 await(() -> resultCount(scene).equals("1–5 de 21 resultados"));
-                assertEquals("size=5&especie=Human+%28formerly%29%2C+Ghost&page=1", requests.getLast());
+                assertEquals("size=100&especie=Human+%28formerly%29%2C+Ghost&page=1", requests.getLast());
             } finally {
                 releaseTimeout.countDown();
                 runOnFxThread(() -> { window.close(); return null; });
@@ -305,15 +1150,21 @@ class DashboardTest {
                         .map(javafx.scene.control.ListCell.class::cast).filter(cell -> "Otra".equals(cell.getText()))
                         .findFirst().orElseThrow();
             });
-            runOnFxThread(() -> {
+            var popupRobot = runOnFxThread(() -> {
                 var point = otherCell.localToScreen(otherCell.getWidth() / 2, otherCell.getHeight() / 2);
                 var robot = new Robot();
                 robot.mouseMove(point);
-                robot.mouseClick(MouseButton.PRIMARY);
+                return robot;
+            });
+            await(() -> combo.isShowing() && otherCell.isHover(),
+                    () -> "La opción Otra no recibió el puntero. Popup abierto=" + combo.isShowing());
+            runOnFxThread(() -> {
+                popupRobot.mouseClick(MouseButton.PRIMARY);
                 return null;
             });
             await(() -> SpeciesCatalog.OTHER.equals(combo.getValue()) && !combo.isShowing());
-            runOnFxThread(() -> { combo.requestFocus(); return null; });
+            runOnFxThread(() -> { scene.getWindow().requestFocus(); combo.requestFocus(); return null; });
+            await(() -> scene.getWindow().isFocused());
             await(() -> scene.getFocusOwner() == combo || scene.getFocusOwner() == combo.getEditor());
             runOnFxThread(() -> { new Robot().keyType(KeyCode.TAB); return null; });
             await(() -> scene.getFocusOwner() == scene.lookup("#customSpecies"));
@@ -367,6 +1218,20 @@ class DashboardTest {
             await(() -> "Restaurar".equals(scene.lookup("#maximize").getAccessibleText()));
             runOnFxThread(() -> {
                 assertSpeciesLayout(scene, combo);
+                var nationality = (ComboBox<?>) scene.lookup("#nationalityOptions");
+                var add = (Button) scene.lookup("#addNationality");
+                scene.getRoot().applyCss();
+                scene.getRoot().layout();
+                assertTrue(add.getWidth() + 0.5 >= add.prefWidth(-1), "Añadir no debe truncarse");
+                nationality.show();
+                nationality.getEditor().setText("Irish");
+                sendKey(nationality.getEditor(), KeyCode.DOWN);
+                sendKey(nationality.getEditor(), KeyCode.ENTER);
+                assertEquals("Irlandesa", ((es.legadoescamado.anuario.characters.NationalityCatalog.Entry)
+                        nationality.getValue()).label());
+                fire(scene, "#addNationality");
+                assertEquals("Quitar nacionalidad Irlandesa",
+                        scene.lookup("#removeNationality-IE").getAccessibleText());
                 javafx.event.Event.fireEvent(combo, new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_RELEASED,
                         "", "", KeyCode.F11, false, false, false, false));
                 return null;
@@ -468,7 +1333,7 @@ class DashboardTest {
                         }
                         default -> respond(exchange, 200,
                                 """
-                                {"items":[%s],"page":1,"size":10,"total":1,"total_pages":1}
+                                {"items":[%s],"page":1,"size":100,"total":1,"total_pages":1}
                                 """.formatted(member), "");
                     }
                 }
@@ -479,7 +1344,7 @@ class DashboardTest {
                     var previous = System.clearProperty("anuario.students.demo");
                     var base = System.setProperty("anuario.api.base-url", "http://127.0.0.1:" + server.getAddress().getPort());
                     try {
-                        Parent root = FXMLLoader.load(AnuarioApp.class.getResource("ui/shell.fxml"));
+                        Parent root = FXMLLoader.load(AnuarioApp.class.getResource("ui/fxml/shell.fxml"), Texts.bundle());
                         var view = new Scene(root, 850, 620);
                         ResponsiveLayout.configureScene(view);
                         ((ToggleButton) view.lookup("#students-nav")).fire();
@@ -578,7 +1443,7 @@ class DashboardTest {
                 try (exchange) {
                     if (exchange.getRequestURI().getPath().endsWith("/personajes")) {
                         respond(exchange, 200, """
-                                {"items":[%s],"page":1,"size":10,"total":1,"total_pages":1}
+                                {"items":[%s],"page":1,"size":100,"total":1,"total_pages":1}
                                 """.formatted(row), "");
                         return;
                     }
@@ -588,10 +1453,15 @@ class DashboardTest {
                             case 1 -> firstResponse.await(12, TimeUnit.SECONDS);
                             case 2 -> {
                                 secondResponse.await(8, TimeUnit.SECONDS);
-                                respond(exchange, 503, "{}", "service-reference");
+                                respond(exchange, 503, """
+                                        {"status":503,"error":"SERVICIO_NO_DISPONIBLE","message":"No se pudo conectar con BaseX."}
+                                        """, "service-reference");
                             }
                             case 3 -> respond(exchange, 404, "{}", "missing-reference");
                             case 4 -> respond(exchange, 200, "{}", "protocol-reference");
+                            case 5 -> respond(exchange, 422, """
+                                    {"status":422,"error":"DOCUMENTO_XML_INVALIDO","message":"Documento inválido."}
+                                    """, "xsd-reference");
                             default -> respond(exchange, 200, row, "");
                         }
                     } catch (InterruptedException stopped) {
@@ -604,7 +1474,7 @@ class DashboardTest {
                 var previous = System.clearProperty("anuario.students.demo");
                 var base = System.setProperty("anuario.api.base-url", "http://127.0.0.1:" + server.getAddress().getPort());
                 try {
-                    Parent root = FXMLLoader.load(AnuarioApp.class.getResource("ui/shell.fxml"));
+                    Parent root = FXMLLoader.load(AnuarioApp.class.getResource("ui/fxml/shell.fxml"), Texts.bundle());
                     var scene = new Scene(root, 920, 680);
                     ResponsiveLayout.configureScene(scene);
                     var stage = new Stage();
@@ -651,13 +1521,21 @@ class DashboardTest {
                 await(() -> requests.size() == 2);
                 secondResponse.countDown();
                 assertDetailError(scene, "Uno de los servicios necesarios no está disponible.", "service-reference");
+                assertEquals("BaseX no disponible.", runOnFxThread(() -> detailStatusText(scene, ".content-status-secondary")));
                 runOnFxThread(() -> { fire(scene, "#detail #retryContentStatus"); return null; });
                 assertDetailError(scene, "El miembro solicitado ya no está disponible.", "missing-reference");
                 runOnFxThread(() -> { fire(scene, "#detail #retryContentStatus"); return null; });
                 assertDetailError(scene, "No se ha podido cargar la información del miembro.", "protocol-reference");
                 runOnFxThread(() -> { fire(scene, "#detail #retryContentStatus"); return null; });
+                assertDetailError(scene, "El complemento mágico incumple el esquema XSD.", "xsd-reference");
+                runOnFxThread(() -> { fire(scene, "#detail #retryContentStatus"); return null; });
                 await(() -> detailShows(scene, "Miembro de prueba") && !scene.lookup("#detail .content-status").isVisible());
-                assertEquals(java.util.Collections.nCopies(5, "/api/v1/personajes/" + id), requests);
+                runOnFxThread(() -> {
+                    ((TabPane) scene.lookup("#detailTabs")).getSelectionModel().select(1);
+                    assertTrue(detailText(scene, "FastAPI no incluyó el complemento mágico en la respuesta."));
+                    return null;
+                });
+                assertEquals(java.util.Collections.nCopies(6, "/api/v1/personajes/" + id), requests);
                 server.stop(0);
                 runOnFxThread(() -> { fire(scene, "#back"); selectTableDetail(scene, 0); return null; });
                 await(() -> detailStatusText(scene, ".content-status-message").equals("No se ha podido conectar con el servidor."));
@@ -731,7 +1609,7 @@ class DashboardTest {
             }
         };
         var scene = runOnFxThread(() -> {
-            var loader = new FXMLLoader(AnuarioApp.class.getResource("ui/students.fxml"));
+            var loader = new FXMLLoader(AnuarioApp.class.getResource("ui/fxml/students.fxml"), Texts.bundle());
             Parent page = loader.load();
             var view = new Scene(page, 850, 620);
             ResponsiveLayout.configureScene(view);
@@ -783,7 +1661,166 @@ class DashboardTest {
     }
 
     @Test
-    void editsMembersThroughExistingScreensAgainstIsolatedHttp() throws Exception {
+    void confirmsSelectedGalleryDeletionAndDisposesTheDeletedVideo(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        var source = new es.legadoescamado.anuario.characters.MockCharacterRepository(dir.resolve("personajes.json"));
+        var member = source.searchMembers(new CharacterRepository.Query("Harry Potter", null, null, 0, 10, java.util.List.of()))
+                .toCompletableFuture().get(5, TimeUnit.SECONDS).items().getFirst();
+        var media = es.legadoescamado.anuario.characters.MediaRepository.Kind.IMAGE;
+        java.nio.file.Path image = java.nio.file.Path.of("src/test/resources/demo/media/Retrato ilustrado.png");
+        member = source.importMedia(member.id(), media, java.util.List.of(image), null)
+                .toCompletableFuture().get(5, TimeUnit.SECONDS);
+        Path video = dir.resolve("video-prueba.mp4");
+        java.nio.file.Files.copy(Path.of("src/test/resources/demo/media/Prueba de color.mp4"), video);
+        member = source.importMedia(member.id(), es.legadoescamado.anuario.characters.MediaRepository.Kind.VIDEO,
+                List.of(video), 4_000L).toCompletableFuture().get(5, TimeUnit.SECONDS);
+        var selected = member;
+        var before = source.findMedia(selected.id()).toCompletableFuture().get(5, TimeUnit.SECONDS);
+        var saved = new java.util.concurrent.atomic.AtomicReference<CharacterProfile>();
+        var loader = new FXMLLoader(AnuarioApp.class.getResource("ui/fxml/student-media.fxml"), Texts.bundle());
+        Stage stage = runOnFxThread(() -> {
+            var scene = new Scene(new ConfirmationDialog(loader.load()), 1060, 740);
+            ResponsiveLayout.configureScene(scene);
+            var window = new Stage();
+            window.setScene(scene);
+            window.show();
+            var controller = loader.<StudentMediaController>getController();
+            controller.configure(source, saved::set);
+            controller.showMember(selected);
+            controller.setActive(true);
+            return window;
+        });
+        try {
+            Scene scene = stage.getScene();
+            String remove = "Eliminar " + image.getFileName();
+            await(() -> scene.getRoot().lookupAll(".button").stream().anyMatch(node -> remove.equals(node.getAccessibleText())));
+            runOnFxThread(() -> {
+                var button = (Button) scene.getRoot().lookupAll(".button").stream()
+                        .filter(node -> remove.equals(node.getAccessibleText())).findFirst().orElseThrow();
+                button.fire();
+                assertTrue(scene.lookup("#confirmationOverlay").isVisible());
+                saveSnapshot(scene, "multimedia-confirmar-eliminacion.png");
+                fire(scene, "#cancelConfirmation");
+                assertNull(saved.get());
+                button.fire();
+                fire(scene, "#confirmOperation");
+                return null;
+            });
+            await(() -> saved.get() != null);
+            var after = source.findMedia(selected.id()).toCompletableFuture().get(5, TimeUnit.SECONDS);
+            assertEquals(before.stream().filter(item -> !item.name().equals(image.getFileName().toString())).toList(), after);
+            assertEquals(selected.fotografia(), saved.get().fotografia());
+            await(() -> scene.lookup("#deleteVideo") != null);
+            runOnFxThread(() -> {
+                var button = (Button) scene.lookup("#deleteVideo");
+                assertEquals("Eliminar vídeo", button.getTooltip().getText());
+                assertTrue(button.getGraphic() != null);
+                scene.lookup("#videoGallery").lookupAll(".button").stream().map(Button.class::cast)
+                        .filter(control -> control.getText().equals("Reproducir")).findFirst().orElseThrow().fire();
+                return null;
+            });
+            await(() -> scene.lookup("#playVideo") instanceof Button button && !button.isDisabled(),
+                    () -> textOf(scene, "#videoStatus"));
+            var playback = runOnFxThread(() -> ((MediaView) ((javafx.scene.layout.StackPane) scene.lookup("#videoViewport"))
+                    .getChildren().getFirst()).getMediaPlayer());
+            runOnFxThread(() -> { fire(scene, "#playVideo"); return null; });
+            await(() -> playback.getStatus() == MediaPlayer.Status.PLAYING);
+            runOnFxThread(() -> {
+                fire(scene, "#deleteVideo");
+                assertTrue(scene.lookup("#confirmationOverlay").isVisible());
+                saveSnapshot(scene, "video-confirmar-eliminacion.png");
+                fire(scene, "#confirmOperation");
+                return null;
+            });
+            await(() -> playback.getStatus() == MediaPlayer.Status.DISPOSED && scene.lookup("#addVideo") != null
+                    && scene.lookup("#videoGallery") == null && scene.lookup("#preview") == null);
+            assertEquals(after.stream().filter(item -> !item.name().equals(video.getFileName().toString())).toList(),
+                    source.findMedia(selected.id()).toCompletableFuture().get(5, TimeUnit.SECONDS));
+        } finally {
+            runOnFxThread(() -> { loader.<StudentMediaController>getController().setActive(false); stage.close(); return null; });
+        }
+    }
+
+    @Test
+    void removingCustomPortraitRefreshesTheDetailViewerAndList(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        Path store = dir.resolve("personajes.json");
+        var source = new es.legadoescamado.anuario.characters.MockCharacterRepository(store);
+        var query = new CharacterRepository.Query("Inés Tejeda", null, null, 0, 10, List.of());
+        var original = source.searchMembers(query).toCompletableFuture().get(5, TimeUnit.SECONDS).items().getFirst();
+        Path custom = Path.of("src/test/resources/demo/media/Cartel del anuario.png");
+        var updated = source.importMedia(original.id(), es.legadoescamado.anuario.characters.MediaRepository.Kind.PROFILE,
+                List.of(custom), null).toCompletableFuture().get(5, TimeUnit.SECONDS);
+        String oldDemo = System.setProperty("anuario.students.demo", "true");
+        String oldStore = System.setProperty("anuario.students.store", store.toString());
+        String oldSettings = System.setProperty("anuario.api.settings", dir.resolve("api.txt").toString());
+        String oldUrl = System.setProperty("anuario.api.base-url", "http://127.0.0.1:1");
+        var app = new AnuarioApp();
+        Stage window = null;
+        try {
+            window = runOnFxThread(() -> {
+                var stage = new Stage();
+                app.start(stage);
+                var scene = stage.getScene();
+                ((ToggleButton) scene.lookup("#media-nav")).fire();
+                ((TextField) scene.lookup("#search")).setText(query.text());
+                return stage;
+            });
+            var scene = window.getScene();
+            await(() -> resultCount(scene).equals("1–1 de 1 resultado"));
+            runOnFxThread(() -> {
+                var table = (TableView<?>) scene.lookup("#table");
+                assertEquals(updated.fotografia(), ((CharacterProfile) table.getItems().getFirst()).fotografia());
+                table.getSelectionModel().selectFirst();
+                dispatchKey(table, KeyEvent.KEY_PRESSED, KeyCode.ENTER);
+                return null;
+            });
+            await(() -> scene.lookup("#deleteProfilePhoto") != null && scene.lookup("#imageGallery") != null);
+            runOnFxThread(() -> {
+                fire(scene, "#deleteProfilePhoto");
+                assertTrue(scene.lookup("#confirmationOverlay").isVisible());
+                fire(scene, "#confirmOperation");
+                return null;
+            });
+            await(() -> scene.lookup("#deleteProfilePhoto") == null && scene.lookup("#imageGallery") != null
+                    && hasPortrait(scene.lookup(".detail-portrait"), "Retrato%20ilustrado.png"));
+            runOnFxThread(() -> {
+                var portrait = (Button) scene.getRoot().lookupAll(".button").stream()
+                        .filter(node -> "Ampliar fotografía de perfil".equals(node.getAccessibleText()))
+                        .findFirst().orElseThrow();
+                assertTrue(!portrait.isDisabled());
+                portrait.fire();
+                return null;
+            });
+            await(() -> hasPortrait(scene.lookup("#preview"), "Retrato%20ilustrado.png"));
+            runOnFxThread(() -> { fire(scene, "#closeMediaViewer"); fire(scene, "#back"); return null; });
+            await(() -> scene.getRoot().lookupAll(".table-portrait").stream()
+                    .anyMatch(node -> hasPortrait(node, "Retrato%20ilustrado.png")));
+            runOnFxThread(() -> {
+                var table = (TableView<?>) scene.lookup("#table");
+                assertEquals(original.fotografia(), ((CharacterProfile) table.getItems().getFirst()).fotografia());
+                return null;
+            });
+        } finally {
+            var stage = window;
+            runOnFxThread(() -> {
+                app.stop();
+                if (stage != null) stage.close();
+                return null;
+            });
+            restoreProperty("anuario.students.demo", oldDemo);
+            restoreProperty("anuario.students.store", oldStore);
+            restoreProperty("anuario.api.settings", oldSettings);
+            restoreProperty("anuario.api.base-url", oldUrl);
+        }
+    }
+
+    private static boolean hasPortrait(Node root, String fileName) {
+        return root != null && root.lookupAll(".image-view").stream().filter(ImageView.class::isInstance)
+                .map(ImageView.class::cast).map(ImageView::getImage).filter(java.util.Objects::nonNull)
+                .anyMatch(image -> image.getProgress() == 1 && !image.isError() && image.getUrl().endsWith(fileName));
+    }
+
+    @Test
+    void editsMembersAndLocationsThroughExistingScreensAgainstIsolatedHttp() throws Exception {
         var fixture = new CrudFixture();
         fixture.server.start();
         Stage stage = null;
@@ -792,7 +1829,7 @@ class DashboardTest {
                 var previous = System.clearProperty("anuario.students.demo");
                 var base = System.setProperty("anuario.api.base-url", "http://127.0.0.1:" + fixture.server.getAddress().getPort());
                 try {
-                    Parent root = FXMLLoader.load(AnuarioApp.class.getResource("ui/shell.fxml"));
+                    Parent root = FXMLLoader.load(AnuarioApp.class.getResource("ui/fxml/shell.fxml"), Texts.bundle());
                     var scene = new Scene(new ConfirmationDialog(root), 850, 620);
                     ResponsiveLayout.configureScene(scene);
                     var window = new Stage();
@@ -809,6 +1846,9 @@ class DashboardTest {
             await(() -> resultCount(scene).equals("0 resultados"));
             runOnFxThread(() -> {
                 fire(scene, "#create");
+                scene.getRoot().applyCss();
+                scene.getRoot().layout();
+                saveSnapshot(scene, "auditoria-alta.png");
                 fire(scene, "#saveStudent");
                 assertTrue(textOf(scene, "#studentFormError").contains("nombre"));
                 ((TextField) scene.lookup("#studentName")).setText("Miembro aislado");
@@ -835,26 +1875,62 @@ class DashboardTest {
             assertEquals("POST", fixture.writes.getFirst().method());
             assertEquals("Human (werewolf)", fixture.mapper.readTree(fixture.writes.getFirst().body()).path("especie").asText());
             runOnFxThread(() -> {
+                ((TabPane) scene.lookup("#detailTabs")).getSelectionModel().select(2);
+                return null;
+            });
+            await(() -> scene.getRoot().lookupAll(".media-frame").stream()
+                    .anyMatch(node -> node instanceof Button b && b.getGraphic() != null));
+            runOnFxThread(() -> {
+                ((Button) scene.getRoot().lookupAll(".media-frame").stream()
+                        .filter(node -> "Ampliar imagen 1".equals(node.getAccessibleText())).findFirst().orElseThrow()).fire();
+                return null;
+            });
+            await(() -> scene.getRoot().lookupAll(".media-viewer .image-view").stream()
+                    .filter(javafx.scene.image.ImageView.class::isInstance)
+                    .map(javafx.scene.image.ImageView.class::cast).map(javafx.scene.image.ImageView::getImage)
+                    .anyMatch(image -> image != null && !image.isError() && image.getProgress() == 1 && image.getWidth() > 0));
+            runOnFxThread(() -> {
+                fire(scene, "#zoomMedia");
+                saveSnapshot(scene, "auditoria-visor.png");
+                fire(scene, "#closeMediaViewer");
+                return null;
+            });
+            runOnFxThread(() -> {
                 var table = (TableView<?>) scene.lookup("#table");
                 var listed = (CharacterProfile) table.getItems().getFirst();
                 assertEquals("Miembro aislado", listed.nombre());
                 assertEquals("Hombre lobo", table.getColumns().get(2).getCellData(0));
                 assertTrue(detailText(scene, "Hombre lobo"));
-                var tabs = (TabPane) scene.lookup("#detailTabs");
-                for (int i = 0; i < tabs.getTabs().size(); i++) {
-                    tabs.getSelectionModel().select(i);
+                return null;
+            });
+            int tabCount = runOnFxThread(() -> ((TabPane) scene.lookup("#detailTabs")).getTabs().size());
+            for (int i = 0; i < tabCount; i++) {
+                int index = i;
+                runOnFxThread(() -> {
+                    ((TabPane) scene.lookup("#detailTabs")).getSelectionModel().select(index);
+                    return null;
+                });
+                if (index == 2) await(() -> detailText(scene, "image/png · 42 bytes"));
+                runOnFxThread(() -> {
                     scene.getRoot().applyCss();
                     scene.getRoot().layout();
-                    assertEquals(i == 0, scene.lookup("#edit").isVisible());
-                    assertEquals(i == 0, scene.lookup("#edit").isManaged());
-                    assertEquals(i == 0, scene.lookup("#deleteMember").isVisible());
-                    assertEquals(i == 0, scene.lookup("#deleteMember").isManaged());
+                    assertEquals(index == 0, scene.lookup("#edit").isVisible());
+                    assertEquals(index == 0, scene.lookup("#edit").isManaged());
+                    assertEquals(index == 0, scene.lookup("#deleteMember").isVisible());
+                    assertEquals(index == 0, scene.lookup("#deleteMember").isManaged());
                     assertTrue(scene.lookup("#back").isVisible());
-                    if (i == 1) {
+                    if (index == 1) {
                         assertTrue(detailText(scene, "Ciervo de prueba"));
-                        assertEquals(null, scene.lookup("#documentAction"));
+                        assertTrue(detailText(scene, "Revisión 1"));
+                        assertTrue(scene.lookup("#documentAction").isDisabled());
+                        assertFalse(scene.lookup("#documentAction").isVisible());
                     }
-                }
+                    if (index == 2) assertTrue(detailText(scene, "image/png · 42 bytes"));
+                    return null;
+                });
+            }
+            runOnFxThread(() -> {
+                var tabs = (TabPane) scene.lookup("#detailTabs");
                 tabs.getSelectionModel().selectFirst();
                 fire(scene, "#edit");
                 scene.getRoot().applyCss();
@@ -894,17 +1970,47 @@ class DashboardTest {
             assertEquals("\"2\"", fixture.writes.get(2).version());
             assertEquals("{\"casa\":\"Gryffindor\"}", fixture.writes.get(2).body());
             runOnFxThread(() -> {
+                ((TabPane) scene.lookup("#detailTabs")).getSelectionModel().select(3);
+                fire(scene, "#addLocation");
+                ((TextField) scene.lookup("#locationName")).setText("Prueba");
+                ((TextField) scene.lookup("#locationLat")).setText("10");
+                ((TextField) scene.lookup("#locationLon")).setText("10");
+                fire(scene, "#saveLocation");
+                fire(scene, "#cancelConfirmation");
+                assertEquals(3, fixture.writes.size());
+                fire(scene, "#saveLocation");
+                fire(scene, "#confirmOperation");
+                return null;
+            });
+            await(() -> scene.lookup("#locationMap") != null);
+            assertEquals("\"3\"", fixture.writes.get(3).version());
+            runOnFxThread(() -> {
+                fire(scene, "#editLocation");
+                ((TextField) scene.lookup("#locationLat")).setText("-43,262985");
+                fire(scene, "#saveLocation");
+                fire(scene, "#confirmOperation");
+                return null;
+            });
+            await(() -> scene.lookup("#locationMap") != null && detailText(scene, "-43.262985"));
+            runOnFxThread(() -> {
+                fire(scene, "#deleteLocation");
+                fire(scene, "#confirmOperation");
+                return null;
+            });
+            await(() -> scene.lookup("#addLocation") != null && scene.lookup("#locationMap") == null);
+            assertEquals("null", fixture.writes.get(5).body());
+            runOnFxThread(() -> {
                 ((TabPane) scene.lookup("#detailTabs")).getSelectionModel().selectFirst();
                 fire(scene, "#deleteMember");
                 fire(scene, "#cancelConfirmation");
-                assertEquals(3, fixture.writes.size());
+                assertEquals(6, fixture.writes.size());
                 fire(scene, "#deleteMember");
                 fire(scene, "#confirmOperation");
                 fire(scene, "#deleteMember");
                 return null;
             });
             await(() -> scene.lookup("#table").isVisible() && resultCount(scene).equals("0 resultados"));
-            assertEquals(4, fixture.writes.size());
+            assertEquals(7, fixture.writes.size());
             assertEquals("DELETE", fixture.writes.getLast().method());
             assertEquals(null, fixture.writes.getLast().version());
         } finally {
@@ -945,6 +2051,18 @@ class DashboardTest {
         CrudFixture() throws java.io.IOException {
             server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/api/v1/personajes", this::handle);
+            server.createContext("/api/v1/multimedia/12345678-0000-4000-8000-000000000002/contenido", exchange -> {
+                try (exchange; var stream = getClass().getResourceAsStream("/demo/media/Retrato ilustrado.png")) {
+                    if (!"GET".equals(exchange.getRequestMethod())) {
+                        exchange.sendResponseHeaders(405, -1);
+                        return;
+                    }
+                    var bytes = stream.readAllBytes();
+                    exchange.getResponseHeaders().set("Content-Type", "image/png");
+                    exchange.sendResponseHeaders(200, bytes.length);
+                    exchange.getResponseBody().write(bytes);
+                }
+            });
         }
 
         private void handle(com.sun.net.httpserver.HttpExchange exchange) throws java.io.IOException {
@@ -958,7 +2076,7 @@ class DashboardTest {
                         var items = output.putArray("items");
                         if (member != null) items.add(member);
                         int count = items.size();
-                        output.put("page", 1).put("size", 10).put("total", count).put("total_pages", count);
+                        output.put("page", 1).put("size", 100).put("total", count).put("total_pages", count);
                     } else if (member == null) status = 404;
                     else output = member;
                 } else {
@@ -972,6 +2090,11 @@ class DashboardTest {
                                 member.put("id", ID).put("version", ++version);
                                 member.putObject("magia").put("patronus", "Ciervo de prueba").put("historia", "").put("revision", 1)
                                         .putArray("varitas").add("Varita de prueba");
+                                var multimedia = member.putObject("multimedia");
+                                multimedia.putArray("imagenes").addObject()
+                                        .put("id", "12345678-0000-4000-8000-000000000002").put("tipo", "galeria")
+                                        .put("mime", "image/png").put("bytes", 42).put("fecha", "2026-01-01T00:00:00Z");
+                                multimedia.putArray("videos");
                             } else output.put("status", status).put("error", "ERROR_VALIDACION")
                                     .put("message", "Petición inválida. especie: Valor rechazado");
                         }
@@ -984,9 +2107,11 @@ class DashboardTest {
                                 member.put("version", ++version);
                             }
                         }
+                        case "PUT" -> member.set("ubicacion_muggle", mapper.readTree(body));
                         case "DELETE" -> { member = null; status = 204; }
                         default -> throw new IllegalStateException(method);
                     }
+                    if (method.equals("PUT")) member.put("version", ++version);
                     if (member != null && status < 300) output = member;
                 }
                 exchange.getResponseHeaders().set("ETag", "\"" + version + "\"");
@@ -1058,10 +2183,12 @@ class DashboardTest {
                 return null;
             });
             await(() -> !window.isFullScreen());
-            runOnFxThread(() -> {
+            var feedback = runOnFxThread(() -> {
                 sendKey(scene.lookup("#settings-nav"), KeyCode.ENTER);
-                ((TextField) scene.lookup("#apiUrl")).setText("https://example.invalid/another-server");
-                return null;
+                var settings = ((ScrollPane) scene.lookup("#viewport")).getContent();
+                ((TextField) settings.lookup("#apiUrl")).setText("https://example.invalid/another-server");
+                return new javafx.util.Pair<>((Label) settings.lookup("#apiSettingsResult"),
+                        (Button) settings.lookup("#testApiConnection"));
             });
             long remaining = TimeUnit.SECONDS.toNanos(2) - (System.nanoTime() - requestStarted);
             if (remaining > 0) TimeUnit.NANOSECONDS.sleep(remaining);
@@ -1070,8 +2197,8 @@ class DashboardTest {
             assertTrue(replied.await(2, TimeUnit.SECONDS));
             Thread.sleep(350);
             runOnFxThread(() -> {
-                assertTrue(!((Label) scene.lookup("#apiSettingsResult")).getText().contains("HTTP 502"));
-                assertTrue(!scene.lookup("#testApiConnection").isDisabled());
+                assertFalse(feedback.getKey().getText().contains("HTTP 502"));
+                assertFalse(feedback.getValue().isDisabled());
                 return null;
             });
         } finally {
@@ -1197,6 +2324,10 @@ class DashboardTest {
             pendingRequest.set(null);
             await(() -> ((Label) scene.lookup("#connectionStatus")).getText().equals("API disponible"));
 
+            responseBody.set("{}");
+            runOnFxThread(() -> { ((Button) scene.lookup("#refreshConnection")).fire(); return null; });
+            await(() -> textOf(scene, "#connectionStatus").equals("Error de API"));
+            assertEquals("Respuesta de salud inválida", runOnFxThread(() -> textOf(scene, "#connectionDetail")));
             server.stop(0);
             runOnFxThread(() -> { ((Button) scene.lookup("#refreshConnection")).fire(); return null; });
             await(() -> ((Label) scene.lookup("#connectionStatus")).getText().equals("API desconectada"));
@@ -1315,11 +2446,9 @@ class DashboardTest {
                 }
                 homeLink.fire();
                 assertSame(home, viewport.getContent());
-                window.setWidth(window.getMinWidth());
-                window.setHeight(window.getMinHeight());
                 return null;
             });
-            await(() -> window.getScene().getWidth() < 650);
+            resizeContent(window, 640, 480);
             runOnFxThread(() -> {
                 Scene compact = window.getScene();
                 var viewport = (ScrollPane) compact.lookup("#viewport");
@@ -1380,16 +2509,16 @@ class DashboardTest {
                 return null;
             });
             await(() -> Math.abs(window.getScene().getWidth() - restoredWidth) < 1);
-            for (int width : new int[]{760, 746, 734, 732, 730, 716, 700, 732, 760}) {
+            for (int width : new int[]{760, 725, 712, 708, 700, 675, 660, 708, 760}) {
                 resizeContent(window, width, 550);
                 runOnFxThread(() -> {
-                    assertDashboardAt(window.getScene(), width < 731 ? 1 : 2);
+                    assertDashboardAt(window.getScene(), width < 710 ? 1 : 2);
                     return null;
                 });
             }
             runOnFxThread(() -> {
                 for (int[] resolution : new int[][]{{2560, 1440}, {3840, 2160}}) {
-                    Parent root = FXMLLoader.load(AnuarioApp.class.getResource("ui/shell.fxml"));
+                    Parent root = FXMLLoader.load(AnuarioApp.class.getResource("ui/fxml/shell.fxml"), Texts.bundle());
                     var scene = new Scene(root, resolution[0], resolution[1]);
                     ResponsiveLayout.configureScene(scene);
                     scene.getRoot().applyCss();
@@ -1417,6 +2546,489 @@ class DashboardTest {
             runOnFxThread(() -> {
                 window.close();
                 app.stop();
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void adaptsCommunityEditorAndReportsToTheWindow(@org.junit.jupiter.api.io.TempDir Path temporary) throws Exception {
+        var store = temporary.resolve("demo.json");
+        java.nio.file.Files.writeString(store, """
+                [{"id":"a1300000-0000-4000-8000-000000000101",
+                  "nombre":"Albus Percival Wulfric Brian Dumbledore","casa":"GRYFFINDOR",
+                  "rol":"Director","especie":"Humano","nacimiento":"Agosto de 1881",
+                  "nacionalidad":"Británica"},
+                 {"id":"a1300000-0000-4000-8000-000000000111","nombre":"Remus Lupin",
+                  "casa":"GRYFFINDOR","rol":"Profesor","especie":"Human (werewolf)"}]
+                """);
+        String oldDemo = System.setProperty("anuario.students.demo", "true");
+        String oldStore = System.setProperty("anuario.students.store", store.toString());
+        var app = new AnuarioApp();
+        Stage window = null;
+        try {
+            window = runOnFxThread(() -> {
+                var stage = new Stage();
+                app.start(stage);
+                ((ToggleButton) stage.getScene().lookup("#students-nav")).fire();
+                return stage;
+            });
+            var stage = window;
+            var scene = window.getScene();
+            var monitor = runOnFxThread(Screen::getPrimary);
+            var available = monitor.getVisualBounds();
+            System.out.printf(java.util.Locale.ROOT, "Área útil %.0f × %.0f, escala JavaFX %.2f × %.2f%n",
+                    available.getWidth(), available.getHeight(), monitor.getOutputScaleX(), monitor.getOutputScaleY());
+            assertEquals(Math.min(1000, available.getWidth()), runOnFxThread(stage::getMinWidth), 1);
+            assertEquals(Math.min(720, available.getHeight()), runOnFxThread(stage::getMinHeight), 1);
+            await(() -> resultCount(scene).equals("1–10 de 51 resultados"));
+            java.nio.file.Files.createDirectories(Path.of("target/ui-responsive"));
+            var sizes = new int[][]{{(int) stage.getMinWidth(), (int) stage.getMinHeight()},
+                    {1024, 768}, {1280, 800}, {1366, 768}, {1600, 900}, {1920, 1080}};
+            for (var size : sizes) {
+                if (size[0] > available.getWidth() || size[1] > available.getHeight()) continue;
+                runOnFxThread(() -> { stage.setWidth(size[0]); stage.setHeight(size[1]); return null; });
+                await(() -> Math.abs(scene.getWidth() - size[0]) < 2 && Math.abs(scene.getHeight() - size[1]) < 2);
+                var suffix = size[0] + "x" + size[1] + ".png";
+                runOnFxThread(() -> {
+                    var table = (TableView<?>) scene.lookup("#table");
+                    assertStudentLayout(scene, table);
+                    assertTrue(table.getColumns().getFirst().getWidth() > table.getColumns().get(1).getWidth());
+                    assertTrue(table.lookupAll(".house-label").stream().filter(Label.class::isInstance)
+                            .map(Label.class::cast).anyMatch(badge -> badge.getText().equals("Gryffindor")
+                                    && badge.getWidth() + 1 >= badge.prefWidth(-1)));
+                    assertTrue(table.lookupAll(".students-name").stream().filter(Label.class::isInstance)
+                            .map(Label.class::cast).anyMatch(label -> label.getText().contains("Dumbledore")));
+                    saveSnapshot(scene, "ui-responsive/comunidad-" + suffix);
+                    studentRow(table, 0).lookupAll(".button").stream().map(Button.class::cast)
+                            .filter(button -> "Editar miembro".equals(button.getAccessibleText())).findFirst().orElseThrow().fire();
+                    return null;
+                });
+                await(() -> scene.lookup("#memberFieldGrid") instanceof GridPane grid
+                        && grid.getColumnConstraints().size() == 2);
+                runOnFxThread(() -> {
+                    scene.getRoot().applyCss();
+                    scene.getRoot().layout();
+                    var grid = (GridPane) scene.lookup("#memberFieldGrid");
+                    assertEquals(2, grid.getColumnConstraints().size());
+                    assertTrue(scene.lookup("#studentGender") instanceof ComboBox<?>);
+                    var description = (javafx.scene.control.TextArea) scene.lookup("#studentDescription");
+                    assertTrue(description.isWrapText());
+                    assertEquals(Color.web("#F7EFE4"), description.getBackground().getFills().getFirst().getFill());
+                var editorSurface = (Region) description.lookup(".content");
+                assertEquals(Color.web("#F7EFE4"), editorSurface.getBackground().getFills().getFirst().getFill());
+                    var save = scene.lookup("#saveStudent");
+                    var cancel = scene.lookup("#cancelStudent");
+                    assertTrue(save.localToScene(save.getBoundsInLocal()).getMaxY() <= scene.getHeight());
+                    assertTrue(save.localToScene(save.getBoundsInLocal()).getMinX()
+                            - cancel.localToScene(cancel.getBoundsInLocal()).getMaxX() < 30);
+                    saveSnapshot(scene, "ui-responsive/editar-" + suffix);
+                    fire(scene, "#cancelStudent");
+                    ((ToggleButton) scene.lookup("#reports-nav")).fire();
+                    scene.getRoot().applyCss();
+                    scene.getRoot().layout();
+                    assertTrue(scene.lookup("#emptyPreview").isVisible());
+                    assertReportsColumns(scene);
+                    saveSnapshot(scene, "ui-responsive/informes-" + suffix);
+                    ((ToggleButton) scene.lookup("#students-nav")).fire();
+                    return null;
+                });
+            }
+            resizeContent(stage, 1000, 682);
+            runOnFxThread(() -> { ((TextField) scene.lookup("#search")).setText("Remus Lupin"); return null; });
+            await(() -> resultCount(scene).equals("1–1 de 1 resultado"));
+            runOnFxThread(() -> {
+                var table = (TableView<?>) scene.lookup("#table");
+                assertTrue(table.lookupAll(".species-value").stream().filter(Label.class::isInstance)
+                        .map(Label.class::cast).anyMatch(label -> label.getText().equals("Hombre lobo")
+                                && label.getWidth() + 1 >= label.prefWidth(-1)));
+                ((TextField) scene.lookup("#search")).setText("Minerva McGonagall");
+                return null;
+            });
+            await(() -> ((TableView<?>) scene.lookup("#table")).getItems().stream()
+                    .anyMatch(item -> item instanceof CharacterProfile profile && profile.nombre().equals("Minerva McGonagall")));
+            runOnFxThread(() -> {
+                var table = (TableView<?>) scene.lookup("#table");
+                assertTrue(table.lookupAll(".role-value").stream().filter(Label.class::isInstance)
+                        .map(Label.class::cast).anyMatch(label -> label.getText().equals("Subdirector")
+                                && !label.isWrapText() && label.getWidth() + 1 >= label.prefWidth(-1)));
+                ((TextField) scene.lookup("#search")).clear();
+                return null;
+            });
+            await(() -> resultCount(scene).equals("1–10 de 51 resultados"));
+            resizeContent(stage, 760, 500);
+            runOnFxThread(() -> {
+                var table = (TableView<?>) scene.lookup("#table");
+                studentRow(table, 0).lookupAll(".button").stream().map(Button.class::cast)
+                        .filter(button -> "Editar miembro".equals(button.getAccessibleText())).findFirst().orElseThrow().fire();
+                scene.getRoot().applyCss();
+                scene.getRoot().layout();
+                assertEquals(1, ((GridPane) scene.lookup("#memberFieldGrid")).getColumnConstraints().size());
+                saveSnapshot(scene, "ui-responsive/editar-compacto.png");
+                fire(scene, "#cancelStudent");
+                fire(scene, "#maximize");
+                return null;
+            });
+            await(() -> "Restaurar".equals(scene.lookup("#maximize").getAccessibleText()));
+            runOnFxThread(() -> {
+                captureResponsiveSections(scene, "maximizado");
+                javafx.event.Event.fireEvent(scene.getRoot(), new javafx.scene.input.KeyEvent(
+                        javafx.scene.input.KeyEvent.KEY_RELEASED, "", "", KeyCode.F11, false, false, false, false));
+                return null;
+            });
+            await(() -> stage.isFullScreen() && !scene.lookup("#bar").isVisible());
+            runOnFxThread(() -> {
+                captureResponsiveSections(scene, "pantalla-completa");
+                sendKey(scene.getRoot(), KeyCode.ESCAPE);
+                return null;
+            });
+            await(() -> !stage.isFullScreen());
+        } finally {
+            var stage = window;
+            runOnFxThread(() -> {
+                if (stage != null) stage.close();
+                app.stop();
+                return null;
+            });
+            restoreProperty("anuario.students.demo", oldDemo);
+            restoreProperty("anuario.students.store", oldStore);
+        }
+    }
+
+    private void captureResponsiveSections(Scene scene, String state) throws Exception {
+        var table = (TableView<?>) scene.lookup("#table");
+        assertStudentLayout(scene, table);
+        saveSnapshot(scene, "ui-responsive/comunidad-" + state + ".png");
+        studentRow(table, 0).lookupAll(".button").stream().map(Button.class::cast)
+                .filter(button -> "Editar miembro".equals(button.getAccessibleText())).findFirst().orElseThrow().fire();
+        scene.getRoot().applyCss();
+        scene.getRoot().layout();
+        assertTrue(scene.lookup("#saveStudent").isVisible());
+        saveSnapshot(scene, "ui-responsive/editar-" + state + ".png");
+        fire(scene, "#cancelStudent");
+        ((ToggleButton) scene.lookup("#reports-nav")).fire();
+        scene.getRoot().applyCss();
+        scene.getRoot().layout();
+        assertTrue(scene.lookup("#emptyPreview").isVisible());
+        assertReportsColumns(scene);
+        saveSnapshot(scene, "ui-responsive/informes-" + state + ".png");
+        ((ToggleButton) scene.lookup("#students-nav")).fire();
+    }
+
+    private void assertReportsColumns(Scene scene) {
+        var reports = (Parent) scene.lookup("#reports");
+        var configuration = (ScrollPane) reports.lookup("#configuration");
+        var options = (Region) reports.lookup("#options");
+        var previewPanel = reports.lookup(".reports-preview-panel");
+        var left = configuration.localToScene(configuration.getBoundsInLocal());
+        var right = previewPanel.localToScene(previewPanel.getBoundsInLocal());
+        assertEquals(left.getMinY(), right.getMinY(), 2);
+        assertTrue(left.getMaxX() < right.getMinX());
+        assertTrue(right.getWidth() > 1.5 * left.getWidth());
+        assertTrue(left.getWidth() <= 440 * ResponsiveLayout.scale(reports).get() + 1);
+        assertTrue(options.getHeight() <= configuration.getViewportBounds().getHeight() + 1);
+        assertTrue(configuration.lookupAll(".scroll-bar").stream().filter(ScrollBar.class::isInstance)
+                .map(ScrollBar.class::cast).noneMatch(bar -> bar.isVisible() && bar.getOrientation() == Orientation.HORIZONTAL));
+        assertTrue(!reports.lookup("#returnFromReports").isVisible());
+    }
+
+    @Test
+    void opensReportsInTheShellWithTheCurrentFiltersAndSelectedDetail(
+            @org.junit.jupiter.api.io.TempDir Path temporary) throws Exception {
+        String oldDemo = System.setProperty("anuario.students.demo", "true");
+        String oldStore = System.setProperty("anuario.students.store", temporary.resolve("demo.json").toString());
+        var app = new AnuarioApp();
+        Stage window = null;
+        try {
+            window = runOnFxThread(() -> {
+                var stage = new Stage();
+                app.start(stage);
+                ((ToggleButton) stage.getScene().lookup("#students-nav")).fire();
+                return stage;
+            });
+            resizeContent(window, 1060, 740);
+            Scene scene = window.getScene();
+            await(() -> resultCount(scene).equals("1–10 de 50 resultados"));
+            runOnFxThread(() -> {
+                ((ToggleButton) scene.lookup("#reports-nav")).fire();
+                scene.getRoot().applyCss();
+                scene.getRoot().layout();
+                assertTrue(scene.lookup("#reports").isVisible());
+                assertTrue(scene.lookup("#reports #demoLabel").isVisible());
+                assertTrue(scene.lookup("#reports #individual").isDisabled());
+                fire(scene, "#reports #listing");
+                fire(scene, "#reports #cancel");
+                return null;
+            });
+            await(() -> textOf(scene, "#reports #status").contains("cancelada"));
+            runOnFxThread(() -> { fire(scene, "#reports #listing"); return null; });
+            await(() -> scene.lookup("#reports #preview").isVisible());
+            assertTrue(runOnFxThread(() -> textOf(scene, "#reports #pageNumber").contains("Página 1 de")));
+            runOnFxThread(() -> { fire(scene, "#reports #next"); return null; });
+            await(() -> textOf(scene, "#reports #pageNumber").contains("Página 2 de"));
+            runOnFxThread(() -> {
+                fire(scene, "#reports #larger");
+                assertTrue(textOf(scene, "#reports #pageNumber").contains("125 %"));
+                return null;
+            });
+            await(() -> hasStyledReportScrollbar(scene.lookup("#reports #preview")));
+            runOnFxThread(() -> {
+                fire(scene, "#reports #fit");
+                assertTrue(textOf(scene, "#reports #pageNumber").contains("Ajustado"));
+                fire(scene, "#reports #closePreview");
+                assertTrue(!scene.lookup("#reports #preview").isVisible());
+                assertTrue(!scene.lookup("#returnFromReports").isVisible());
+                ((ToggleButton) scene.lookup("#students-nav")).fire();
+                ((TextField) scene.lookup("#search")).setText("Harry Potter");
+                return null;
+            });
+            await(() -> resultCount(scene).equals("1–1 de 1 resultado"));
+            runOnFxThread(() -> {
+                @SuppressWarnings("unchecked")
+                var table = (TableView<CharacterProfile>) scene.lookup("#table");
+                studentRow(table, 0).lookupAll(".button").stream().map(Button.class::cast)
+                        .filter(button -> "Consultar ficha".equals(button.getAccessibleText())).findFirst().orElseThrow().fire();
+                return null;
+            });
+            await(() -> scene.lookup("#detailTabs").isVisible());
+            runOnFxThread(() -> { fire(scene, "#report"); return null; });
+            await(() -> scene.lookup("#reports #preview").isVisible());
+            resizeContent(window, 680, 500);
+            runOnFxThread(() -> {
+                scene.getRoot().applyCss();
+                scene.getRoot().layout();
+                var workspace = (javafx.scene.layout.BorderPane) scene.lookup("#reports #workspace");
+                var configuration = (ScrollPane) scene.lookup("#reports #configuration");
+                var preview = (ScrollPane) scene.lookup("#reports #preview");
+                assertEquals(configuration, workspace.getTop(), "Ancho de Informes " + workspace.getWidth());
+                assertTrue(hasStyledReportScrollbar(configuration), "Configuración " + configuration.getHeight()
+                        + " con un contenido de " + ((Region) configuration.getContent()).getHeight());
+                assertTrue(preview.getHeight() > 100, "Alto de la vista previa " + preview.getHeight());
+                return null;
+            });
+            resizeContent(window, 1380, 775);
+            runOnFxThread(() -> {
+                assertTrue(textOf(scene, "#reports #filters").contains("Harry Potter"));
+                assertTrue(textOf(scene, "#reports #selected").contains("Harry Potter"));
+                assertTrue(!scene.lookup("#reports #export").isDisabled());
+                var paper = scene.lookup("#reports #preview");
+                var options = scene.lookup("#reports #options");
+                assertTrue(paper.localToScene(paper.getBoundsInLocal()).getMinX()
+                        > options.localToScene(options.getBoundsInLocal()).getMinX());
+                if (System.getProperty("anuario.reports.examples") != null) {
+                    var examples = java.nio.file.Files.createDirectories(Path.of(System.getProperty("anuario.reports.examples")));
+                    saveImage(scene.snapshot(null), examples.resolve("vista-previa-javafx.png"));
+                }
+                fire(scene, "#returnFromReports");
+                assertTrue(scene.lookup("#detailTabs").isVisible());
+                return null;
+            });
+            assertTrue(java.nio.file.Files.notExists(temporary.resolve("demo.json")));
+        } finally {
+            var stage = window;
+            runOnFxThread(() -> {
+                if (stage != null) stage.close();
+                app.stop();
+                return null;
+            });
+            restoreProperty("anuario.students.demo", oldDemo);
+            restoreProperty("anuario.students.store", oldStore);
+        }
+    }
+
+    @Test
+    void selectsReportAndSearchesForAMemberWithoutOpeningCommunity(@org.junit.jupiter.api.io.TempDir Path temporary) throws Exception {
+        java.nio.file.Files.createDirectories(Path.of("target/ui-responsive"));
+        var loader = new FXMLLoader(ReportsController.class.getResource("fxml/reports.fxml"), Texts.bundle());
+        Stage window = runOnFxThread(() -> {
+            var view = loader.<Parent>load();
+            var stage = new Stage();
+            var scene = new Scene(new ConfirmationDialog(view), 900, 680);
+            ResponsiveLayout.configureScene(scene);
+            stage.setScene(scene);
+            stage.show();
+            var repository = new es.legadoescamado.anuario.characters.MockCharacterRepository(temporary.resolve("demo.json"));
+            loader.<ReportsController>getController().open(repository,
+                    new CharacterRepository.Query("", null, 0, 10, List.of()), null, true, null);
+            ((ToggleButton) scene.lookup("#individualType")).fire();
+            ((ToggleButton) scene.lookup("#individualType")).fire();
+            assertTrue(scene.lookup("#individualOptions").isVisible());
+            assertTrue(scene.lookup("#individual").isDisabled());
+            fire(scene, "#searchPerson");
+            return stage;
+        });
+        try {
+            var scene = window.getScene();
+            await(() -> textOf(scene, "#personCount").contains("1–30"));
+            runOnFxThread(() -> {
+                var picker = (ComboBox<?>) scene.lookup("#personResults");
+                picker.show();
+                return null;
+            });
+            await(() -> {
+                var picker = (ComboBox<?>) scene.lookup("#personResults");
+                var skin = (javafx.scene.control.skin.ComboBoxListViewSkin<?>) picker.getSkin();
+                var popup = (Region) skin.getPopupContent();
+                return hasStyledReportScrollbar(popup);
+            });
+            double originalWidth = runOnFxThread(window::getWidth);
+            runOnFxThread(() -> {
+                window.setWidth(originalWidth + 120);
+                return null;
+            });
+            await(() -> window.getWidth() > originalWidth + 100);
+            runOnFxThread(() -> {
+                var picker = (ComboBox<?>) scene.lookup("#personResults");
+                var skin = (ComboBoxListViewSkin<?>) picker.getSkin();
+                var popup = (Region) skin.getPopupContent();
+                assertTrue(picker.isShowing());
+                assertFalse(popup.prefWidthProperty().isBound());
+                assertEquals(picker.getWidth(), popup.getWidth(), 2);
+                saveSnapshot(skin.getPopupContent().getScene(), "ui-responsive/informes-desplegable.png");
+                picker.hide();
+                fire(scene, "#personNext");
+                return null;
+            });
+            await(() -> textOf(scene, "#personCount").contains("31–50"));
+            runOnFxThread(() -> {
+                fire(scene, "#personPrevious");
+                return null;
+            });
+            await(() -> textOf(scene, "#personCount").contains("1–30"));
+            runOnFxThread(() -> {
+                ((TextField) scene.lookup("#personName")).setText("Harry Potter");
+                fire(scene, "#searchPerson");
+                return null;
+            });
+            await(() -> !scene.lookup("#individual").isDisabled());
+            runOnFxThread(() -> {
+                assertTrue(textOf(scene, "#selected").contains("Harry Potter"));
+                fire(scene, "#individual");
+                return null;
+            });
+            await(() -> scene.lookup("#preview").isVisible());
+            runOnFxThread(() -> {
+                var paper = (javafx.scene.image.ImageView) scene.lookup("#pageImage");
+                assertEquals("A4 vertical", textOf(scene, "#format"));
+                assertTrue(paper.getBoundsInLocal().getHeight() > paper.getBoundsInLocal().getWidth());
+                assertReportPageFits(scene);
+                saveSnapshot(scene, "ui-responsive/informes-ficha-pdf.png");
+                loader.<ReportsController>getController().exportTo(temporary.resolve("ficha"));
+                return null;
+            });
+            await(() -> textOf(scene, "#status").contains("PDF exportado"));
+            try (var pdf = org.apache.pdfbox.Loader.loadPDF(temporary.resolve("ficha.pdf").toFile())) {
+                assertTrue(new org.apache.pdfbox.text.PDFTextStripper().getText(pdf).contains("Harry Potter"));
+            }
+            runOnFxThread(() -> {
+                fire(scene, "#closePreview");
+                ((ToggleButton) scene.lookup("#listingType")).fire();
+                assertTrue(scene.lookup("#listingOptions").isVisible());
+                var species = (ComboBox<?>) scene.lookup("#speciesFilter");
+                species.show();
+                return null;
+            });
+            await(() -> {
+                var species = (ComboBox<?>) scene.lookup("#speciesFilter");
+                var skin = (javafx.scene.control.skin.ComboBoxListViewSkin<?>) species.getSkin();
+                return hasStyledReportScrollbar(skin.getPopupContent());
+            });
+            runOnFxThread(() -> {
+                var species = (ComboBox<?>) scene.lookup("#speciesFilter");
+                species.hide();
+                ((TextField) scene.lookup("#listingName")).setText("Hermione");
+                assertTrue(textOf(scene, "#filters").contains("Hermione"));
+                species.getSelectionModel().select(1);
+                assertTrue(textOf(scene, "#filters").contains("Especie:"));
+                fire(scene, "#resetFilters");
+                assertEquals("", ((TextField) scene.lookup("#listingName")).getText());
+                ((TextField) scene.lookup("#listingName")).setText("Hermione");
+                fire(scene, "#listing");
+                return null;
+            });
+            await(() -> scene.lookup("#preview").isVisible());
+            runOnFxThread(() -> {
+                var paper = (javafx.scene.image.ImageView) scene.lookup("#pageImage");
+                assertEquals("A4 horizontal", textOf(scene, "#format"));
+                assertTrue(paper.getBoundsInLocal().getWidth() > paper.getBoundsInLocal().getHeight());
+                assertReportPageFits(scene);
+                saveSnapshot(scene, "ui-responsive/informes-listado-pdf.png");
+                ((TextField) scene.lookup("#listingName")).setText("Otro nombre");
+                assertTrue(!scene.lookup("#export").isVisible() && scene.lookup("#emptyPreview").isVisible());
+                return null;
+            });
+        } finally {
+            runOnFxThread(() -> {
+                loader.<ReportsController>getController().deactivate();
+                window.close();
+                return null;
+            });
+        }
+    }
+
+    private void assertReportPageFits(Scene scene) {
+        scene.getRoot().applyCss();
+        scene.getRoot().layout();
+        var viewport = scene.lookup("#preview .viewport");
+        var paper = scene.lookup("#pageImage");
+        var area = viewport.localToScene(viewport.getBoundsInLocal());
+        var page = paper.localToScene(paper.getLayoutBounds());
+        assertEquals(area.getCenterX(), page.getCenterX(), 2);
+        assertEquals(area.getCenterY(), page.getCenterY(), 2);
+        assertTrue(area.contains(page));
+        assertTrue(scene.lookup("#preview").lookupAll(".scroll-bar").stream()
+                .noneMatch(bar -> bar instanceof ScrollBar && bar.isVisible()));
+    }
+
+    private boolean hasStyledReportScrollbar(javafx.scene.Node container) {
+        return container.lookupAll(".scroll-bar").stream()
+                .filter(ScrollBar.class::isInstance).map(ScrollBar.class::cast)
+                .anyMatch(bar -> bar.isVisible() && bar.getBackground() != null
+                        && Color.web("#F7EFE4").equals(bar.getBackground().getFills().getFirst().getFill()));
+    }
+
+    @Test
+    void asksBeforeOverwritingThePdfFromThePreview(@org.junit.jupiter.api.io.TempDir Path temporary) throws Exception {
+        var file = temporary.resolve("informe.pdf");
+        java.nio.file.Files.writeString(file, "Original");
+        var loader = new FXMLLoader(ReportsController.class.getResource("fxml/reports.fxml"), Texts.bundle());
+        Stage window = runOnFxThread(() -> {
+            var view = loader.<Parent>load();
+            var stage = new Stage();
+            var scene = new Scene(new ConfirmationDialog(view), 710, 485);
+            ResponsiveLayout.configureScene(scene);
+            stage.setScene(scene);
+            stage.show();
+            var repository = new es.legadoescamado.anuario.characters.MockCharacterRepository(temporary.resolve("demo.json"));
+            var filters = new CharacterRepository.Query("Harry Potter", null, null, 0, 10, List.of());
+            loader.<ReportsController>getController().open(repository, filters, null, true, () -> {});
+            fire(stage.getScene(), "#listing");
+            return stage;
+        });
+        try {
+            var scene = window.getScene();
+            ReportsController controller = loader.getController();
+            await(() -> scene.lookup("#preview").isVisible());
+            runOnFxThread(() -> {
+                controller.exportTo(temporary.resolve("informe"));
+                assertTrue(scene.lookup("#confirmationOverlay").isVisible());
+                fire(scene, "#cancelConfirmation");
+                return null;
+            });
+            assertEquals("Original", java.nio.file.Files.readString(file));
+            runOnFxThread(() -> {
+                controller.exportTo(file);
+                fire(scene, "#confirmOperation");
+                return null;
+            });
+            await(() -> textOf(scene, "#status").contains("PDF exportado"));
+            try (var pdf = org.apache.pdfbox.Loader.loadPDF(file.toFile())) {
+                assertTrue(new org.apache.pdfbox.text.PDFTextStripper().getText(pdf).contains("Harry Potter"));
+            }
+        } finally {
+            runOnFxThread(() -> {
+                loader.<ReportsController>getController().deactivate();
+                window.close();
                 return null;
             });
         }
@@ -1526,6 +3138,11 @@ class DashboardTest {
             ((TextField) scene.lookup("#search")).setText("NINO QUE VIVIO");
             return null;
         });
+        await(() -> resultCount(scene).equals("0 resultados"));
+        runOnFxThread(() -> {
+            ((TextField) scene.lookup("#search")).setText("POTTER");
+            return null;
+        });
         await(() -> resultCount(scene).equals("1–1 de 1 resultado")
                 && table.getItems().getFirst().nombre().equals("Harry Potter"));
         selectHouse(scene, "Slytherin");
@@ -1551,17 +3168,18 @@ class DashboardTest {
             assertTrue(table.getItems().stream().anyMatch(character -> character.especie() == null));
             scene.getRoot().applyCss();
             scene.getRoot().layout();
-            assertTrue(table.lookupAll(".species-value").stream().filter(Text.class::isInstance)
-                    .map(Text.class::cast).anyMatch(cell -> "No especificada".equals(cell.getText())));
+            assertTrue(table.lookupAll(".table-cell").stream()
+                    .anyMatch(cell -> "No especificada".equals(cell.getAccessibleText())));
             ((Button) scene.lookup("#clear")).fire();
             ((ComboBox<Integer>) scene.lookup("#pageSize")).setValue(5);
             return null;
         });
         await(() -> resultCount(scene).equals("1–5 de 50 resultados"));
-        for (int[] size : new int[][]{{800, 600}, {1024, 768}, {1280, 720}, {1366, 768}, {1920, 1080}}) {
+        for (int[] size : new int[][]{{800, 600}, {1000, 682}, {1024, 768}, {1280, 720}, {1366, 768}, {1920, 1080}}) {
             resizeContent(window, size[0], size[1]);
             runOnFxThread(() -> {
                 assertStudentLayout(scene, table);
+                assertSidebarFits(scene);
                 saveSnapshot(scene, "alumnado-" + size[0] + "x" + size[1] + ".png");
                 return null;
             });
@@ -1679,23 +3297,33 @@ class DashboardTest {
             var area = Screen.getScreensForRectangle(window.getX(), window.getY(), window.getWidth(), window.getHeight())
                     .getFirst().getVisualBounds();
             window.setY(area.getMaxY() - window.getHeight());
+            window.toFront();
+            window.requestFocus();
             return new Robot();
         });
+        await(window::isFocused);
         for (String selector : new String[]{"#page", "#pageSize"}) {
             var combo = runOnFxThread(() -> (ComboBox<?>) scene.lookup(selector));
             runOnFxThread(() -> {
                 assertStudentLayout(scene, table);
                 assertComboFrame(combo);
                 combo.requestFocus();
-                if ("#page".equals(selector)) {
+                if (!"#page".equals(selector)) {
+                    robot.mouseMove(combo.localToScreen(combo.getWidth() - 12, combo.getHeight() / 2));
+                }
+                return null;
+            });
+            boolean keyboard = "#page".equals(selector);
+            await(() -> window.isFocused() && (keyboard ? scene.getFocusOwner() == combo : combo.isHover()));
+            runOnFxThread(() -> {
+                if (keyboard) {
                     robot.keyType(KeyCode.F4);
                 } else {
-                    robot.mouseMove(combo.localToScreen(combo.getWidth() - 12, combo.getHeight() / 2));
                     robot.mouseClick(MouseButton.PRIMARY);
                 }
                 return null;
             });
-            await(combo::isShowing);
+            await(combo::isShowing, () -> selector + ": foco=" + scene.getFocusOwner() + ", ratón=" + robot.getMousePosition());
             runOnFxThread(() -> {
                 var popup = Window.getWindows().stream().filter(PopupWindow.class::isInstance)
                         .map(PopupWindow.class::cast).filter(p -> p.isShowing() && p.getOwnerWindow() == window)
@@ -1709,6 +3337,9 @@ class DashboardTest {
                 combo.hide();
                 return null;
             });
+            await(() -> !combo.isShowing() && Window.getWindows().stream()
+                    .noneMatch(candidate -> candidate instanceof PopupWindow popup
+                            && popup.isShowing() && popup.getOwnerWindow() == window));
         }
         runOnFxThread(() -> {
             var footer = scene.lookup(".students-footer");
@@ -1762,9 +3393,8 @@ class DashboardTest {
         var robot = runOnFxThread(Robot::new);
         var first = runOnFxThread(() -> table.getItems().getFirst());
         var second = runOnFxThread(() -> table.getItems().get(1));
+        pointAtMember(window, table, first, robot);
         runOnFxThread(() -> {
-            var row = studentRow(table, 0);
-            robot.mouseMove(row.localToScreen(50, row.getHeight() / 2));
             robot.mouseClick(MouseButton.PRIMARY);
             return null;
         });
@@ -1774,10 +3404,9 @@ class DashboardTest {
             return null;
         });
         await(() -> second.equals(table.getSelectionModel().getSelectedItem()));
+        pointAtMember(window, table, second, robot);
         runOnFxThread(() -> {
             assertEquals(1, table.getSelectionModel().getSelectedItems().size());
-            var row = studentRow(table, 1);
-            robot.mouseMove(row.localToScreen(50, row.getHeight() / 2));
             robot.mouseClick(MouseButton.PRIMARY);
             robot.mouseClick(MouseButton.PRIMARY);
             return null;
@@ -1787,9 +3416,13 @@ class DashboardTest {
             assertEquals(second.nombre(), ((Label) scene.lookup("#detailName")).getText());
             saveSnapshot(scene, "alumnado-ficha.png");
             ((Button) scene.lookup("#back")).fire();
-            scene.getRoot().layout();
-            var row = studentRow(table, 0);
-            for (String label : new String[]{"Editar miembro", "Eliminar miembro", "Consultar ficha"}) {
+            table.scrollTo(first);
+            return null;
+        });
+        for (String label : new String[]{"Editar miembro", "Eliminar miembro", "Consultar ficha"}) {
+            await(() -> visibleMemberRow(table, first.id()) != null);
+            runOnFxThread(() -> {
+                var row = visibleMemberRow(table, first.id());
                 var button = row.lookupAll(".button").stream().map(Button.class::cast)
                         .filter(node -> label.equals(node.getAccessibleText())).findFirst().orElseThrow();
                 button.fire();
@@ -1798,24 +3431,51 @@ class DashboardTest {
                     scene.getRoot().layout();
                     assertEquals(first.nombre(), ((javafx.scene.control.TextField) scene.lookup("#studentName")).getText());
                     ((Button) scene.lookup("#cancelStudent")).fire();
-                    scene.getRoot().layout();
-                    row = studentRow(table, 0);
                 } else if ("Eliminar miembro".equals(label)) {
                     scene.getRoot().applyCss();
                     scene.getRoot().layout();
                     assertTrue(scene.lookup("#confirmOperation").isVisible());
                     ((Button) scene.lookup("#cancelConfirmation")).fire();
-                    scene.getRoot().layout();
-                    row = studentRow(table, 0);
                 }
-            }
-            return null;
-        });
+                return null;
+            });
+        }
         await(() -> detailShows(scene, first.nombre()));
         runOnFxThread(() -> {
             ((Button) scene.lookup("#back")).fire();
             return null;
         });
+    }
+
+    private void pointAtMember(Stage window, TableView<CharacterProfile> table, CharacterProfile member, Robot robot)
+            throws Exception {
+        runOnFxThread(() -> {
+            window.toFront();
+            window.requestFocus();
+            if (visibleMemberRow(table, member.id()) == null) table.scrollTo(member);
+            return null;
+        });
+        await(() -> window.isFocused() && visibleMemberRow(table, member.id()) != null);
+        runOnFxThread(() -> {
+            var row = visibleMemberRow(table, member.id());
+            robot.mouseMove(row.localToScreen(50, row.getHeight() / 2));
+            return null;
+        });
+        await(() -> {
+            var row = visibleMemberRow(table, member.id());
+            return row != null && row.isHover();
+        });
+    }
+
+    private TableRow<?> visibleMemberRow(TableView<?> table, UUID memberId) {
+        var viewport = table.lookup(".clipped-container");
+        if (viewport == null) return null;
+        var visible = viewport.localToScene(viewport.getLayoutBounds());
+        return table.lookupAll(".table-row-cell").stream()
+                .filter(TableRow.class::isInstance).map(TableRow.class::cast)
+                .filter(row -> row.isVisible() && row.getItem() instanceof CharacterProfile member
+                        && memberId.equals(member.id()) && visible.contains(row.localToScene(50, row.getHeight() / 2)))
+                .findFirst().orElse(null);
     }
 
     private boolean detailShows(Scene scene, String name) {
@@ -1843,7 +3503,7 @@ class DashboardTest {
         runOnFxThread(() -> {
             assertEquals("Anuario Digital — Ficha — Harry Potter", window.getTitle());
             assertTrue(((ToggleButton) scene.lookup("#students-nav")).isSelected());
-            assertEquals(java.util.List.of("Datos personales", "Magia (XML)"),
+            assertEquals(java.util.List.of("Datos personales", "Magia (XML)", "Multimedia", "Ubicación"),
                     tabs.getTabs().stream().map(tab -> tab.getText()).toList());
             saveSnapshot(scene, "ficha-normal.png");
             tabs.getSelectionModel().select(1);
@@ -1856,6 +3516,30 @@ class DashboardTest {
             assertTrue(detailText(scene, "Ciervo"));
             assertTrue(detailText(scene, "Varita de práctica"));
             saveSnapshot(scene, "ficha-magia.png");
+            tabs.getSelectionModel().select(2);
+            return null;
+        });
+        await(() -> detailText(scene, "No hay vídeos asociados"));
+        runOnFxThread(() -> {
+            scene.getRoot().applyCss();
+            scene.getRoot().layout();
+            assertTrue(detailText(scene, "Sin fotografía de perfil"));
+            assertTrue(detailText(scene, "No hay vídeos asociados"));
+            var thumbnail = scene.getRoot().lookupAll(".button").stream().filter(node ->
+                    "Ampliar imagen 1".equals(node.getAccessibleText())).findFirst().orElseThrow();
+            ((Button) thumbnail).fire();
+            assertTrue(scene.lookup("#preview").isVisible());
+            saveSnapshot(scene, "ficha-multimedia.png");
+            tabs.getSelectionModel().select(3);
+            return null;
+        });
+        await(() -> detailText(scene, "51.508120"));
+        runOnFxThread(() -> {
+            scene.getRoot().applyCss();
+            scene.getRoot().layout();
+            assertTrue(!detailText(scene, "Ubicación de demostración"));
+            assertTrue(detailText(scene, "51.508120"));
+            saveSnapshot(scene, "ficha-ubicacion.png");
             return null;
         });
         resizeContent(window, 640, 480);
@@ -1864,7 +3548,7 @@ class DashboardTest {
             scene.getRoot().applyCss();
             scene.getRoot().layout();
             assertEquals(1, ((GridPane) scene.lookup("#personal")).getColumnCount());
-            assertEquals(2, tabs.lookupAll(".tab").size());
+            assertEquals(4, tabs.lookupAll(".tab").size());
             assertTrue(tabs.lookupAll(".scroll-bar").stream().filter(ScrollBar.class::isInstance)
                     .map(ScrollBar.class::cast)
                     .noneMatch(bar -> bar.isVisible() && bar.getOrientation() == Orientation.HORIZONTAL));
@@ -1890,7 +3574,7 @@ class DashboardTest {
             ((Button) scene.lookup("#maximize")).fire();
             ((Button) scene.lookup("#back")).fire();
             assertEquals("Anuario Digital — Comunidad educativa", window.getTitle());
-            assertEquals("NINO QUE VIVIO", ((TextField) scene.lookup("#search")).getText());
+            assertEquals("POTTER", ((TextField) scene.lookup("#search")).getText());
             assertEquals(page, ((ComboBox<?>) scene.lookup("#page")).getValue());
             assertEquals(size, ((ComboBox<?>) scene.lookup("#pageSize")).getValue());
             assertEquals(TableColumn.SortType.DESCENDING, table.getSortOrder().getFirst().getSortType());
@@ -1901,7 +3585,7 @@ class DashboardTest {
         });
         resizeContent(window, 1060, 740);
         runOnFxThread(() -> {
-            ((TextField) scene.lookup("#search")).setText("Hermy");
+            ((TextField) scene.lookup("#search")).setText("Hermione");
             return null;
         });
         await(() -> table.getItems().size() == 1 && "Hermione Granger".equals(table.getItems().getFirst().nombre()));
@@ -1923,6 +3607,14 @@ class DashboardTest {
             scene.getRoot().layout();
             assertTrue(detailText(scene, "Madera de vid"));
             assertTrue(!detailText(scene, "Varita de práctica"));
+            tabs.getSelectionModel().select(3);
+            return null;
+        });
+        await(() -> detailText(scene, "Ubicación no registrada"));
+        runOnFxThread(() -> {
+            scene.getRoot().applyCss();
+            scene.getRoot().layout();
+            assertTrue(detailText(scene, "Ubicación no registrada"));
             ((Button) scene.lookup("#back")).fire();
             return null;
         });
@@ -1943,7 +3635,7 @@ class DashboardTest {
         var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/api/v1/personajes", exchange -> {
             try (exchange) {
-                var response = "{\"items\":[],\"page\":1,\"size\":10,\"total\":0,\"total_pages\":0}"
+                var response = "{\"items\":[],\"page\":1,\"size\":100,\"total\":0,\"total_pages\":0}"
                         .getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(200, response.length);
                 exchange.getResponseBody().write(response);
@@ -1962,7 +3654,7 @@ class DashboardTest {
             var previous = System.clearProperty("anuario.students.demo");
             var oldBase = System.setProperty("anuario.api.base-url", "http://127.0.0.1:" + server.getAddress().getPort());
             try {
-                Parent root = FXMLLoader.load(AnuarioApp.class.getResource("ui/shell.fxml"));
+                Parent root = FXMLLoader.load(AnuarioApp.class.getResource("ui/fxml/shell.fxml"), Texts.bundle());
                 var alternate = new Scene(root, 1060, 740);
                 ResponsiveLayout.configureScene(alternate);
                 ((ToggleButton) alternate.lookup("#students-nav")).fire();
@@ -2007,9 +3699,14 @@ class DashboardTest {
     private void assertCaptionControls(Stage window) throws Exception {
         var clicks = new AtomicInteger();
         var robot = runOnFxThread(() -> {
+            window.toFront();
+            window.requestFocus();
             window.getScene().lookup("#shell").addEventHandler(MouseEvent.MOUSE_CLICKED, event -> clicks.incrementAndGet());
-            return new Robot();
+            var pointer = new Robot();
+            pointer.mouseMove(window.getScene().getRoot().localToScreen(40, 100));
+            return pointer;
         });
+        await(window::isFocused);
         for (String id : new String[]{"minimize", "maximize", "close"}) {
             Button button = runOnFxThread(() -> (Button) window.getScene().lookup("#" + id));
             var originalBounds = runOnFxThread(() -> {
@@ -2020,19 +3717,28 @@ class DashboardTest {
                 robot.mouseMove(button.localToScreen(button.getWidth() / 2, button.getHeight() / 2));
                 return bounds;
             });
-            await(button::isHover);
+            Color hoverColor = Color.web(id.equals("close") ? "#A24F41" : "#70563A");
+            await(() -> {
+                window.getScene().getRoot().applyCss();
+                return button.isHover() && hoverColor.equals(button.getBackground().getFills().getFirst().getFill());
+            }, () -> id + ": ratón=" + robot.getMousePosition() + ", botón=" + button.localToScreen(button.getLayoutBounds())
+                    + ", estados=" + button.getPseudoClassStates() + ", fondo=" + button.getBackground().getFills().getFirst().getFill());
             runOnFxThread(() -> {
-                button.applyCss();
-                assertEquals(Color.web(id.equals("close") ? "#A24F41" : "#70563A"),
-                        button.getBackground().getFills().getFirst().getFill());
+                assertEquals(hoverColor, button.getBackground().getFills().getFirst().getFill());
                 if (id.equals("close")) {
                     saveSnapshot(window.getScene(), "dashboard-caption-hover.png");
                 }
-                robot.mousePress(MouseButton.PRIMARY);
                 return null;
             });
             try {
-                await(button::isPressed);
+                await(() -> window.isFocused() && button.isHover() && button.localToScreen(button.getLayoutBounds())
+                        .contains(robot.getMousePosition()));
+                runOnFxThread(() -> {
+                    robot.mousePress(MouseButton.PRIMARY);
+                    return null;
+                });
+                await(button::isPressed, () -> "Pulsación de " + id + ": foco=" + window.isFocused()
+                        + ", puntero=" + robot.getMousePosition() + ", estados=" + button.getPseudoClassStates());
                 runOnFxThread(() -> {
                     button.applyCss();
                     assertEquals(originalBounds, button.localToScene(button.getLayoutBounds()));
@@ -2049,6 +3755,7 @@ class DashboardTest {
                     return null;
                 });
             }
+            await(() -> !button.isPressed());
         }
         assertEquals(0, clicks.get());
         runOnFxThread(() -> {
@@ -2069,13 +3776,24 @@ class DashboardTest {
     }
 
     private void assertFullScreenRoundTrip(Stage window, KeyCode exitKey) throws Exception {
+        runOnFxThread(() -> {
+            window.toFront();
+            window.requestFocus();
+            return null;
+        });
+        await(window::isFocused);
         var prior = runOnFxThread(() -> new Rectangle2D(window.getX(), window.getY(), window.getWidth(), window.getHeight()));
-        var screen = runOnFxThread(() -> Screen.getScreensForRectangle(prior).getFirst().getBounds());
+        var screen = runOnFxThread(() -> Screen.getScreensForRectangle(
+                prior.getMinX() + prior.getWidth() / 2, prior.getMinY() + prior.getHeight() / 2, 1, 1)
+                .stream().findFirst().orElse(Screen.getPrimary()).getBounds());
+        var priorSceneHeight = runOnFxThread(() -> window.getScene().getHeight());
         runOnFxThread(() -> {
             new Robot().keyType(KeyCode.F11);
             return null;
         });
-        await(() -> window.isFullScreen() && Math.abs(window.getScene().getHeight() - screen.getHeight()) < 1);
+        await(() -> window.isFullScreen() && Math.abs(window.getScene().getHeight() - screen.getHeight()) < 2,
+                () -> "F11: pantalla completa=" + window.isFullScreen() + ", foco=" + window.isFocused()
+                        + ", altura de escena=" + window.getScene().getHeight() + ", monitor=" + screen);
         runOnFxThread(() -> {
             Scene scene = window.getScene();
             scene.getRoot().layout();
@@ -2087,7 +3805,7 @@ class DashboardTest {
             new Robot().keyType(exitKey);
             return null;
         });
-        await(() -> !window.isFullScreen() && Math.abs(window.getScene().getHeight() - prior.getHeight()) < 1);
+        await(() -> !window.isFullScreen() && Math.abs(window.getScene().getHeight() - priorSceneHeight) < 2);
         runOnFxThread(() -> {
             assertEquals(prior.getMinX(), window.getX(), 1);
             assertEquals(prior.getMinY(), window.getY(), 1);
@@ -2181,6 +3899,12 @@ class DashboardTest {
                 sendMouse(link, MouseEvent.MOUSE_PRESSED, sceneCenter, screenCenter, true, true);
                 sendMouse(link, MouseEvent.MOUSE_RELEASED, sceneCenter, screenCenter, false, true);
                 assertTrue(link.isSelected());
+                if (List.of("sync", "settings", "about").contains(section)) {
+                    scene.getRoot().applyCss();
+                    scene.getRoot().layout();
+                    assertTrue(scene.lookup(".info-panel") != null);
+                    saveSnapshot(scene, "auditoria-" + section + ".png");
+                }
                 return null;
             });
         }
@@ -2293,8 +4017,14 @@ class DashboardTest {
     private void resizeContent(Stage window, int width, int height) throws Exception {
         double captionHeight = ResponsiveLayout.CAPTION_HEIGHT;
         runOnFxThread(() -> {
-            window.setWidth(width + window.getWidth() - window.getScene().getWidth());
-            window.setHeight(height + captionHeight + window.getHeight() - window.getScene().getHeight());
+            // During asynchronous restore the stage can report its new size before the scene.
+            double frameWidth = width + Math.max(0, window.getWidth() - window.getScene().getWidth());
+            double frameHeight = height + captionHeight + Math.max(0, window.getHeight() - window.getScene().getHeight());
+            // Sizes below the normal minimum exercise the fallback for a smaller work area.
+            if (frameWidth < window.getMinWidth()) window.setMinWidth(frameWidth);
+            if (frameHeight < window.getMinHeight()) window.setMinHeight(frameHeight);
+            window.setWidth(frameWidth);
+            window.setHeight(frameHeight);
             return null;
         });
         await(() -> Math.abs(window.getScene().getWidth() - width) < 1
@@ -2364,6 +4094,10 @@ class DashboardTest {
     }
 
     private void await(Callable<Boolean> condition) throws Exception {
+        await(condition, () -> "La ventana no alcanzó el estado esperado");
+    }
+
+    private void await(Callable<Boolean> condition, Callable<String> diagnostic) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
         while (System.nanoTime() < deadline) {
             if (runOnFxThread(condition)) {
@@ -2371,7 +4105,252 @@ class DashboardTest {
             }
             Thread.sleep(50);
         }
-        throw new AssertionError("La ventana no alcanzó el estado esperado");
+        throw new AssertionError(runOnFxThread(diagnostic));
+    }
+
+    @Test
+    void transferScreens(@org.junit.jupiter.api.io.TempDir Path temporary) throws Exception {
+        var source = new es.legadoescamado.anuario.characters.MockCharacterRepository(temporary.resolve("demo.json"));
+        runOnFxThread(() -> {
+            var loader = new FXMLLoader(AnuarioApp.class.getResource("ui/fxml/students.fxml"), Texts.bundle());
+            var scene = new Scene(new ConfirmationDialog(loader.load()), 1060, 740);
+            ResponsiveLayout.configureScene(scene);
+            StudentsController students = loader.getController();
+            students.open(source, false);
+            ((Button) scene.lookup("#create")).fire();
+            scene.getRoot().applyCss();
+            scene.getRoot().layout();
+            ((TextField) scene.lookup("#studentName")).setText("Borrador pendiente");
+            students.updateYearbook();
+            assertTrue(students.hasForm());
+            assertEquals("Borrador pendiente", ((TextField) scene.lookup("#studentName")).getText());
+            return null;
+        });
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
+        var posts = new java.util.concurrent.atomic.AtomicInteger();
+        var reads = new java.util.concurrent.atomic.AtomicInteger();
+        var release = new java.util.concurrent.CountDownLatch(1);
+        server.createContext("/", x -> {
+            try (x) {
+                String path = x.getRequestURI().getPath();
+                boolean post = x.getRequestMethod().equals("POST");
+                if (post) {
+                    posts.incrementAndGet();
+                    try { release.await(5, TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+                }
+                if (path.contains("personajes")) reads.incrementAndGet();
+                var bytes = (post ? """
+                        {"id":"00000000-0000-0000-0000-000000000001","origen":"potterdb","estado":"completado",
+                         "secuencia":4,"paginas":1,"registros":3,"aceptados":2,"rechazados":1}
+                        """ : """
+                        {"paths":{"/api/v1/importaciones":{"post":{}}}}
+                        """).getBytes();
+                x.sendResponseHeaders(post ? 201 : path.equals("/openapi.json") ? 200 : 503,bytes.length);
+                x.getResponseBody().write(bytes);
+            }
+        });
+        server.start();
+        String old = System.setProperty("anuario.api.base-url","http://127.0.0.1:" + server.getAddress().getPort());
+        String demo = System.setProperty("anuario.students.demo","false");
+        Stage stage = null;
+        try {
+            stage = runOnFxThread(() -> {
+                var loader = new FXMLLoader(AnuarioApp.class.getResource("ui/fxml/shell.fxml"), Texts.bundle());
+                var window = new Stage();
+                var view = new Scene(new ConfirmationDialog(loader.load()),1280,850);
+                window.setScene(view);
+                ResponsiveLayout.configureScene(view);
+                ((ShellController) loader.getController()).installKeyboardNavigation(window);
+                window.show();
+                ((ToggleButton)view.lookup("#sync-nav")).fire();
+                return window;
+            });
+            var view = stage.getScene();
+            await(() -> !view.lookup("#importPotter").isDisabled());
+            runOnFxThread(() -> {
+                key(view,KeyCode.ALT,false,false);
+                assertTrue(keyTipCodes(view).containsAll(List.of("HU","HB")), keyTipCodes(view).toString());
+                key(view,KeyCode.H,false,false);
+                key(view,KeyCode.B,false,false);
+                ((Button)view.lookup("#confirmOperation")).fire();
+                return null;
+            });
+            await(() -> posts.get() == 1);
+            runOnFxThread(() -> {
+                var action = (Button)view.lookup("#importPotter");
+                assertTrue(action.isDisabled());
+                action.fire();
+                return null;
+            });
+            release.countDown();
+            await(() -> reads.get() > 0 && !view.lookup("#importPotter").isDisabled());
+            assertEquals(1,posts.get());
+            var windowForScreens = stage;
+            runOnFxThread(() -> {
+                windowForScreens.setMaximized(true);
+                return null;
+            });
+            await(() -> windowForScreens.isMaximized() && Math.abs(view.getWidth() - windowForScreens.getWidth()) < 50
+                    && Math.abs(view.getHeight() - windowForScreens.getHeight()) < 90);
+            runOnFxThread(() -> {
+                saveSnapshot(view,"lote-simulado.png");
+                captureServicePanels(view, "max");
+                windowForScreens.setMaximized(false);
+                return null;
+            });
+            await(() -> !windowForScreens.isMaximized());
+            runOnFxThread(() -> {
+                windowForScreens.setWidth(1000);
+                windowForScreens.setHeight(720);
+                return null;
+            });
+            await(() -> Math.abs(windowForScreens.getWidth() - 1000) < 2 && Math.abs(windowForScreens.getHeight() - 720) < 2
+                    && view.getWidth() <= 1000 && view.getHeight() <= 720);
+            runOnFxThread(() -> {
+                captureServicePanels(view, "min");
+                ((ToggleButton)view.lookup("#reports-nav")).fire();
+                view.getRoot().applyCss();
+                view.getRoot().layout();
+                key(view,KeyCode.ALT,false,false);
+                assertTrue(keyTipCodes(view).contains("HV"), keyTipCodes(view).toString());
+                return null;
+            });
+        } finally {
+            release.countDown();
+            var window = stage;
+            if (window != null) runOnFxThread(() -> { window.hide(); return null; });
+            server.stop(0);
+            restoreProperty("anuario.api.base-url",old);
+            restoreProperty("anuario.students.demo",demo);
+        }
+        runOnFxThread(() -> {
+            for (int width : new int[]{1280, 960}) {
+                Parent root = FXMLLoader.load(AnuarioApp.class.getResource("ui/fxml/shell.fxml"), Texts.bundle());
+                var scene = new Scene(new ConfirmationDialog(root), width, width == 960 ? 680 : 850);
+                ResponsiveLayout.configureScene(scene);
+                for (String section : new String[]{"reports", "sync"}) {
+                    ((ToggleButton) scene.lookup("#" + section + "-nav")).fire();
+                    scene.getRoot().applyCss();
+                    scene.getRoot().layout();
+                    org.junit.jupiter.api.Assertions.assertNotNull(scene.lookup(section.equals("reports") ? "#exportCsv" : "#importPotter"));
+                    saveSnapshot(scene, section + "-" + width + ".png");
+                }
+            }
+            var loader = new FXMLLoader(ReportsController.class.getResource("fxml/reports.fxml"), Texts.bundle());
+            Parent reports = loader.load();
+            ((ReportsController) loader.getController()).saveCsv(null);
+            assertTrue(((javafx.scene.control.Label) loader.getNamespace().get("csvStatus")).getText().contains("cancelada"));
+            return null;
+        });
+    }
+
+    @Test
+    void failedImportCannotDisplayPreviousBatchMetrics() throws Exception {
+        runOnFxThread(() -> {
+            var loader = new FXMLLoader(getClass().getResource("fxml/sync.fxml"), Texts.bundle());
+            var sync = new SyncView();
+            loader.setController(sync);
+            loader.load();
+            sync.configure(new Label(), new Label(), false);
+            var metrics = (Node) loader.getNamespace().get("metrics");
+            var times = (Label) loader.getNamespace().get("times");
+            sync.showBatch(new es.legadoescamado.anuario.api.Transfers.Batch(java.util.UUID.randomUUID(),
+                    "potterdb", "completado", 7L, 1, 3, 2, 1, null, null, null, null, null, null, null, null));
+            assertTrue(metrics.isVisible());
+            assertFalse(times.getText().isEmpty());
+            sync.clearBatch();
+            sync.outcome.setText("HTTP 503");
+            assertFalse(metrics.isVisible());
+            assertFalse(metrics.isManaged());
+            assertFalse(times.isVisible());
+            assertFalse(((Node)loader.getNamespace().get("result")).isVisible());
+            return null;
+        });
+    }
+
+    @Test
+    void languageSelectionIsIndependentOfApi(@org.junit.jupiter.api.io.TempDir Path temporary) throws Exception {
+        var originalLanguage = Texts.activeLanguage();
+        var path = temporary.resolve("api.txt");
+        String old = System.setProperty("anuario.api.settings",path.toString());
+        try {
+            var view = runOnFxThread(() -> {
+                var loader = new FXMLLoader(AnuarioApp.class.getResource("ui/fxml/shell.fxml"), Texts.bundle());
+                var window = new Stage();
+                var scene = new Scene(new ConfirmationDialog(loader.load()),1000,720);
+                window.setScene(scene);
+                ResponsiveLayout.configureScene(scene);
+                ((ShellController) loader.getController()).installKeyboardNavigation(window);
+                window.show();
+                scene.getRoot().applyCss();
+                scene.getRoot().layout();
+                var home = (javafx.scene.control.ComboBox<?>) scene.lookup("#language");
+                assertEquals(List.of("Castellano", "Euskera", "Inglés"),
+                        home.getItems().stream().map(Object::toString).toList());
+                assertEquals(Texts.Language.ES, home.getValue());
+                assertTrue(home.isFocusTraversable());
+                assertEquals(Texts.tr("language"), home.getAccessibleText());
+                var row = home.getParent();
+                assertTrue(row.localToScene(row.getBoundsInLocal()).getMaxY()
+                        <= scene.lookup("#hero").localToScene(scene.lookup("#hero").getBoundsInLocal()).getMinY());
+                home.getSelectionModel().select(2);
+                assertNull(scene.lookup("#saveLanguage"));
+                assertEquals(Texts.Language.EN, Texts.activeLanguage());
+                assertEquals("Settings", ((ToggleButton) scene.lookup("#settings-nav")).getText());
+                scene.getRoot().applyCss();
+                scene.getRoot().layout();
+                assertEquals(List.of("Spanish", "Basque", "English"),
+                        ((javafx.scene.control.ComboBox<?>) scene.lookup("#language")).getItems()
+                                .stream().map(Object::toString).toList());
+                ((ToggleButton) scene.lookup("#settings-nav")).fire();
+                scene.getRoot().applyCss();
+                scene.getRoot().layout();
+                assertEquals(Texts.Language.EN, ((javafx.scene.control.ComboBox<?>) scene.lookup("#language")).getValue());
+                ((javafx.scene.control.TextField) scene.lookup("#apiUrl")).setText("http://localhost:8123");
+                return scene;
+            });
+            try {
+                runOnFxThread(() -> {
+                    var language = (javafx.scene.control.ComboBox<?>) view.lookup("#language");
+                    assertEquals(3, language.getItems().size());
+                    language.getSelectionModel().select(1);
+                    assertNull(view.lookup("#saveLanguage"));
+                    assertEquals(Texts.tr("configuracion"), ((ToggleButton) view.lookup("#settings-nav")).getText());
+                    return null;
+                });
+                await(() -> !view.lookup("#language").isDisabled());
+                assertEquals(Texts.Language.EU, Texts.activeLanguage());
+                assertFalse(java.nio.file.Files.exists(temporary.resolve("idioma.txt")));
+                runOnFxThread(() -> {
+                    assertEquals("http://localhost:8123", ((javafx.scene.control.TextField) view.lookup("#apiUrl")).getText());
+                    ((ToggleButton) view.lookup("#home-nav")).fire();
+                    assertEquals(Texts.Language.EU, ((javafx.scene.control.ComboBox<?>) view.lookup("#language")).getValue());
+                    assertNull(view.lookup("#saveLanguage"));
+                    return null;
+                });
+                assertFalse(java.nio.file.Files.exists(path));
+            } finally { runOnFxThread(() -> {view.getWindow().hide(); return null;}); }
+        } finally { restoreProperty("anuario.api.settings",old); Texts.activate(originalLanguage); }
+    }
+
+    private void captureServicePanels(Scene scene, String size) throws Exception {
+        double height = 0;
+        for (String section : List.of("sync", "settings")) {
+            ((ToggleButton) scene.lookup("#" + section + "-nav")).fire();
+            scene.getRoot().applyCss();
+            scene.getRoot().layout();
+            assertTrue(scene.lookup("#refreshConnection").isVisible());
+            assertNull(scene.lookup("#checkSyncHealth"));
+            var actions = scene.getRoot().lookupAll(".service-button");
+            assertEquals(section.equals("sync") ? 2 : 4, actions.size());
+            for (Node node : actions) {
+                var button = (Button) node;
+                if (height == 0) height = button.getHeight();
+                assertEquals(height, button.getHeight(), 0.1);
+                assertFullText(button);
+            }
+            saveSnapshot(scene, section + "-" + size + ".png");
+        }
     }
 
     private void saveSnapshot(Scene scene, String filename) throws Exception {
@@ -2379,12 +4358,17 @@ class DashboardTest {
     }
 
     private void saveImage(WritableImage snapshot, String filename) throws Exception {
+        saveImage(snapshot, Path.of(System.getProperty("anuario.ui.evidence", "target"), filename));
+    }
+
+    private void saveImage(WritableImage snapshot, Path file) throws Exception {
+        java.nio.file.Files.createDirectories(file.toAbsolutePath().getParent());
         int width = (int) snapshot.getWidth();
         int height = (int) snapshot.getHeight();
         var image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         var pixels = ((java.awt.image.DataBufferInt) image.getRaster().getDataBuffer()).getData();
         snapshot.getPixelReader().getPixels(0, 0, width, height, PixelFormat.getIntArgbInstance(), pixels, 0, width);
-        ImageIO.write(image, "png", Path.of("target", filename).toFile());
+        ImageIO.write(image, "png", file.toFile());
     }
 
     private <T> T runOnFxThread(Callable<T> action) throws Exception {

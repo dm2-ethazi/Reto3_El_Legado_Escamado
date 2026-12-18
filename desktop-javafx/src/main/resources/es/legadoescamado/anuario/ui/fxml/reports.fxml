@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane minWidth="0" minHeight="0" styleClass="reports-page" stylesheets="@../css/students.css, @../css/reports.css"
+            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:id="reports"
+            fx:controller="es.legadoescamado.anuario.ui.ReportsController">
+    <fx:define>
+        <ToggleGroup fx:id="reportType"/>
+    </fx:define>
+    <top>
+        <VBox minWidth="0" styleClass="reports-header">
+            <FlowPane alignment="CENTER_LEFT" styleClass="reports-heading">
+                <Label text="%informes" styleClass="page-title"/>
+                <Label fx:id="demoLabel" text="%modo_demostracion" styleClass="students-demo"/>
+            </FlowPane>
+            <FlowPane fx:id="activity" alignment="CENTER_LEFT" styleClass="reports-actions">
+                <ProgressIndicator fx:id="progress" styleClass="reports-progress" accessibleText="%informe_en_preparacion"/>
+                <Button fx:id="cancel" text="%cancelar" onAction="#cancelOperation" styleClass="students-action"/>
+                <Label fx:id="status" wrapText="true" styleClass="reports-status"/>
+            </FlowPane>
+        </VBox>
+    </top>
+    <center>
+        <BorderPane fx:id="workspace" minHeight="0" minWidth="0">
+            <left>
+                <ScrollPane fx:id="configuration" fitToWidth="true" hbarPolicy="NEVER" minWidth="0" minHeight="0"
+                            styleClass="anuario-scroll, reports-configuration" accessibleText="%configuracion_del_informe">
+                    <VBox fx:id="options" minWidth="0" styleClass="reports-options">
+                        <Label text="%configuracion" styleClass="reports-panel-title"/>
+                        <VBox fx:id="selectionForm" minWidth="0" styleClass="reports-selection">
+                            <HBox minWidth="0" styleClass="reports-types">
+                                <ToggleButton fx:id="individualType" text="%ficha_individual" toggleGroup="$reportType"
+                                              wrapText="true" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                                              styleClass="students-action, house-filter, reports-type"/>
+                                <ToggleButton fx:id="listingType" text="%listado_filtrado" toggleGroup="$reportType"
+                                              wrapText="true" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                                              styleClass="students-action, house-filter, reports-type"/>
+                            </HBox>
+                            <VBox fx:id="listingOptions" minWidth="0" styleClass="reports-selection">
+                                <GridPane styleClass="reports-filter-grid">
+                                    <columnConstraints>
+                                        <ColumnConstraints percentWidth="50" hgrow="ALWAYS"/>
+                                        <ColumnConstraints percentWidth="50" hgrow="ALWAYS"/>
+                                    </columnConstraints>
+                                    <VBox minWidth="0" styleClass="reports-field" GridPane.columnSpan="2">
+                                        <Label fx:id="listingNameLabel" text="%nombre" styleClass="reports-caption"/>
+                                        <TextField fx:id="listingName" minWidth="0" promptText="%buscar_por_nombre"
+                                                   accessibleText="%nombre_para_el_listado"/>
+                                    </VBox>
+                                    <VBox minWidth="0" styleClass="reports-field" GridPane.rowIndex="1">
+                                        <Label fx:id="houseFilterLabel" text="%casa" styleClass="reports-caption"/>
+                                        <ComboBox fx:id="houseFilter" minWidth="0" maxWidth="Infinity" accessibleText="%casa"/>
+                                    </VBox>
+                                    <VBox minWidth="0" styleClass="reports-field" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                        <Label fx:id="roleFilterLabel" text="%rol" styleClass="reports-caption"/>
+                                        <ComboBox fx:id="roleFilter" minWidth="0" maxWidth="Infinity" accessibleText="%rol"/>
+                                    </VBox>
+                                    <VBox minWidth="0" styleClass="reports-field" GridPane.rowIndex="2" GridPane.columnSpan="2">
+                                        <Label fx:id="speciesFilterLabel" text="%especie" styleClass="reports-caption"/>
+                                        <ComboBox fx:id="speciesFilter" minWidth="0" maxWidth="Infinity" accessibleText="%especie"/>
+                                    </VBox>
+                                </GridPane>
+                                <TextField fx:id="customSpecies" promptText="%especie_concreta" accessibleText="%especie_concreta"
+                                           visible="false" managed="false"/>
+                                <Label fx:id="filters" wrapText="true" minWidth="0" maxWidth="Infinity" styleClass="reports-filter-summary"/>
+                                <FlowPane styleClass="reports-actions">
+                                    <Button fx:id="listing" text="%generar_listado_filtrado" onAction="#generateListing"
+                                            styleClass="students-action, students-primary"/>
+                                    <Button fx:id="resetFilters" text="%limpiar_filtros" onAction="#clearListingFilters" styleClass="students-action"/>
+                                </FlowPane>
+                            </VBox>
+                            <VBox fx:id="individualOptions" minWidth="0" styleClass="reports-selection" visible="false" managed="false">
+                                <VBox minWidth="0" styleClass="reports-field">
+                                    <Label fx:id="personNameLabel" text="%nombre" styleClass="reports-caption"/>
+                                    <HBox alignment="CENTER_LEFT" styleClass="reports-inline">
+                                        <TextField fx:id="personName" minWidth="0" HBox.hgrow="ALWAYS" promptText="%buscar_por_nombre"
+                                                   accessibleText="%nombre_del_personaje" onAction="#findPerson"/>
+                                        <Button fx:id="searchPerson" text="%buscar" accessibleText="%buscar_personajes" minWidth="-Infinity"
+                                                onAction="#findPerson" styleClass="students-action"/>
+                                    </HBox>
+                                </VBox>
+                                <VBox minWidth="0" styleClass="reports-field">
+                                    <Label fx:id="personResultsLabel" text="%personaje" styleClass="reports-caption"/>
+                                    <ComboBox fx:id="personResults" promptText="%selecciona_un_personaje" accessibleText="%personaje_para_la_ficha"
+                                              maxWidth="Infinity" minWidth="0"/>
+                                    <HBox alignment="CENTER" styleClass="reports-inline">
+                                        <Button fx:id="personPrevious" text="‹" accessibleText="%resultados_anteriores" onAction="#previousPersonPage"
+                                                styleClass="students-action, reports-step"/>
+                                        <Label fx:id="personCount" wrapText="true" minWidth="0" textAlignment="CENTER" styleClass="reports-note"/>
+                                        <Button fx:id="personNext" text="›" accessibleText="%mas_resultados" onAction="#nextPersonPage"
+                                                styleClass="students-action, reports-step"/>
+                                    </HBox>
+                                </VBox>
+                                <HBox fx:id="memberCard" minWidth="0">
+                                    <HBox alignment="CENTER_LEFT" minWidth="0" styleClass="reports-member">
+                                        <StackPane fx:id="portraitSlot"/>
+                                        <VBox minWidth="0" styleClass="reports-field">
+                                            <Label fx:id="selected" wrapText="true" styleClass="reports-caption"/>
+                                            <Label fx:id="selectedHouse" styleClass="house-label, house-none"/>
+                                            <Label fx:id="selectedDetails" wrapText="true" styleClass="reports-note"/>
+                                        </VBox>
+                                    </HBox>
+                                </HBox>
+                                <Button fx:id="individual" text="%generar_ficha_individual" onAction="#generateIndividual"
+                                        styleClass="students-action, students-primary"/>
+                            </VBox>
+                        </VBox>
+                        <VBox spacing="6" minWidth="0">
+                            <Button fx:id="exportCsv" text="%exportar_csv" onAction="#chooseCsv" styleClass="students-action"
+                                    accessibleHelp="%descargar_el_anuario_completo_sin_aplicar_filtros"/>
+                            <ProgressIndicator fx:id="csvProgress" visible="false" managed="false" maxHeight="24" maxWidth="24"/>
+                            <Label text="%anuario_completo_sin_filtros" wrapText="true" styleClass="reports-caption"/>
+                            <Label fx:id="csvStatus" wrapText="true" styleClass="reports-caption"/>
+                        </VBox>
+                        <Button fx:id="returnFromReports" text="%volver_a_la_ficha" onAction="#goBack" visible="false" managed="false"
+                                styleClass="students-action"/>
+                    </VBox>
+                </ScrollPane>
+            </left>
+            <center>
+                <BorderPane minWidth="0" minHeight="0" styleClass="reports-preview-panel">
+                    <top>
+                        <BorderPane styleClass="reports-preview-header">
+                            <center>
+                                <FlowPane alignment="CENTER_LEFT" styleClass="reports-actions">
+                                    <Label text="%vista_previa" styleClass="reports-panel-title"/>
+                                    <Label fx:id="format" styleClass="reports-format"/>
+                                </FlowPane>
+                            </center>
+                            <right>
+                                <Button fx:id="export" text="%exportar_pdf" onAction="#exportPdf" visible="false" managed="false"
+                                        styleClass="students-action, reports-export" BorderPane.alignment="CENTER_RIGHT"/>
+                            </right>
+                        </BorderPane>
+                    </top>
+                    <center>
+                        <StackPane minWidth="0" minHeight="0" styleClass="reports-preview-surface">
+                            <VBox fx:id="emptyPreview" minWidth="0" alignment="CENTER" styleClass="reports-empty">
+                                <StackPane fx:id="emptyIcon" styleClass="reports-empty-icon"/>
+                                <Label text="%aun_no_hay_un_informe" wrapText="true" styleClass="reports-caption"/>
+                                <Label text="%genera_una_ficha_o_un_listado_para"
+                                       wrapText="true" textAlignment="CENTER" styleClass="reports-empty-note"/>
+                            </VBox>
+                            <ScrollPane fx:id="preview" pannable="true" fitToWidth="true" fitToHeight="true" minHeight="0" minWidth="0"
+                                        styleClass="anuario-scroll, reports-preview" accessibleText="%vista_previa_del_documento_pdf">
+                                <StackPane fx:id="paperArea" styleClass="reports-paper-area">
+                                    <ImageView fx:id="pageImage" preserveRatio="true" smooth="true" accessibleText="%pagina_del_documento_pdf"/>
+                                </StackPane>
+                            </ScrollPane>
+                        </StackPane>
+                    </center>
+                    <bottom>
+                        <FlowPane fx:id="previewToolbar" alignment="CENTER_LEFT" styleClass="reports-actions, reports-toolbar">
+                            <HBox alignment="CENTER" styleClass="reports-inline">
+                                <Button fx:id="previous" text="‹" accessibleText="%pagina_anterior" onAction="#previousPage"
+                                        styleClass="students-action, reports-step"/>
+                                <Label fx:id="pageNumber" styleClass="reports-note"/>
+                                <Button fx:id="next" text="›" accessibleText="%pagina_siguiente" onAction="#nextPage"
+                                        styleClass="students-action, reports-step"/>
+                            </HBox>
+                            <HBox alignment="CENTER" styleClass="reports-inline">
+                                <Button fx:id="smaller" text="−" accessibleText="%reducir_zoom" onAction="#zoomOut"
+                                        styleClass="students-action, reports-step"/>
+                                <Button fx:id="larger" text="+" accessibleText="%aumentar_zoom" onAction="#zoomIn"
+                                        styleClass="students-action, reports-step"/>
+                                <Button fx:id="fit" text="%ajustar" onAction="#fitPage" styleClass="students-action"/>
+                            </HBox>
+                            <Button fx:id="closePreview" text="%cerrar" accessibleText="%cerrar_vista_previa" onAction="#closePreview"
+                                    styleClass="students-action"/>
+                        </FlowPane>
+                    </bottom>
+                </BorderPane>
+            </center>
+        </BorderPane>
+    </center>
+</BorderPane>

@@ -1,7 +1,10 @@
 package es.legadoescamado.anuario.ui;
 
+import static es.legadoescamado.anuario.config.Texts.tr;
+
 import es.legadoescamado.anuario.characters.SpeciesCatalog;
 import es.legadoescamado.anuario.characters.SpeciesCatalog.Entry;
+import javafx.scene.Node;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -16,6 +19,7 @@ import javafx.util.StringConverter;
 
 import java.util.Objects;
 
+/** Gestiona la especie de la ficha y conserva el valor original mientras el usuario no lo cambie. */
 final class SpeciesPicker extends VBox {
     private final ComboBox<Entry> options = new ComboBox<>();
     private final TextField search = options.getEditor();
@@ -24,38 +28,48 @@ final class SpeciesPicker extends VBox {
     private Entry selected;
     private boolean updatingOptions, searching;
 
+    static String display(String value) {
+        var entry = SpeciesCatalog.forValue(value);
+        return entry.equals(SpeciesCatalog.OTHER) ? value : optionLabel(entry);
+    }
+
+    static String optionLabel(Entry entry) {
+        if (SpeciesCatalog.UNSPECIFIED.equals(entry)) return tr("no_especificada");
+        if (SpeciesCatalog.OTHER.equals(entry)) return tr("otherSpecies");
+        return entry.displayLabel();
+    }
+
     SpeciesPicker(String stored) {
         getStyleClass().add("species-picker");
         setMinWidth(0);
         options.setId("memberSpecies");
         options.getStyleClass().add("species-options");
-        options.setAccessibleText("Especie");
-        search.setAccessibleText("Buscar especie");
+        options.setAccessibleText(tr("especie"));
+        search.setAccessibleText(tr("buscar_especie"));
+        AccessibilitySupport.describe(options, tr("opcional_busca_y_selecciona_una_especie_elige"));
+        AccessibilitySupport.describe(search, options.getAccessibleHelp());
         options.setEditable(true);
         options.setMinWidth(0);
         options.setMaxWidth(Double.MAX_VALUE);
         options.setVisibleRowCount(9);
         options.setConverter(new StringConverter<>() {
-            @Override public String toString(Entry value) { return value == null ? "" : value.label(); }
+            @Override public String toString(Entry value) { return value == null ? "" : optionLabel(value); }
             @Override public Entry fromString(String text) { return selected; }
         });
         options.setCellFactory(list -> new ListCell<>() {
             @Override protected void updateItem(Entry entry, boolean empty) {
                 super.updateItem(entry, empty);
-                setText(empty || entry == null ? null : entry.label());
+                setText(empty || entry == null ? null : optionLabel(entry));
                 setWrapText(true);
             }
         });
-        options.skinProperty().addListener((property, before, skin) -> {
-            if (skin instanceof ComboBoxListViewSkin<?> listSkin) {
-                listSkin.getPopupContent().getStyleClass().add("anuario-scroll");
-            }
-        });
+        ResponsiveLayout.stylePopup(options);
 
         custom.setId("customSpecies");
-        custom.setPromptText("Introduce la especie del miembro...");
-        var caption = new Label("Especificar especie");
-        caption.setLabelFor(custom);
+        custom.setPromptText(tr("introduce_la_especie_del_miembro"));
+        var caption = new Label(tr("especificar_especie"));
+        AccessibilitySupport.field(caption, custom, tr("obligatorio_si_eliges_otra_escribe_la_especie"));
+        custom.textProperty().addListener((p, o, n) -> AccessibilitySupport.error(custom, null));
         customField = new VBox(caption, custom);
         customField.managedProperty().bind(customField.visibleProperty());
         getChildren().addAll(options, customField);
@@ -70,6 +84,12 @@ final class SpeciesPicker extends VBox {
         });
         search.textProperty().addListener((property, before, after) -> filterEditor(after));
         options.addEventFilter(KeyEvent.KEY_PRESSED, this::navigate);
+    }
+
+    Node invalidField() {
+        if (!customField.isVisible()) return null;
+        String value = custom.getText().strip();
+        return value.isEmpty() || value.codePointCount(0, value.length()) > 60 ? custom : null;
     }
 
     ComboBox<Entry> comboBox() { return options; }
@@ -97,8 +117,8 @@ final class SpeciesPicker extends VBox {
     }
 
     private void filterEditor(String text) {
-        if (updatingOptions || text.equals(selected.label())
-                || options.getValue() != null && text.equals(options.getValue().label())) return;
+        if (updatingOptions || text.equals(optionLabel(selected))
+                || options.getValue() != null && text.equals(optionLabel(options.getValue()))) return;
         int caret = search.getCaretPosition();
         searching = true;
         updateOptions(text, text);
@@ -109,7 +129,7 @@ final class SpeciesPicker extends VBox {
 
     private void restoreOptions() {
         searching = false;
-        updateOptions("", selected.label());
+        updateOptions("", optionLabel(selected));
     }
 
     private void updateOptions(String query, String editorText) {

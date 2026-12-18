@@ -1,5 +1,7 @@
 package es.legadoescamado.anuario.ui;
 
+import static es.legadoescamado.anuario.config.Texts.tr;
+
 import es.legadoescamado.anuario.api.ApiFailure.ServiceIssue;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
@@ -9,6 +11,7 @@ import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.StackPane;
 
+/** Alterna entre el contenido de una sección y sus estados de carga, error o falta de disponibilidad. */
 public final class ContentStatusController {
     @FXML private ScrollPane root;
     @FXML private Label title, message, technicalDetail, reference;
@@ -39,13 +42,13 @@ public final class ContentStatusController {
     }
 
     void showError(String title, String message, String detail, String requestId, Runnable reload) {
-        showError(title, message, detail, requestId, "Reintentar", reload);
+        showError(title, message, detail, requestId, tr("reintentar"), reload);
     }
 
     void showUnavailable(ServiceIssue issue, Runnable reload) {
-        showError("Servicio no disponible",
-                "En estos momentos no es posible acceder al servicio del Anuario Digital. Inténtalo de nuevo más tarde",
-                issue.detail(), issue.requestId(), "Reintentar conexión", reload);
+        showError(tr("servicio_no_disponible"),
+                tr("en_estos_momentos_no_es_posible_acceder"),
+                issue.detail(), issue.requestId(), tr("reintentar_conexion"), reload);
     }
 
     private void showError(String title, String message, String detail, String requestId, String retryLabel,
@@ -54,6 +57,7 @@ public final class ContentStatusController {
         warning.setVisible(true);
         progress.setVisible(false);
         retry.setText(retryLabel);
+        AccessibilitySupport.describe(retry, title + ". " + message + " " + detail);
         retry.setOnAction(event -> reload.run());
         retry.setDisable(false);
         retry.setVisible(true);
@@ -64,7 +68,7 @@ public final class ContentStatusController {
         this.title.setText(title);
         this.message.setText(message);
         technicalDetail.setText(detail);
-        reference.setText(requestId == null || requestId.isBlank() ? "" : "Referencia de petición: " + requestId);
+        reference.setText(requestId == null || requestId.isBlank() ? "" : tr("referencia_de_peticion") + requestId);
         root.setVisible(true);
         root.setVvalue(0);
     }

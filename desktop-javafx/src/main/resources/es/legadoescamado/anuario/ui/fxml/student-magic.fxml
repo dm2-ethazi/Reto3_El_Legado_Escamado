@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="es.legadoescamado.anuario.ui.StudentMagicController" minWidth="0" minHeight="0">
+    <center>
+        <ScrollPane fx:id="scroll" id="magicScroll" fitToWidth="true" hbarPolicy="NEVER"
+                    styleClass="anuario-scroll, detail-scroll">
+            <VBox fx:id="content" id="magic" minWidth="0" styleClass="detail-tab-content">
+                <Label fx:id="status" wrapText="true"/>
+                <VBox fx:id="patronus" minWidth="0" styleClass="detail-panel, magic-panel"/>
+                <VBox fx:id="wands" minWidth="0" styleClass="detail-panel, magic-panel"/>
+                <VBox fx:id="history" minWidth="0" styleClass="detail-panel, magic-panel"/>
+            </VBox>
+        </ScrollPane>
+    </center>
+    <bottom>
+        <VBox fx:id="formFooter" styleClass="magic-form-footer" managed="false" visible="false">
+            <Label fx:id="formMessage" wrapText="true" managed="false" visible="false"/>
+            <FlowPane fx:id="formActions" alignment="CENTER_RIGHT" styleClass="magic-actions"/>
+        </VBox>
+    </bottom>
+</BorderPane>

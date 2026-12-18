@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      styleClass="section-page, sync-page" stylesheets="@../css/sync.css" minWidth="0">
+    <Label text="%configuracion" styleClass="page-title"/>
+    <VBox styleClass="sync-panel">
+        <Label fx:id="heading" text="%conexion_con_la_api" styleClass="sync-title"/>
+        <Label text="%prueba_la_direccion_antes_de_guardarla_la" wrapText="true"/>
+        <VBox spacing="6" styleClass="sync-actions">
+            <Label fx:id="caption" text="%url_del_servidor" styleClass="settings-caption"/>
+            <TextField fx:id="apiUrl" minWidth="0" styleClass="settings-url"/>
+        </VBox>
+        <FlowPane styleClass="sync-actions" rowValignment="CENTER">
+            <Button fx:id="testApiConnection" text="%probar_conexion" styleClass="service-button"
+                    accessibleHelp="%comprueba_la_direccion_escrita_sin_guardarla"/>
+            <Button fx:id="saveApiSettings" text="%guardar_configuracion" styleClass="service-button, primary"
+                    accessibleHelp="%confirma_el_cambio_de_servidor"/>
+            <Button fx:id="restoreApiSettings" text="%restaurar_valores_predeterminados" styleClass="service-button"
+                    accessibleHelp="%confirma_la_restauracion_de_la_direccion_predeterminada"/>
+        </FlowPane>
+        <Label fx:id="feedback" wrapText="true" styleClass="form-message"/>
+    </VBox>
+    <VBox styleClass="sync-panel">
+        <Label fx:id="languageLabel" text="%language" styleClass="sync-title" wrapText="true"/>
+        <FlowPane styleClass="sync-actions" rowValignment="CENTER">
+            <ComboBox fx:id="language"/>
+        </FlowPane>
+    </VBox>
+    <VBox styleClass="sync-panel, settings-state">
+        <HBox alignment="CENTER_LEFT" spacing="10">
+            <Label fx:id="stateHeading" text="%estado_de_la_conexion" styleClass="sync-title" wrapText="true"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="badge" styleClass="sync-badge" wrapText="true"/>
+        </HBox>
+        <GridPane hgap="18" vgap="10">
+            <columnConstraints>
+                <ColumnConstraints minWidth="-Infinity"/>
+                <ColumnConstraints hgrow="ALWAYS" minWidth="0"/>
+            </columnConstraints>
+            <Label text="%url_activa" styleClass="settings-caption"/>
+            <Label fx:id="active" GridPane.columnIndex="1" wrapText="true"/>
+            <Label text="%ultima_comprobacion" GridPane.rowIndex="1" styleClass="settings-caption"/>
+            <Label fx:id="date" GridPane.rowIndex="1" GridPane.columnIndex="1" wrapText="true"/>
+        </GridPane>
+        <Label fx:id="preview" wrapText="true" styleClass="form-message"/>
+        <Label fx:id="apiSettingsResult" wrapText="true" maxWidth="Infinity" styleClass="settings-detail"/>
+    </VBox>
+</VBox>

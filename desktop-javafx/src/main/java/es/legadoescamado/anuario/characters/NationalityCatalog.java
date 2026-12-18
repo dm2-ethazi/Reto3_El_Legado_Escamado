@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/** Relaciona los nombres que se muestran en el selector con los valores que acepta la API. */
 public final class NationalityCatalog {
     private NationalityCatalog() {}
 
@@ -31,7 +32,7 @@ public final class NationalityCatalog {
 
     public static String label(String id) {
         for (Entry entry : Data.ENTRIES) {
-            if (entry.id().equals(id)) return entry.label();
+            if (entry.id().equals(id)) return entry.displayLabel();
         }
         Entry entry = HistoricalLabels.BY_ID.get(id);
         return entry == null ? id : entry.label();
@@ -52,12 +53,17 @@ public final class NationalityCatalog {
 
     @JsonIgnoreProperties("area")
     public record Entry(String id, String english, String label) {
+        public String displayLabel() {
+            return id.isEmpty() || english == null ? label
+                    : es.legadoescamado.anuario.config.Texts.tr("nationality." + id);
+        }
+
         public boolean matches(String query) {
             return contains(SearchText.normalize(query.strip()));
         }
 
         private boolean contains(String term) {
-            return SearchText.normalize(label).contains(term) || SearchText.normalize(english).contains(term);
+            return SearchText.normalize(displayLabel()).contains(term) || SearchText.normalize(label).contains(term) || SearchText.normalize(english).contains(term);
         }
 
         public boolean matchesExactly(String query) {

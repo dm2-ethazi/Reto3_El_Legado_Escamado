@@ -88,7 +88,79 @@ class ApiClientTest {
         ApiConfiguration.parse("https://example.org/gateway/api/v1///").save(file);
         assertEquals("https://example.org/gateway/", ApiConfiguration.readUrl(file, ""));
         ApiConfiguration.parse(ApiConfiguration.DEFAULT_URL).save(file);
-        assertEquals(ApiConfiguration.DEFAULT_URL + "/", ApiConfiguration.readUrl(file, ""));
+        assertEquals(ApiConfiguration.DEFAULT_URL, ApiConfiguration.readUrl(file, ""));
+    }
+
+    @Test
+    void multipartUsesArchivoAndPreservesBinaryContent(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {
+        var data = new byte[]{0, 1, (byte) 255, 13, 10, 4};
+        var source = java.nio.file.Files.write(directory.resolve("test.mp4"), data);
+        var received = new AtomicReference<byte[]>();
+        var type = new AtomicReference<String>();
+        server.createContext("/upload", exchange -> {
+            try (exchange) {
+                request.set(exchange.getRequestMethod());
+                type.set(exchange.getRequestHeaders().getFirst("Content-Type"));
+                received.set(exchange.getRequestBody().readAllBytes());
+                byte[] json = "{}".getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(201, json.length);
+                exchange.getResponseBody().write(json);
+            }
+        });
+        server.start();
+        new ApiClient().upload(configuration.baseUrl().resolve("upload"), source, "video/mp4").get(5, TimeUnit.SECONDS);
+        assertEquals("POST", request.get());
+        assertTrue(type.get().startsWith("multipart/form-data; boundary="));
+        String boundary = type.get().substring(type.get().indexOf("boundary=") + 9);
+        var bytes = new String(received.get(), java.nio.charset.StandardCharsets.ISO_8859_1);
+        assertTrue(bytes.startsWith("--" + boundary + "\r\n"));
+        assertTrue(bytes.contains("name=\"archivo\""));
+        int start = bytes.indexOf("\r\n\r\n") + 4;
+        int end = bytes.lastIndexOf("\r\n--" + boundary + "--\r\n");
+        org.junit.jupiter.api.Assertions.assertArrayEquals(data, java.util.Arrays.copyOfRange(received.get(), start, end));
+    }
+
+    @Test
+    void downloadValidatesMimeAndMetadataBeforeReplacingExistingFile(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {
+        byte[] content = {1, 2, 3, 4};
+        var mime = new AtomicReference<>("video/mp4");
+        var payload = new AtomicReference<>(content);
+        server.createContext("/media", exchange -> {
+            try (exchange) {
+                request.set(exchange.getRequestHeaders().getFirst("Accept"));
+                exchange.getResponseHeaders().set("Content-Type", mime.get());
+                var body = payload.get();
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            }
+        });
+        server.start();
+        var uri = configuration.baseUrl().resolve("media");
+        var client = new ApiClient();
+        var target = directory.resolve("media.mp4");
+        client.download(uri, target, 8, false, "video/mp4", 4).get(5, TimeUnit.SECONDS);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(content, java.nio.file.Files.readAllBytes(target));
+        assertEquals("video/mp4", request.get());
+        mime.set("text/html");
+        assertThrows(java.util.concurrent.ExecutionException.class,
+                () -> client.download(uri, target, 8, true, "video/mp4", 4).get(5, TimeUnit.SECONDS));
+        mime.set("video/mp4");
+        payload.set(new byte[]{1, 2, 3, 4, 5});
+        assertThrows(java.util.concurrent.ExecutionException.class,
+                () -> client.download(uri, target, 8, true, "video/mp4", 4).get(5, TimeUnit.SECONDS));
+        assertThrows(java.util.concurrent.ExecutionException.class,
+                () -> client.download(uri, target, 3, true, "video/mp4", -1).get(5, TimeUnit.SECONDS));
+        org.junit.jupiter.api.Assertions.assertArrayEquals(content, java.nio.file.Files.readAllBytes(target));
+        try (var files = java.nio.file.Files.list(directory)) {
+            assertEquals(1, files.count());
+        }
+    }
+
+    @Test
+    void multimediaErrorsHaveSpecificMessages() {
+        assertTrue(new ApiFailure(413, "ARCHIVO_DEMASIADO_GRANDE", "", "").userMessage().contains("tamaño"));
+        assertTrue(new ApiFailure(415, "ARCHIVO_INVALIDO", "", "").userMessage().contains("formato"));
+        assertTrue(new ApiFailure(422, "VIDEO_DURACION_EXCEDIDA", "", "").userMessage().contains("60 segundos"));
     }
 
     private static String health(boolean postgresDown, boolean basexDown) {

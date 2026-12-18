@@ -1,0 +1,112 @@
+.sync-page {
+    -fx-padding: 1.35em 2em;
+    -fx-spacing: 1em;
+    -fx-max-width: 84em;
+}
+.sync-panel {
+    -fx-background-color: derive(-anuario-paper, 20%);
+    -fx-border-color: derive(-anuario-taupe, 40%);
+    -fx-background-radius: 0.9em;
+    -fx-border-radius: 0.9em;
+    -fx-padding: 1.25em 1.55em;
+    -fx-spacing: 0.7em;
+    -fx-effect: dropshadow(gaussian, rgba(90,68,56,0.09), 7, 0, 0, 2);
+}
+.sync-source {
+    -fx-background-color: linear-gradient(to right, #fff5dd, #fffbf5);
+    -fx-border-color: -anuario-sand;
+}
+.sync-title {
+    -fx-font-family: "Georgia";
+    -fx-font-size: 1.34em;
+    -fx-font-weight: bold;
+    -fx-graphic-text-gap: 0.55em;
+}
+.sync-symbol { -fx-pref-width: 1.35em; -fx-pref-height: 1.35em; }
+.sync-page .line-icon { -fx-stroke: -anuario-brown; }
+.sync-badge {
+    -fx-padding: 0.35em 0.8em;
+    -fx-background-radius: 2em;
+    -fx-font-weight: bold;
+    -fx-font-size: 0.93em;
+    -fx-background-color: #e4eef2;
+    -fx-text-fill: -anuario-blue;
+}
+.sync-badge:online { -fx-background-color: #e2efde; -fx-text-fill: -anuario-success; }
+.sync-badge:offline { -fx-background-color: #f9e6df; -fx-text-fill: #883b2e; }
+.sync-badge:warning { -fx-background-color: #ffe8ad; -fx-text-fill: #744700; }
+.sync-actions { -fx-padding: 0.3em 0 0 0; -fx-hgap: 0.72em; -fx-vgap: 0.72em; }
+.sync-hint { -fx-pref-width: 1.15em; -fx-pref-height: 1.15em; }
+.sync-empty, .settings-detail {
+    -fx-background-color: -anuario-paper;
+    -fx-background-radius: 0.6em;
+    -fx-padding: 0.9em 1em;
+    -fx-line-spacing: 0.28em;
+}
+.settings-detail:offline { -fx-background-color: #faeae2; -fx-text-fill: #803829; }
+.settings-caption { -fx-text-fill: -anuario-brown; -fx-font-weight: bold; }
+.settings-url { -fx-padding: 0.65em 0.85em; }
+.settings-state { -fx-spacing: 1em; }
+.service-icon { -fx-pref-width: 1.26em; -fx-pref-height: 1.26em; }
+.service-button {
+    -fx-font-size: 1em;
+    -fx-font-weight: normal;
+    -fx-min-height: 3em;
+    -fx-pref-height: 3em;
+    -fx-max-height: 3em;
+    -fx-padding: 0.45em 0.9em;
+    -fx-graphic-text-gap: 0.5em;
+    -fx-alignment: center;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0.52em;
+    -fx-border-radius: 0.52em;
+    -fx-border-width: 1;
+    -fx-background-color: -anuario-paper;
+    -fx-border-color: -anuario-control-border;
+    -fx-text-fill: -anuario-ink;
+}
+.service-button:hover { -fx-background-color: #f0dfc7; }
+.service-button.primary {
+    -fx-background-color: linear-gradient(to bottom, #f8ce75, -anuario-gold);
+    -fx-border-color: #996315;
+}
+.service-button.primary:hover { -fx-background-color: #ffda88; }
+.service-button.contrast {
+    -fx-background-color: -anuario-brown;
+    -fx-text-fill: -anuario-paper;
+}
+.service-button.contrast:hover { -fx-background-color: derive(-anuario-brown, 18%); }
+.service-button.contrast .line-icon { -fx-stroke: -anuario-paper; }
+.sync-page .service-button:armed {
+    -fx-background-color: -anuario-ink;
+    -fx-text-fill: -anuario-paper;
+}
+.sync-page .service-button:armed .line-icon { -fx-stroke: -anuario-paper; }
+.sync-page .service-button:disabled {
+    -fx-opacity: 1;
+    -fx-background-color: #ede3d5;
+    -fx-text-fill: -anuario-brown;
+    -fx-border-color: -anuario-taupe;
+}
+.sync-page .service-button:disabled .line-icon { -fx-stroke: -anuario-brown; }
+.sync-page .service-button:focused {
+    -fx-border-color: -anuario-blue;
+    -fx-effect: dropshadow(gaussian, -anuario-blue, 3, 0.85, 0, 0);
+}
+.sync-metric {
+    -fx-background-color: -anuario-paper;
+    -fx-background-radius: 0.6em;
+    -fx-padding: 0.6em 0.4em;
+    -fx-spacing: 0.15em;
+}
+.sync-value { -fx-font-size: 1.75em; -fx-font-weight: bold; -fx-font-family: "Georgia"; }
+.sync-caption, .sync-note { -fx-text-fill: -anuario-brown; -fx-font-size: 0.96em; }
+.sync-error, .sync-note:offline { -fx-text-fill: #883b2e; -fx-font-weight: bold; }
+.sync-note:online { -fx-text-fill: -anuario-success; -fx-font-weight: bold; }
+.sync-note:warning { -fx-text-fill: #774900; -fx-font-weight: bold; }
+#shell:compact .sync-panel, #shell:short-window .sync-panel { -fx-padding: 0.85em 1.15em; -fx-spacing: 0.5em; }
+#shell:compact .sync-page, #shell:short-window .sync-page { -fx-padding: 1em 1.35em; -fx-spacing: 0.75em; }
+
+.home-language { -fx-spacing: 0.6em; -fx-padding: 0.6em 1em 0 1em; }
+.home-language .line-icon { -fx-stroke: -anuario-brown; }
+#language { -fx-min-height: 3em; -fx-pref-height: 3em; -fx-max-height: 3em; }

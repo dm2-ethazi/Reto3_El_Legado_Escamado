@@ -6,6 +6,8 @@ import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.skin.ComboBoxListViewSkin;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
@@ -17,11 +19,11 @@ import javafx.stage.Stage;
 
 import java.util.Locale;
 
-/** Layout rules in JavaFX logical units. The stylesheet owns the visual dimensions. */
+/** Adapta la distribución a las dimensiones lógicas de JavaFX. La hoja de estilos define las medidas visuales. */
 public final class ResponsiveLayout {
     public static final double CAPTION_HEIGHT = 38;
-    private static final double MIN_CONTENT_WIDTH = 640;
-    private static final double MIN_CONTENT_HEIGHT = 480;
+    private static final double MIN_WINDOW_WIDTH = 1000;
+    private static final double MIN_WINDOW_HEIGHT = 720;
     private static final double START_CONTENT_WIDTH = 1060;
     private static final double START_CONTENT_HEIGHT = 740;
     private static final double SCREEN_FRACTION = 0.90;
@@ -30,16 +32,16 @@ public final class ResponsiveLayout {
     private static final double MAX_SCALE = 1.34;
     private static final double SCALE_RESPONSE = 0.35;
     private static final Object SCENE_SCALE = new Object();
+    private static final String SCROLLBAR_CSS = ResponsiveLayout.class.getResource("css/scrollbars.css").toExternalForm();
 
-    private static final double MIN_SIDEBAR_WIDTH = 211;
-    private static final double MAX_SIDEBAR_WIDTH = 330;
-    private static final double SIDEBAR_FRACTION = 0.267;
-    // Two usable cards, a gutter between them, and space on both sides.
+    private static final double MIN_SIDEBAR_WIDTH = 190;
+    private static final double MAX_SIDEBAR_WIDTH = 265;
+    private static final double SIDEBAR_FRACTION = 0.205;
+    // El ancho mínimo incluye dos tarjetas, la separación central y los márgenes laterales.
     private static final double TWO_COLUMN_WIDTH = 520;
     static final double PERSONAL_COLUMNS_WIDTH = 560;
-    static final double TABLE_COLUMNS_GROWTH_WIDTH = 500;
     private static final double COMFORTABLE_GRID_WIDTH = 680;
-    // The taller navigation rows leave room for the full sidebar logo at this height.
+    // Con esta altura, las filas de navegación dejan espacio para el logotipo completo.
     private static final double SHORT_HEIGHT = 820;
 
     private static final double HERO_HEIGHT_LIMIT = 390;
@@ -52,22 +54,44 @@ public final class ResponsiveLayout {
     private static final PseudoClass COMPACT = PseudoClass.getPseudoClass("compact");
     private static final PseudoClass DENSE_GRID = PseudoClass.getPseudoClass("dense-grid");
     private static final PseudoClass SHORT_WINDOW = PseudoClass.getPseudoClass("short-window");
+    private static final PseudoClass NARROW_SIDEBAR = PseudoClass.getPseudoClass("narrow-sidebar");
+    private static final PseudoClass TIGHT_SIDEBAR = PseudoClass.getPseudoClass("tight-sidebar");
 
     private ResponsiveLayout() {
     }
 
     public static void configureWindow(Stage stage, Parent root, double captionHeight) {
         var available = Screen.getPrimary().getVisualBounds();
-        double width = Math.min(START_CONTENT_WIDTH, available.getWidth() * SCREEN_FRACTION);
-        double height = Math.min(START_CONTENT_HEIGHT + captionHeight, available.getHeight() * SCREEN_FRACTION);
+        double width = Math.min(available.getWidth(),
+                Math.clamp(available.getWidth() * SCREEN_FRACTION, MIN_WINDOW_WIDTH, START_CONTENT_WIDTH));
+        double height = Math.min(available.getHeight(),
+                Math.clamp(available.getHeight() * SCREEN_FRACTION, MIN_WINDOW_HEIGHT, START_CONTENT_HEIGHT + captionHeight));
         var scene = new Scene(root, width, height);
         configureScene(scene);
         stage.setScene(scene);
-        stage.setOnShown(event -> {
-            double horizontalChrome = stage.getWidth() - scene.getWidth();
-            double verticalChrome = stage.getHeight() - scene.getHeight();
-            stage.setMinWidth(Math.min(MIN_CONTENT_WIDTH + horizontalChrome, available.getWidth()));
-            stage.setMinHeight(Math.min(MIN_CONTENT_HEIGHT + captionHeight + verticalChrome, available.getHeight()));
+        var limits = new Runnable() {
+            private Screen previous;
+
+            @Override
+            public void run() {
+                if (!stage.isShowing() || stage.isFullScreen()) return;
+                var screens = Screen.getScreensForRectangle(stage.getX() + stage.getWidth() / 2,
+                        stage.getY() + stage.getHeight() / 2, 1, 1);
+                var screen = screens.isEmpty() ? Screen.getPrimary() : screens.getFirst();
+                if (screen.equals(previous)) return;
+                previous = screen;
+                var workArea = screen.getVisualBounds();
+                stage.setMinWidth(Math.min(MIN_WINDOW_WIDTH, workArea.getWidth()));
+                stage.setMinHeight(Math.min(MIN_WINDOW_HEIGHT, workArea.getHeight()));
+                if (stage.getWidth() < stage.getMinWidth()) stage.setWidth(stage.getMinWidth());
+                if (stage.getHeight() < stage.getMinHeight()) stage.setHeight(stage.getMinHeight());
+            }
+        };
+        stage.setOnShown(event -> limits.run());
+        stage.xProperty().addListener((property, previous, current) -> limits.run());
+        stage.yProperty().addListener((property, previous, current) -> limits.run());
+        stage.fullScreenProperty().addListener((property, before, fullScreen) -> {
+            if (!fullScreen) javafx.application.Platform.runLater(limits);
         });
     }
 
@@ -80,11 +104,28 @@ public final class ResponsiveLayout {
         scene.getProperties().put(SCENE_SCALE, scale);
         scene.getRoot().styleProperty().bind(Bindings.format(Locale.ROOT, "-fx-font-size: %.2fpx;",
                 scale.multiply(BASE_FONT_SIZE)));
-        scene.getStylesheets().addAll(ResponsiveLayout.class.getResource("theme.css").toExternalForm(),
-                ResponsiveLayout.class.getResource("scrollbars.css").toExternalForm());
+        scene.getStylesheets().addAll(ResponsiveLayout.class.getResource("css/theme.css").toExternalForm(), SCROLLBAR_CSS);
     }
 
-    /** Shares the owning scene's density with properties CSS cannot size, such as ImageView fit. */
+    static void stylePopup(ComboBox<?> combo) {
+        stylePopup(combo, false);
+    }
+
+    static void stylePopup(ComboBox<?> combo, boolean matchControlWidth) {
+        combo.skinProperty().subscribe(skin -> {
+            if (skin instanceof ComboBoxListViewSkin<?> listSkin
+                    && listSkin.getPopupContent() instanceof Region popup) {
+                if (!popup.getStylesheets().contains(SCROLLBAR_CSS)) popup.getStylesheets().add(SCROLLBAR_CSS);
+                if (matchControlWidth) {
+                    // JavaFX vuelve a escribir el tamaño preferido al configurar el menú desplegable.
+                    popup.minWidthProperty().bind(combo.widthProperty());
+                    popup.maxWidthProperty().bind(combo.widthProperty());
+                }
+            }
+        });
+    }
+
+    /** Aplica la escala de la escena a propiedades que CSS no dimensiona, como el ajuste de ImageView. */
     public static DoubleExpression scale(Node node) {
         return DoubleExpression.doubleExpression(node.sceneProperty()
                 .flatMap(scene -> (DoubleExpression) scene.getProperties().get(SCENE_SCALE))
@@ -96,6 +137,10 @@ public final class ResponsiveLayout {
                 Bindings.max(MIN_SIDEBAR_WIDTH, root.widthProperty().multiply(SIDEBAR_FRACTION))));
         sidebar.minWidthProperty().bind(sidebar.prefWidthProperty());
         sidebar.maxWidthProperty().bind(sidebar.prefWidthProperty());
+        sidebar.widthProperty().subscribe(width -> {
+            root.pseudoClassStateChanged(NARROW_SIDEBAR, width.doubleValue() < 225);
+            root.pseudoClassStateChanged(TIGHT_SIDEBAR, width.doubleValue() < 198);
+        });
 
         root.pseudoClassStateChanged(SHORT_WINDOW, root.getHeight() < SHORT_HEIGHT);
         root.heightProperty().addListener((property, before, height) ->

@@ -1,17 +1,23 @@
 package es.legadoescamado.anuario.ui;
 
+import static es.legadoescamado.anuario.config.Texts.tr;
+
+/** Agrupa el título, el icono y la descripción de cada destino de la navegación principal. */
 enum Section {
-    HOME("Inicio", "home", ""),
-    STUDENTS("Comunidad educativa", "students", "Consultar y gestionar"),
-    MEDIA("Multimedia", "media", "Imágenes, vídeos\ny ubicaciones"),
-    REPORTS("Informes PDF", "reports", "Generar listados\ny fichas"),
-    SYNC("Sincronización", "sync", "Enviar y recibir\ncambios"),
-    SETTINGS("Configuración", "settings", ""),
-    ABOUT("Acerca de", "about", "");
+    HOME("inicio", "home", ""),
+    STUDENTS("comunidad_educativa", "students", "consultar_y_gestionar"),
+    MEDIA("multimedia", "media", "imagenes_videos_y_ubicaciones"),
+    REPORTS("informes", "reports", "generar_listados_y_fichas"),
+    SYNC("sincronizacion", "sync", "actualizar_datos_y_consultar_el_servicio"),
+    SETTINGS("configuracion", "settings", ""),
+    ABOUT("acerca_de", "about", "");
 
     final String title;
     final String icon;
     final String description;
+
+    String title() { return tr(title); }
+    String description() { return description.isEmpty() ? "" : tr(description); }
 
     Section(String title, String icon, String description) {
         this.title = title;

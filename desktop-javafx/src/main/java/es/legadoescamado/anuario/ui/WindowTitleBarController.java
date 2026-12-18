@@ -1,5 +1,7 @@
 package es.legadoescamado.anuario.ui;
 
+import static es.legadoescamado.anuario.config.Texts.tr;
+
 import javafx.event.Event;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -11,6 +13,7 @@ import javafx.scene.shape.SVGPath;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 
+/** Conecta los controles de la barra de título personalizada con las acciones de la ventana. */
 public final class WindowTitleBarController {
     @FXML private HBox bar;
     @FXML private HBox caption;
@@ -46,7 +49,7 @@ public final class WindowTitleBarController {
         bar.managedProperty().bind(bar.visibleProperty());
         maximize.disableProperty().bind(stage.resizableProperty().not());
         window.maximizedProperty().addListener((property, before, maximized) -> {
-            maximize.setAccessibleText(maximized ? "Restaurar" : "Maximizar");
+            maximize.setAccessibleText(maximized ? tr("restaurar") : tr("maximizar"));
             maximizeIcon.setContent(maximized ? "M 1 4 H 8 V 11 H 1 Z M 4 4 V 1 H 11 V 8 H 8"
                     : "M 1 1 H 11 V 11 H 1 Z");
         });

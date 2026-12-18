@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
 
+/** Lee los catálogos incluidos en los recursos de la aplicación. */
 final class CatalogResources {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

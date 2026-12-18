@@ -20,14 +20,14 @@ class MockCharacterRepositoryTest {
 
     @Test
     void filtersLocalSpeciesBeforePaginatingAndDistinguishesCustomAndMissingValues() {
-        var catalog = repository.search(new Query("NINO QUE VIVIO", House.GRYFFINDOR, Role.STUDENT,
+        var catalog = repository.search(new Query("HARRY POTTER", House.GRYFFINDOR, Role.STUDENT,
                 0, 1, List.of(), "Human", CharacterRepository.SpeciesMatch.CATALOG)).toCompletableFuture().join();
         assertEquals(1, catalog.total());
         assertEquals("Humano", catalog.items().getFirst().especie());
 
-        assertEquals(0, repository.search(new Query("NINO QUE VIVIO", House.GRYFFINDOR, Role.STUDENT,
+        assertEquals(0, repository.search(new Query("HARRY POTTER", House.GRYFFINDOR, Role.STUDENT,
                 0, 1, List.of(), "Human")).toCompletableFuture().join().total());
-        assertEquals(1, repository.search(new Query("NINO QUE VIVIO", House.GRYFFINDOR, Role.STUDENT,
+        assertEquals(1, repository.search(new Query("HARRY POTTER", House.GRYFFINDOR, Role.STUDENT,
                 0, 1, List.of(), "humano")).toCompletableFuture().join().total());
 
         var missing = repository.search(new Query("", House.RAVENCLAW, Role.STUDENT, 0, 1, List.of(), null,
@@ -70,15 +70,14 @@ class MockCharacterRepositoryTest {
             var example = filtered.items().getFirst();
             var id = UUID.randomUUID();
             var member = new CharacterProfile(id, "Docente temporal", House.RAVENCLAW, "Profesor",
-                    null, "dato original", "British or Irish", null, null,
-                    new CharacterProfile.Magia("Nutria", List.of(), null), null, null, null,
+                    null, "dato original", "British or Irish", null, null, null, null, null, null,
                     List.of(), null, List.of("GB", "IE"));
             local.save(member).toCompletableFuture().join();
+            var magic = local.createMagic(id).toCompletableFuture().join();
+            var editedMagic = local.updateMagic(id, magic, magic.withPatronus("Nutria")).toCompletableFuture().join();
             var promoted = member.withMemberDetails(member.nombre(), member.casa(), "Director", null,
                     member.nacionalidadesConfirmadas());
-            assertEquals(promoted, local.update(member, promoted).toCompletableFuture().join());
-            assertEquals("Nutria", new MockCharacterRepository(path).findById(id)
-                    .toCompletableFuture().join().orElseThrow().magia().patronus());
+            assertEquals(promoted.withMagic(editedMagic), local.save(promoted).toCompletableFuture().join());
             assertThrows(java.util.concurrent.CompletionException.class, () -> local.save(
                     promoted.withMemberDetails(member.nombre(), House.NONE, "Profesor", null, List.of()))
                     .toCompletableFuture().join());
@@ -124,26 +123,29 @@ class MockCharacterRepositoryTest {
                 .toCompletableFuture().get(5, TimeUnit.SECONDS).orElseThrow();
         assertEquals("Harry Potter", harry.nombre());
         assertEquals(2, harry.magia().varitas().size());
+        assertEquals("Jardines de la Estación (lugar ficticio)", harry.ubicacionMuggle().nombre());
         var hermione = repository.findById(UUID.fromString("a1300000-0000-4000-8000-000000000002"))
                 .toCompletableFuture().get(5, TimeUnit.SECONDS).orElseThrow();
         assertNull(hermione.nacimiento());
         assertNull(hermione.magia().patronus());
         assertEquals(1, hermione.magia().varitas().size());
         assertNull(hermione.fotografia());
+        assertNull(hermione.multimedia());
+        assertNull(hermione.ubicacionMuggle());
         assertTrue(repository.findById(new UUID(0, 0)).toCompletableFuture().get(5, TimeUnit.SECONDS).isEmpty());
     }
 
     @Test
-    void searchesFullAndPartialNamesAndAliasesIgnoringCaseAndAccents() throws Exception {
+    void searchesFullAndPartialNamesIgnoringCaseWithoutUsingAliases() throws Exception {
         assertEquals("Harry Potter", query(" HARRY POTTER ", null, 0, 10).items().getFirst().nombre());
         assertEquals("Hermione Granger", query("grang", null, 0, 10).items().getFirst().nombre());
-        assertEquals("Harry Potter", query("NINO QUE VIVIO", null, 0, 10).items().getFirst().nombre());
+        assertEquals(0, query("NINO QUE VIVIO", null, 0, 10).total());
         assertEquals(0, query("principe mestizo", null, 0, 10).total());
         assertEquals(0, query("inexistente", null, 0, 10).total());
     }
 
     @Test
-    void filtersEachHouseAndCombinesWithAliasSearch() throws Exception {
+    void filtersEachHouseAndCombinesWithNameSearch() throws Exception {
         int count = 0;
         for (House house : MemberEligibility.houses()) {
             var result = query("", house, 0, 40);
@@ -153,8 +155,9 @@ class MockCharacterRepositoryTest {
         }
         assertEquals(50, count);
         assertEquals(0, query("", House.NONE, 0, 40).total());
-        assertEquals(1, query("nino que vivio", House.GRYFFINDOR, 0, 10).total());
-        assertEquals(0, query("nino que vivio", House.SLYTHERIN, 0, 10).total());
+        assertEquals(1, query("harry potter", House.GRYFFINDOR, 0, 10).total());
+        assertEquals(0, query("harry potter", House.SLYTHERIN, 0, 10).total());
+        assertEquals(0, query("nino que vivio", House.GRYFFINDOR, 0, 10).total());
     }
 
     @Test

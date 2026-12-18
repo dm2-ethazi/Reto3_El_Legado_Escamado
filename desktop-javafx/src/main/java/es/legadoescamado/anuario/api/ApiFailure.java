@@ -1,5 +1,7 @@
 package es.legadoescamado.anuario.api;
 
+import static es.legadoescamado.anuario.config.Texts.tr;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -10,7 +12,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletionException;
 import java.util.regex.Pattern;
 
-/** Details from the API error envelope. UI text is selected locally. */
+/** Conserva los datos del error remoto y elige el mensaje que verá el usuario según el idioma de la aplicación. */
 public record ApiFailure(int status, String code, String message, String requestId) {
     public record ServiceIssue(String detail, String requestId) {}
     private static final Map<String, String> FIELD_LABELS = Map.ofEntries(
@@ -18,7 +20,9 @@ public record ApiFailure(int status, String code, String message, String request
             Map.entry("nacimiento", "fecha de nacimiento"), Map.entry("nacionalidad", "nacionalidades"),
             Map.entry("nombre_lugar", "nombre del lugar"), Map.entry("latitud", "latitud"),
             Map.entry("longitud", "longitud"), Map.entry("q", "búsqueda"), Map.entry("especie", "especie"),
-            Map.entry("page", "página"), Map.entry("size", "tamaño de página"));
+            Map.entry("page", "página"), Map.entry("size", "tamaño de página"),
+            Map.entry("patronus", "Patronus"), Map.entry("varitas", "varitas"),
+            Map.entry("historia", "historia"), Map.entry("archivo", "archivo"));
     private static final Pattern VALIDATION_FIELD =
             Pattern.compile("(?:^|Petición inválida\\. |; )(?:ubicacion_muggle\\.)?(\\w+)(?:\\.\\d+)?:");
 
@@ -41,6 +45,10 @@ public record ApiFailure(int status, String code, String message, String request
             if (body != null && body.isObject() && body.path("status").isIntegralNumber()
                     && body.path("status").intValue() == status) {
                 String reference = safeReference(body.path("request_id").asText(""));
+                if (header.isEmpty() && !reference.isEmpty()) {
+                    es.legadoescamado.anuario.AppLog.event(java.util.logging.Level.WARNING, "FastAPI",
+                            "HTTP " + status + " request_id=" + reference, null);
+                }
                 return new ApiFailure(status, body.path("error").asText(""), body.path("message").asText(""),
                         reference.isEmpty() ? header : reference);
             }
@@ -56,7 +64,7 @@ public record ApiFailure(int status, String code, String message, String request
                 return new ApiFailure(status, "ERROR_VALIDACION", validationFields, header);
             }
         } catch (JsonProcessingException ignored) {
-            // Proxies can return errors without a JSON body.
+            // Los servidores intermediarios pueden devolver errores sin cuerpo JSON.
         }
         return new ApiFailure(status, "", "", header);
     }
@@ -64,15 +72,21 @@ public record ApiFailure(int status, String code, String message, String request
     public String userMessage() {
         return switch (status) {
             case 400 -> message != null && (message.startsWith("La cabecera If-Match") || message.startsWith("La versión indicada en If-Match"))
-                    ? "El servidor rechazó la versión de la ficha. Vuelve a consultar el miembro."
-                    : "El servidor rechazó la solicitud. Comprueba los datos y vuelve a intentarlo.";
-            case 422 -> validationMessage();
-            case 404 -> "El recurso solicitado ya no está disponible.";
-            case 409 -> "La operación entra en conflicto con los datos actuales.";
-            case 500 -> "El servidor no pudo completar la operación.";
-            case 502 -> "Un servicio externo no pudo responder.";
-            case 503 -> "El servicio no está disponible en este momento.";
-            default -> "La API devolvió una respuesta de error.";
+                    ? tr("el_servidor_rechazo_la_version_de_la")
+                    : tr("el_servidor_rechazo_la_solicitud_comprueba_los");
+            case 422 -> "VIDEO_DURACION_EXCEDIDA".equals(code)
+                    ? tr("el_video_no_puede_superar_los_60")
+                    : "DOCUMENTO_XML_INVALIDO".equals(code)
+                    ? tr("el_complemento_magico_incumple_el_esquema_xsd") : validationMessage();
+            case 413 -> tr("el_archivo_supera_el_tamano_maximo_admitido");
+            case 415 -> tr("fastapi_rechazo_el_formato_o_el_contenido");
+            case 404 -> tr("el_recurso_solicitado_ya_no_esta_disponible");
+            case 409 -> tr("la_operacion_entra_en_conflicto_con_los");
+            case 500 -> "ERROR_PERSISTENCIA".equals(code)
+                    ? tr("fastapi_notifico_un_error_de_persistencia") : tr("el_servidor_no_pudo_completar_la_operacion");
+            case 502 -> tr("un_servicio_externo_no_pudo_responder");
+            case 503 -> tr("el_servicio_no_esta_disponible_en_este");
+            default -> tr("la_api_devolvio_una_respuesta_de_error");
         };
     }
 
@@ -83,11 +97,11 @@ public record ApiFailure(int status, String code, String message, String request
             String label = FIELD_LABELS.get(matches.group(1));
             if (label != null) fields.add(label);
         }
-        if (!fields.isEmpty()) return "Revisa " + String.join(", ", fields) + ".";
+        if (!fields.isEmpty()) return tr("revisa") + String.join(", ", fields) + ".";
         if (message != null && message.strip().equals("Petición inválida. Field required")) {
-            return "FastAPI indica que falta el cuerpo de la solicitud.";
+            return tr("fastapi_indica_que_falta_el_cuerpo_de");
         }
-        return "FastAPI no pudo validar los datos de la solicitud.";
+        return tr("fastapi_no_pudo_validar_los_datos_de");
     }
 
     public static Throwable cause(Throwable failure) {
@@ -97,8 +111,8 @@ public record ApiFailure(int status, String code, String message, String request
 
     public static Optional<ServiceIssue> serviceIssue(Throwable failure) {
         return switch (cause(failure)) {
-            case ApiClient.OperationTimeout ignored -> Optional.of(new ServiceIssue("Tiempo de espera agotado.", ""));
-            case ApiClient.ConnectionFailure ignored -> Optional.of(new ServiceIssue("Error de conexión con FastAPI.", ""));
+            case ApiClient.OperationTimeout ignored -> Optional.of(new ServiceIssue(tr("tiempo_de_espera_agotado"), ""));
+            case ApiClient.ConnectionFailure ignored -> Optional.of(new ServiceIssue(tr("error_de_conexion_con_fastapi"), ""));
             case ResponseException response when response.failure.status == 502 || response.failure.status == 503
                     || response.failure.status == 504 -> {
                 var error = response.failure;
@@ -109,21 +123,21 @@ public record ApiFailure(int status, String code, String message, String request
     }
 
     private String serviceDetail() {
-        if (status == 504) return "Tiempo de espera agotado (HTTP 504).";
+        if (status == 504) return tr("tiempo_de_espera_agotado_http_504");
         if ("SERVICIO_NO_DISPONIBLE".equals(code) && message != null) {
             String service = switch (message.strip()) {
-                case "No se pudo conectar con PostgreSQL." -> "PostgreSQL no disponible.";
-                case "No se pudo conectar con BaseX.", "BaseX rechazó las credenciales configuradas." -> "BaseX no disponible.";
+                case "No se pudo conectar con PostgreSQL." -> tr("postgresql_no_disponible");
+                case "No se pudo conectar con BaseX.", "BaseX rechazó las credenciales configuradas." -> tr("basex_no_disponible");
                 default -> null;
             };
             if (service != null) return service;
         }
-        return "FastAPI no disponible para esta consulta (HTTP " + status + ").";
+        return tr("fastapi_no_disponible_para_esta_consulta_http") + status + ").";
     }
 
     public String diagnostic() {
         String reference = safeReference(requestId);
-        return reference.isEmpty() ? userMessage() : userMessage() + " Referencia de petición: " + reference;
+        return reference.isEmpty() ? userMessage() : userMessage() + tr("referencia_de_peticion_2") + reference;
     }
 
     static String safeReference(String value) {

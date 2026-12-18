@@ -1,5 +1,7 @@
 package es.legadoescamado.anuario.ui;
 
+import static es.legadoescamado.anuario.config.Texts.tr;
+
 import es.legadoescamado.anuario.characters.CharacterProfile;
 import javafx.beans.binding.Bindings;
 import javafx.geometry.Pos;
@@ -20,8 +22,9 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 import java.util.List;
+import java.util.LinkedHashMap;
 
-/** In-scene modal, sharing the window's styles, scale and full-screen state. */
+/** Muestra un diálogo dentro de la escena para compartir los estilos, la escala y el modo de pantalla completa. */
 public final class ConfirmationDialog extends StackPane {
     public enum Kind { NORMAL, INFO, WARNING, DESTRUCTIVE }
 
@@ -29,13 +32,14 @@ public final class ConfirmationDialog extends StackPane {
                 Kind kind, String confirmText) {}
 
     private final Parent background;
+    private final LinkedHashMap<Node, Boolean> disabledBefore = new LinkedHashMap<>();
     private StackPane overlay;
     private Runnable dismiss;
 
     public ConfirmationDialog(Parent background) {
         super(background);
         this.background = background;
-        getStylesheets().add(getClass().getResource("confirmation.css").toExternalForm());
+        getStylesheets().add(getClass().getResource("css/confirmation.css").toExternalForm());
     }
 
     public static boolean dismiss(Scene scene) {
@@ -44,13 +48,39 @@ public final class ConfirmationDialog extends StackPane {
         return true;
     }
 
+    static boolean isOpen(Scene scene) {
+        return scene.getRoot() instanceof ConfirmationDialog host && host.overlay != null;
+    }
+
+    void restoreDisabledState(Node node, boolean disabled) {
+        if (overlay == null) node.setDisable(disabled);
+        else disabledBefore.put(node, disabled);
+    }
+
     static void ask(Node owner, Spec spec, Runnable confirmed) {
         if (owner.getScene().getRoot() instanceof ConfirmationDialog host && host.overlay == null) {
-            host.open(spec, confirmed);
+            host.open(spec, confirmed, false);
         }
     }
 
-    private void open(Spec spec, Runnable confirmed) {
+    /** Muestra un aviso con un único botón y el mismo estilo que las confirmaciones. */
+    static void notice(Node owner, String title, String message) {
+        if (owner.getScene() != null && owner.getScene().getRoot() instanceof ConfirmationDialog host
+                && host.overlay == null) {
+            host.open(new Spec(title, message, "warning", null, List.of(), Kind.WARNING, tr("aceptar")),
+                    () -> {}, true);
+        }
+    }
+
+    static void keyboardHelp(Node owner, List<String> groups) {
+        if (owner.getScene().getRoot() instanceof ConfirmationDialog host && host.overlay == null) {
+            host.open(new Spec(tr("atajos_de_teclado"),
+                    tr("pulsa_y_suelta_alt_para_mostrar_las"),
+                    "keyboard", null, groups, Kind.INFO, tr("cerrar")), () -> {}, true);
+        }
+    }
+
+    private void open(Spec spec, Runnable confirmed, boolean acknowledgement) {
         Scene scene = getScene();
         Node previousFocus = scene.getFocusOwner();
         overlay = new StackPane();
@@ -62,7 +92,7 @@ public final class ConfirmationDialog extends StackPane {
         title.setGraphic(Icons.create(spec.icon(), "confirmation-icon"));
         var close = new Button("", Icons.create("cancel", "confirmation-icon"));
         close.setId("closeConfirmation");
-        close.setAccessibleText("Cerrar confirmación");
+        close.setAccessibleText(tr("cerrar_2") + spec.title());
         close.getStyleClass().add("confirmation-button");
         var spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -82,22 +112,37 @@ public final class ConfirmationDialog extends StackPane {
             body.getChildren().add(identity);
         }
         body.getChildren().add(label(spec.message()));
-        for (String change : spec.changes()) body.getChildren().add(label(change));
+        for (String change : spec.changes()) {
+            if ("keyboard".equals(spec.icon())) {
+                var heading = label(change.substring(0, change.indexOf('\n')));
+                heading.getStyleClass().add("keyboard-help-heading");
+                body.getChildren().addAll(heading, label(change.substring(change.indexOf('\n') + 1)));
+            } else body.getChildren().add(label(change));
+        }
         var scroll = new ScrollPane(body);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setMinHeight(0);
         scroll.getStyleClass().addAll("anuario-scroll", "confirmation-scroll");
-        var cancel = new Button("Cancelar");
+        var cancel = new Button(tr("cancelar"));
         cancel.setId("cancelConfirmation");
         var confirm = new Button(spec.confirmText());
         confirm.setId("confirmOperation");
+        String context = spec.title() + ". " + spec.message();
+        if (spec.member() != null) context += tr("miembro") + spec.member().nombre() + ".";
+        if (!spec.changes().isEmpty() && !"keyboard".equals(spec.icon())) context += " " + String.join(". ", spec.changes());
+        AccessibilitySupport.describe(cancel, context + tr("cancela_sin_aplicar_la_operacion"));
+        AccessibilitySupport.describe(confirm, context);
+        AccessibilitySupport.describe(close, tr("cierra_sin_aplicar_cambios") + spec.title());
         cancel.getStyleClass().add("confirmation-button");
         confirm.getStyleClass().addAll("confirmation-button", "confirmation-" + spec.kind().name().toLowerCase(java.util.Locale.ROOT));
-        var actions = new FlowPane(cancel, confirm);
+        var actions = acknowledgement ? new FlowPane(confirm) : new FlowPane(cancel, confirm);
         actions.setAlignment(Pos.CENTER_RIGHT);
         actions.getStyleClass().add("confirmation-actions");
         var panel = new VBox(header, scroll, actions);
+        panel.setAccessibleRole(javafx.scene.AccessibleRole.DIALOG);
+        panel.setAccessibleText(spec.title());
+        panel.setAccessibleHelp(context);
         panel.getStyleClass().add("confirmation-panel");
         panel.setMaxHeight(Region.USE_PREF_SIZE);
         var scale = ResponsiveLayout.scale(this);
@@ -107,11 +152,18 @@ public final class ConfirmationDialog extends StackPane {
                 scroll.widthProperty(), body.layoutBoundsProperty(), activeOverlay.heightProperty(), scale));
         overlay.getChildren().add(panel);
 
+        for (Node node : getChildren()) {
+            if (node == background || "videoPresentation".equals(node.getId())) {
+                disabledBefore.put(node, node.isDisable());
+                node.setDisable(true);
+            }
+        }
         dismiss = () -> {
             getChildren().remove(overlay);
             overlay = null;
             dismiss = null;
-            background.setDisable(false);
+            disabledBefore.forEach(Node::setDisable);
+            disabledBefore.clear();
             if (previousFocus != null) previousFocus.requestFocus();
         };
         cancel.setOnAction(event -> { if (overlay == activeOverlay) dismiss.run(); });
@@ -123,7 +175,7 @@ public final class ConfirmationDialog extends StackPane {
             confirmed.run();
         });
         long opened = System.nanoTime();
-        // A second click on the original control must not become a confirmation.
+        // Evita que un doble clic en el control de origen confirme la acción por accidente.
         confirm.addEventFilter(MouseEvent.ANY, event -> {
             if ((event.getEventType() == MouseEvent.MOUSE_PRESSED || event.getEventType() == MouseEvent.MOUSE_RELEASED)
                     && (event.getClickCount() > 1 || System.nanoTime() - opened < 500_000_000L)) event.consume();
@@ -134,9 +186,9 @@ public final class ConfirmationDialog extends StackPane {
                 event.consume();
             }
         });
-        background.setDisable(true);
         getChildren().add(overlay);
-        cancel.requestFocus();
+        if (acknowledgement) confirm.requestFocus();
+        else cancel.requestFocus();
     }
 
     private static Label label(String text) {

@@ -1,10 +1,13 @@
 package es.legadoescamado.anuario.ui;
 
+import static es.legadoescamado.anuario.config.Texts.tr;
+
 import es.legadoescamado.anuario.api.ApiClient;
 import es.legadoescamado.anuario.api.ApiFailure;
 import es.legadoescamado.anuario.characters.CharacterProfile;
 import es.legadoescamado.anuario.characters.StudentFacts;
-import es.legadoescamado.anuario.characters.SpeciesCatalog;
+import es.legadoescamado.anuario.characters.MagicRepository;
+import es.legadoescamado.anuario.characters.LocationRepository;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -23,19 +26,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
+/** Presenta la ficha y coordina las pestañas de magia, ubicación y multimedia al cambiar de personaje. */
 public final class StudentDetailController {
-    @FXML private Button back, edit, deleteMember;
+    @FXML private Button back, edit, deleteMember, documentAction, report;
     @FXML private Label demo, feedback, detailName, house, role, description;
     @FXML private HBox summary;
     @FXML private StackPane portraitSlot;
     @FXML private TabPane detailTabs;
     @FXML private ScrollPane personalScroll;
-    @FXML private Tab personalTab;
+    @FXML private Tab personalTab, magicTab, locationTab, mediaTab;
+    @FXML private StudentMagicController magicViewController;
+    @FXML private StudentLocationController locationViewController;
     @FXML private ContentStatusController loadStatusController;
     @FXML private GridPane personal;
-    @FXML private ScrollPane magicView;
-
-    private VBox magic;
 
     private final StudentPortrait portrait = new StudentPortrait("detail-portrait");
     private List<VBox> personalCards = List.of();
@@ -44,6 +47,8 @@ public final class StudentDetailController {
     private Consumer<CharacterProfile> deleteAction;
     private CharacterProfile profile;
     private boolean demoMode;
+    private boolean mediaVisible;
+    @FXML private StudentMediaController mediaViewController;
 
     @FXML
     private void initialize() {
@@ -56,8 +61,12 @@ public final class StudentDetailController {
             button.visibleProperty().bind(personalActions);
             button.managedProperty().bind(button.visibleProperty());
         }
+        detailTabs.getSelectionModel().selectedItemProperty().addListener((property, before, after) -> {
+            magicViewController.setActive(after == magicTab);
+            locationViewController.setActive(mediaVisible && after == locationTab);
+            mediaViewController.setActive(mediaVisible && after == mediaTab);
+        });
         portraitSlot.getChildren().add(portrait);
-        magic = (VBox) magicView.getContent();
         personal.widthProperty().addListener((property, before, after) -> {
             double breakpoint = ResponsiveLayout.PERSONAL_COLUMNS_WIDTH;
             if ((before.doubleValue() < breakpoint) != (after.doubleValue() < breakpoint)) {
@@ -66,37 +75,63 @@ public final class StudentDetailController {
         });
     }
 
-    void configure(boolean demoMode, Runnable returnToList, Consumer<CharacterProfile> editAction,
-                   Consumer<CharacterProfile> deleteAction) {
+    void configure(boolean demoMode, MagicRepository magicRepository, LocationRepository locationRepository, Runnable returnToList,
+                   Consumer<CharacterProfile> editAction, Consumer<CharacterProfile> deleteAction,
+                   es.legadoescamado.anuario.characters.MediaRepository media, Consumer<CharacterProfile> profileUpdated) {
         this.demoMode = demoMode;
         this.returnToList = returnToList;
         this.editAction = editAction;
         this.deleteAction = deleteAction;
         setShown(demo, demoMode);
+        magicViewController.configure(magicRepository, documentAction);
+        locationViewController.configure(locationRepository, demoMode, saved -> {
+            if (!demoMode && profile != null && profile.id().equals(saved.id())) {
+                renderPersonal(saved);
+                magicViewController.showStudent(saved);
+                mediaViewController.showMember(saved);
+                profileUpdated.accept(saved);
+            }
+        });
+        mediaViewController.configure(media, saved -> { refreshPortrait(saved); profileUpdated.accept(saved); });
     }
+
+    void onReport(Consumer<CharacterProfile> openReport) {
+        if (openReport == null) return;
+        report.setGraphic(Icons.create("reports", "detail-action-icon"));
+        report.visibleProperty().bind(detailTabs.visibleProperty()
+                .and(detailTabs.getSelectionModel().selectedItemProperty().isEqualTo(personalTab)));
+        report.managedProperty().bind(report.visibleProperty());
+        report.setOnAction(event -> { if (profile != null) openReport.accept(profile); });
+    }
+
+    CharacterProfile reportSelection() { return profile; }
 
     void showLoading() {
         clearProfile();
-        loadStatusController.showLoading("Cargando ficha…");
+        loadStatusController.showLoading(tr("cargando_ficha"));
         back.requestFocus();
     }
 
     void showLoadError(Throwable failure, Runnable retry) {
-        String title = "No se ha podido cargar la ficha";
-        String unexpected = "No se ha podido cargar la información del miembro.";
+        String title = tr("no_se_ha_podido_cargar_la_ficha");
+        String unexpected = tr("no_se_ha_podido_cargar_la_informacion");
         switch (ApiFailure.cause(failure)) {
-            case null -> loadStatusController.showError(title, "El miembro solicitado ya no está disponible.",
+            case null -> loadStatusController.showError(title, tr("el_miembro_solicitado_ya_no_esta_disponible"),
                     "", "", retry);
             case ApiClient.OperationTimeout ignored -> loadStatusController.showError(title,
-                    "El servidor está tardando demasiado en responder. Comprueba la conexión e inténtalo de nuevo",
-                    "Tiempo de espera de FastAPI agotado", "", retry);
+                    tr("el_servidor_esta_tardando_demasiado_en_responder"),
+                    tr("tiempo_de_espera_de_fastapi_agotado"), "", retry);
             case ApiClient.ConnectionFailure ignored -> loadStatusController.showError(title,
-                    "No se ha podido conectar con el servidor.", "", "", retry);
+                    tr("no_se_ha_podido_conectar_con_el"), "", "", retry);
             case ApiFailure.ResponseException response -> {
                 var error = response.failure();
                 String message = switch (error.status()) {
-                    case 404 -> "El miembro solicitado ya no está disponible.";
-                    case 503 -> "Uno de los servicios necesarios no está disponible.";
+                    case 404 -> tr("el_miembro_solicitado_ya_no_esta_disponible");
+                    case 503 -> tr("uno_de_los_servicios_necesarios_no_esta");
+                    case 422 -> "DOCUMENTO_XML_INVALIDO".equals(error.code())
+                            ? error.userMessage() : unexpected;
+                    case 500 -> "ERROR_PERSISTENCIA".equals(error.code())
+                            ? error.userMessage() : unexpected;
                     default -> unexpected;
                 };
                 String serviceDetail = ApiFailure.serviceIssue(response)
@@ -113,7 +148,10 @@ public final class StudentDetailController {
         loadStatusController.hide();
         profile = null;
         portrait.clear();
-        magic.getChildren().clear();
+        magicViewController.showStudent(null);
+        locationViewController.showMember(null);
+        mediaViewController.showMember(null);
+        setShown(documentAction, false);
         edit.setDisable(true);
         deleteMember.setDisable(true);
         setShown(feedback, false);
@@ -130,36 +168,12 @@ public final class StudentDetailController {
         setShown(summary, true);
         setShown(detailTabs, true);
         renderPersonal(student);
-        renderMagic(student.magia());
-        magicView.setVvalue(0);
+        magicViewController.showStudent(student);
+        mediaViewController.showMember(student);
+        locationViewController.showMember(student);
         detailTabs.getSelectionModel().selectFirst();
         detailTabs.requestFocus();
         personalScroll.setVvalue(0);
-    }
-
-    private void renderMagic(CharacterProfile.Magia complement) {
-        magic.getChildren().clear();
-        if (complement == null) {
-            magic.getChildren().add(wrapping("Miembro sin ficha XML."));
-            return;
-        }
-
-        var wands = new VBox(heading("Varitas"));
-        wands.getStyleClass().addAll("detail-panel", "magic-panel");
-        if (complement.varitas().isEmpty()) {
-            wands.getChildren().add(wrapping("No registrado"));
-        } else {
-            for (String description : complement.varitas()) {
-                var wand = wrapping(description);
-                wand.setMaxWidth(Double.MAX_VALUE);
-                wand.getStyleClass().add("magic-wand");
-                wands.getChildren().add(wand);
-            }
-        }
-        var history = panel("Historia ampliada", complement.historia());
-        history.getChildren().getLast().getStyleClass().add("magic-history");
-        magic.getChildren().addAll(wrapping("Ficha XML registrada"),
-                panel("Patronus", complement.patronus()), wands, history);
     }
 
     private void renderPersonal(CharacterProfile student) {
@@ -167,15 +181,15 @@ public final class StudentDetailController {
         house.setText(student.house().label());
         house.getStyleClass().setAll("label", "house-label", StudentPortrait.houseStyle(student.house()));
         role.setText(display(student.rol()));
-        description.setText(display(student.descripcion()));
+        setShown(description, false);
         refreshPortrait(student);
 
-        var cards = new ArrayList<>(List.of(panel("Nombre completo", student.nombre()),
-                panel("Casa", student.house().label())));
-        addFact(cards, StudentFacts.birth(student), "Fecha de nacimiento");
-        addFact(cards, StudentFacts.nationalities(student), "Nacionalidad");
-        cards.addAll(List.of(panel("Especie", SpeciesCatalog.label(student.especie())), panel("Género", student.genero()),
-                panel("Descripción", student.descripcion())));
+        var cards = new ArrayList<>(List.of(panel(tr("nombre_completo"), student.nombre()),
+                panel(tr("casa"), student.house().label())));
+        addFact(cards, StudentFacts.birth(student), tr("fecha_de_nacimiento"));
+        addFact(cards, StudentFacts.nationalities(student), tr("nacionalidad"));
+        cards.addAll(List.of(panel(tr("especie"), SpeciesPicker.display(student.especie())), panel(tr("genero"), GenderCatalog.label(student.genero())),
+                panel(tr("descripcion_breve"), student.descripcion())));
         personalCards = cards;
         personal.getChildren().setAll(personalCards);
         arrangePersonalFields();
@@ -184,7 +198,7 @@ public final class StudentDetailController {
     private static void addFact(List<VBox> cards, StudentFacts.Fact fact, String title) {
         switch (fact.status()) {
             case MISSING -> cards.add(panel(title, null));
-            case PROVISIONAL -> cards.add(panel(title + " (sin confirmar)", fact.values().getFirst()));
+            case PROVISIONAL -> cards.add(panel(title + tr("sin_confirmar"), fact.values().getFirst()));
             case CONFIRMED -> {
                 if (fact.values().size() == 1) {
                     cards.add(panel(title, fact.values().getFirst()));
@@ -196,7 +210,7 @@ public final class StudentDetailController {
                         tag.getStyleClass().add("nationality-tag");
                         values.getChildren().add(tag);
                     }
-                    var card = new VBox(heading("Nacionalidades"), values);
+                    var card = new VBox(heading(tr("nacionalidades")), values);
                     card.getStyleClass().add("detail-panel");
                     cards.add(card);
                 }
@@ -219,13 +233,37 @@ public final class StudentDetailController {
         }
     }
 
+    void setMediaVisible(boolean visible) {
+        mediaVisible = visible;
+        locationViewController.setActive(visible && detailTabs.getSelectionModel().getSelectedItem() == locationTab);
+        mediaViewController.setActive(visible && detailTabs.getSelectionModel().getSelectedItem() == mediaTab);
+    }
+
+    void selectMediaTab() { detailTabs.getSelectionModel().select(mediaTab); }
+
+    boolean closeMediaViewer() { return mediaViewController.closeViewer(); }
+
+    boolean downloadFromViewer() { return mediaViewController.downloadFromViewer(); }
+
+    boolean deleteViewerItem() { return mediaViewController.deleteViewerItem(); }
+
+    boolean refreshDisplayedData(Runnable refreshProfile) {
+        if (profile == null || blocksClose() || magicViewController.editing() || locationViewController.editing()) return false;
+        var tab = detailTabs.getSelectionModel().getSelectedItem();
+        if (tab == mediaTab) return mediaViewController.refreshGallery();
+        if (tab == magicTab) magicViewController.load();
+        else if (tab == locationTab) locationViewController.load();
+        else refreshProfile.run();
+        return true;
+    }
+
     private void refreshPortrait(CharacterProfile member) {
         profile = member;
         portrait.show(member, StudentPortrait.image(member.fotografia(), 520, demoMode));
     }
 
     static String display(String value) {
-        return value == null || value.isBlank() ? "No registrado" : value;
+        return value == null || value.isBlank() ? tr("no_registrado") : value;
     }
 
     private static VBox panel(String title, String value) {
@@ -254,21 +292,24 @@ public final class StudentDetailController {
 
     @FXML
     private void goBack() {
-        returnToList.run();
+        if (mediaViewController.isBusy()) return;
+        leaveMagic(() -> {
+            locationViewController.setActive(false);
+            returnToList.run();
+        });
     }
 
     @FXML
     private void editStudent() {
-        if (profile != null && detailTabs.getSelectionModel().getSelectedItem() == personalTab) {
-            editAction.accept(profile);
-        }
+        if (profile == null || detailTabs.getSelectionModel().getSelectedItem() != personalTab
+                || mediaViewController.isBusy()) return;
+        leaveMagic(() -> editAction.accept(profile));
     }
 
     @FXML
     private void deleteMember() {
-        if (profile != null && detailTabs.getSelectionModel().getSelectedItem() == personalTab) {
-            deleteAction.accept(profile);
-        }
+        if (profile != null && detailTabs.getSelectionModel().getSelectedItem() == personalTab
+                && !magicViewController.isSaving() && !locationViewController.busy()) deleteAction.accept(profile);
     }
 
     void showDeleteFailure(String message) {
@@ -280,4 +321,16 @@ public final class StudentDetailController {
         setShown(feedback, true);
     }
 
+    boolean blocksClose() {
+        return mediaViewController.isBusy() || magicViewController.blocksClose() || locationViewController.blocksClose();
+    }
+
+    void leaveMagic(Runnable action) {
+        if (mediaViewController.isBusy()) return;
+        if (magicViewController.editing()) detailTabs.getSelectionModel().select(magicTab);
+        magicViewController.leave(() -> {
+            if (locationViewController.editing()) detailTabs.getSelectionModel().select(locationTab);
+            locationViewController.leave(action);
+        });
+    }
 }
