@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 from app.core.contexto import obtener_identificador_peticion
 
@@ -24,18 +26,44 @@ class FormateadorContextual(logging.Formatter):
         return linea
 
 
-def configurar_logging(nivel: str = "INFO") -> None:
+def configurar_logging(
+    nivel: str = "INFO",
+    archivo: Path | None = None,
+    tamano_maximo_bytes: int = 5 * 1024 * 1024,
+    copias: int = 5,
+) -> None:
     """Configura el log raíz de forma idempotente.
 
-    Los loggers de Uvicorn se dejan propagar para que todas las líneas usen el
-    mismo formato y el mismo identificador de petición.
+    Escribe siempre en la terminal y, si se indica `archivo`, también en un
+    archivo UTF-8 con rotación. Los loggers de Uvicorn se dejan propagar para
+    que todas las líneas usen el mismo formato y el mismo identificador de
+    petición.
     """
-    manejador = logging.StreamHandler()
-    manejador.setFormatter(FormateadorContextual())
+    formato = FormateadorContextual()
+    manejadores: list[logging.Handler] = []
+
+    manejador_consola = logging.StreamHandler()
+    manejador_consola.setFormatter(formato)
+    manejadores.append(manejador_consola)
+
+    if archivo is not None:
+        ruta = Path(archivo)
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        manejador_archivo = RotatingFileHandler(
+            ruta,
+            maxBytes=tamano_maximo_bytes,
+            backupCount=copias,
+            encoding="utf-8",
+        )
+        manejador_archivo.setFormatter(formato)
+        manejadores.append(manejador_archivo)
 
     raiz = logging.getLogger()
+    for anterior in raiz.handlers:
+        anterior.close()
     raiz.handlers.clear()
-    raiz.addHandler(manejador)
+    for manejador in manejadores:
+        raiz.addHandler(manejador)
     raiz.setLevel(nivel.upper())
 
     for nombre in ("uvicorn", "uvicorn.error"):

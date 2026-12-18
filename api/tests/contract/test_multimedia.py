@@ -105,9 +105,13 @@ def test_el_retrato_subido_pasa_a_ser_la_imagen_visible_de_la_ficha(
 def test_la_url_publica_configurada_manda_sobre_la_del_servidor(
     servicio_personajes: ServicioPersonajes,
     servicio_multimedia: ServicioMultimedia,
+    tmp_path: Path,
 ) -> None:
     configuracion = Configuracion(
-        entorno="pruebas", url_publica="https://anuario.example.com/", _env_file=None
+        entorno="pruebas",
+        url_publica="https://anuario.example.com/",
+        log_archivo=tmp_path / "api.log",
+        _env_file=None,
     )
     with TestClient(crear_aplicacion(configuracion)) as cliente:
         cliente.app.state.servicio_personajes = servicio_personajes
