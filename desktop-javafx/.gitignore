@@ -13,6 +13,7 @@ out/
 target/
 *.class
 *.log
+logs/
 
 # ==========================================
 # Datos locales de demostración
@@ -67,3 +68,8 @@ SKILL.md
 .cursorrules
 .windsurfrules
 .mcp.json
+
+# ==========================================
+# Configuración privada de cartografía
+# ==========================================
+/cartografia/google-maps-config.json
