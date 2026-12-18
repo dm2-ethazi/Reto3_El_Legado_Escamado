@@ -1,16 +1,22 @@
 package com.dm2.anuariomagico
 
+import android.Manifest
+import android.app.Dialog
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -67,11 +73,26 @@ class FichaActivity : BaseScreen() {
     private var casaActual: String? = null
     private var imagenActual: String? = null
     private var pidiendo = false
+    private var uriFotoPerfil: Uri? = null
 
     /** Imagen elegida con el botón de cámara: se sube como retrato de la ficha. */
     private val selectorImagenes =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) subirPerfil(uri)
+        }
+
+    /** Foto hecha con la cámara del sistema: se sube como retrato. */
+    private val tomarFoto =
+        registerForActivityResult(ActivityResultContracts.TakePicture()) { hecha ->
+            val uri = uriFotoPerfil
+            if (hecha && uri != null) subirPerfil(uri)
+        }
+
+    /** Permiso de cámara para hacer la foto de perfil. */
+    private val permisoCamara =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
+            if (concedido) abrirCamara()
+            else Toast.makeText(this, R.string.camara_permiso_denegado, Toast.LENGTH_LONG).show()
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,6 +105,9 @@ class FichaActivity : BaseScreen() {
         nombre = findViewById(R.id.nombreFicha)
         casa = findViewById(R.id.casaFicha)
         foto = findViewById(R.id.foto)
+        // Pulsar la foto de perfil la abre a pantalla completa; la cámara sigue
+        // en su botón, que solo cambia la foto.
+        findViewById<View>(R.id.fotoCaja).setOnClickListener { verFotoPerfil() }
         btnCamara = findViewById(R.id.btnCamara)
         btnCamara.setOnClickListener { abrirMenuFoto() }
 
@@ -215,6 +239,30 @@ class FichaActivity : BaseScreen() {
 
     }
 
+    /** Foto de perfil a pantalla completa; un toque la cierra. */
+    private fun verFotoPerfil() {
+        val url = imagenActual
+        if (url.isNullOrBlank()) return
+        val vista = ImageView(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.BLACK)
+            contentDescription = getString(R.string.ficha_view_photo)
+        }
+        ImageCache.cargar(url, vista)
+        val dialogo = Dialog(this)
+        dialogo.setContentView(vista)
+        vista.setOnClickListener { dialogo.dismiss() }
+        dialogo.show()
+        dialogo.window?.setLayout(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+    }
+
     /** Menú del botón de cámara: hacer la foto o buscar una en el dispositivo. */
     private fun abrirMenuFoto() {
         val opciones = arrayOf(
@@ -225,12 +273,29 @@ class FichaActivity : BaseScreen() {
             .setTitle(R.string.ficha_camera)
             .setItems(opciones) { _, cual ->
                 when (cual) {
-                    // Todavía no hay captura con la cámara: se avisa y no se hace nada.
-                    0 -> Toast.makeText(this, R.string.ficha_photo_soon, Toast.LENGTH_SHORT).show()
+                    0 -> pedirCamara()
                     1 -> selectorImagenes.launch("image/*")
                 }
             }
             .show()
+    }
+
+    /** Pide permiso de cámara si hace falta y abre la cámara del sistema. */
+    private fun pedirCamara() {
+        val concedido = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        if (concedido) abrirCamara() else permisoCamara.launch(Manifest.permission.CAMERA)
+    }
+
+    private fun abrirCamara() {
+        val destino = Archivos.nuevoDestino(this, "perfil", "jpg")
+        if (destino == null) {
+            Toast.makeText(this, R.string.camara_error, Toast.LENGTH_SHORT).show()
+            return
+        }
+        uriFotoPerfil = destino
+        runCatching { tomarFoto.launch(destino) }
+            .onFailure { Toast.makeText(this, R.string.camara_error, Toast.LENGTH_SHORT).show() }
     }
 
     /** POST al retrato de la ficha y, si va bien, se repinta la cabecera. */
@@ -242,12 +307,13 @@ class FichaActivity : BaseScreen() {
         }
 
         btnCamara.isEnabled = false
-        Toast.makeText(this, R.string.subida_en_curso, Toast.LENGTH_SHORT).show()
+        mostrarSubiendo()
 
         Thread {
             val resultado = runCatching { ApiClient.subirImagen(this, id, uri, perfil = true) }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
+                ocultarSubiendo()
                 btnCamara.isEnabled = true
                 resultado.onSuccess { imagen ->
                     imagenActual = imagen.url ?: imagenActual

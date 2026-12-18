@@ -11,6 +11,12 @@
     <string name="about_label">Acerca de</string>
     <string name="about_text">Busca personajes, filtra por casa y consulta su ficha. Cambia la foto de perfil desde la cámara o la galería, añade imágenes y vídeos de hasta 60 segundos y guarda tu lugar favorito por GPS.</string>
 
+    <!-- Idioma -->
+    <string name="home_language_label">Idioma</string>
+    <string name="lang_es">Español</string>
+    <string name="lang_eu">Euskara</string>
+    <string name="lang_en">English</string>
+
     <!-- Estado de conexión -->
     <string name="connection_label">Conexión</string>
     <string name="connection_status">Sin comprobar</string>
@@ -39,14 +45,15 @@
     <string name="alumnado_error_body">Comprueba que FastAPI responde en %1$s</string>
     <string name="alumnado_retry">Reintentar</string>
     <string name="alumnado_refresh">Actualizar el listado</string>
+    <string name="multimedia_refresh">Recargar los medios</string>
     <string name="back">Volver</string>
 
     <!-- Conexión -->
     <string name="conexion_title">Conexión</string>
     <string name="conexion_server">Servidor</string>
     <string name="conexion_server_label">Dirección de la API</string>
-    <string name="conexion_url_hint">http://172.20.106.108:8000</string>
-    <string name="conexion_url_invalid">Dirección no válida. Usa http://host:puerto, por ejemplo http://172.20.106.108:8000</string>
+    <string name="conexion_url_hint">https://uncivil-kindred-clock.ngrok-free.dev</string>
+    <string name="conexion_url_invalid">Dirección no válida. Usa http(s)://host, por ejemplo https://uncivil-kindred-clock.ngrok-free.dev</string>
     <string name="conexion_health">Salud de la API</string>
     <string name="conexion_endpoint">Endpoint</string>
     <string name="conexion_version">Versión</string>
@@ -94,17 +101,18 @@
     <!-- Medios de la ficha -->
     <string name="ficha_media_title">Medios disponibles</string>
     <string name="ficha_camera">Cambiar la foto de perfil</string>
+    <string name="ficha_view_photo">Ver la foto de perfil</string>
     <string name="ficha_take_photo">Hacer foto</string>
     <string name="ficha_pick_gallery">Elegir de galería</string>
     <string name="ficha_photo_soon">La cámara todavía no está disponible</string>
     <string name="ficha_multimedia">Multimedia</string>
-    <string name="multimedia_title_name">Multimedia del %1$s</string>
     <string name="multimedia_tab_images">Imágenes (%1$d)</string>
     <string name="multimedia_tab_videos">Vídeos (%1$d)</string>
     <string name="multimedia_tab_places">Lugares (%1$d)</string>
     <string name="multimedia_add_image">Añadir imagen</string>
     <string name="multimedia_add_video">Añadir vídeo</string>
     <string name="multimedia_add_place">Añadir lugar</string>
+    <string name="multimedia_edit">Modificar</string>
     <string name="multimedia_empty_images">Todavía no hay imágenes</string>
     <string name="multimedia_empty_videos">Todavía no hay vídeos</string>
     <string name="multimedia_empty_places">Todavía no hay lugares guardados</string>
@@ -112,6 +120,10 @@
     <string name="multimedia_delete">Eliminar</string>
     <string name="multimedia_removed">Medio eliminado</string>
     <string name="multimedia_api_locked">Este medio viene de la API y no se puede quitar desde la app.</string>
+    <string name="multimedia_place_removed">Ubicación eliminada</string>
+    <string name="multimedia_video_error">No se pudo reproducir el vídeo</string>
+    <string name="video_cargando">Cargando vídeo…</string>
+    <string name="multimedia_close">Cerrar</string>
 
     <!-- Añadir imagen -->
     <string name="agregar_imagen_title">Añadir imagen</string>
@@ -144,16 +156,42 @@
 
     <!-- Añadir ubicación -->
     <string name="agregar_ubicacion_title">Añadir ubicación</string>
+    <string name="agregar_ubicacion_edit_title">Modificar ubicación</string>
+    <string name="agregar_place_updated">Ubicación actualizada: %1$s</string>
+    <string name="agregar_place_saving">Guardando ubicación…</string>
+    <string name="agregar_place_error">No se pudo guardar la ubicación</string>
     <string name="agregar_place_name">Nombre del lugar</string>
     <string name="agregar_place_hint">Ej.: Lago Esmeralda</string>
+    <string name="agregar_lat_hint">41.380881</string>
+    <string name="agregar_lng_hint">2.122818</string>
+    <string name="agregar_place_bad_coords">Latitud entre -90 y 90 y longitud entre -180 y 180</string>
     <string name="agregar_lat">Latitud</string>
     <string name="agregar_lng">Longitud</string>
     <string name="agregar_save_place">Guardar ubicación</string>
     <string name="agregar_place_no_name">Escribe el nombre del lugar</string>
     <string name="agregar_place_no_point">Toca el mapa para marcar el lugar</string>
     <string name="agregar_place_saved">Ubicación guardada: %1$s</string>
-    <string name="agregar_place_here">Todavía no se lee tu ubicación</string>
+    <string name="agregar_place_here">Centrar en mi ubicación</string>
     <string name="agregar_map">Mapa del lugar</string>
+    <string name="gps_permiso_denegado">Sin permiso de ubicación. Puedes marcar el lugar en el mapa o escribir las coordenadas.</string>
+    <string name="gps_sin_senal">No hay ubicación disponible. Activa el GPS o marca el lugar en el mapa.</string>
+
+    <!-- Cámara, permisos y subida de vídeo -->
+    <string name="camara_permiso_denegado">Sin permiso de cámara. Puedes elegir una imagen de la galería.</string>
+    <string name="camara_error">No se pudo abrir la cámara</string>
+    <string name="agregar_record_video">Grabar vídeo</string>
+    <string name="agregar_video_permiso">Sin permiso de cámara o micrófono. Puedes elegir un vídeo de la galería.</string>
+    <string name="agregar_too_short">Demasiado corto</string>
+    <string name="agregar_bad_type">Formato no válido</string>
+    <string name="agregar_too_big">Demasiado grande</string>
+    <string name="agregar_not_valid">No válido</string>
+    <string name="agregar_video_mime">Solo se admiten vídeos MP4 o WebM</string>
+    <string name="agregar_video_grande">El vídeo pasa de 50 MB</string>
+    <string name="agregar_video_corto">El vídeo es demasiado corto</string>
+    <string name="subiendo_video">Subiendo el vídeo…</string>
+    <string name="agregar_video_subido">Vídeo añadido a la galería</string>
+    <string name="agregar_video_api_error">No se pudo subir el vídeo</string>
+    <string name="agregar_video_saving">Guardando vídeo…</string>
 
     <string name="ficha_video_local">Vídeo del dispositivo</string>
     <string name="ficha_media_image">Imagen · %1$s · %2$s</string>
