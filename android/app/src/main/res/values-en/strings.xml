@@ -45,6 +45,7 @@
     <string name="alumnado_error_body">Check that FastAPI responds at %1$s</string>
     <string name="alumnado_retry">Retry</string>
     <string name="alumnado_refresh">Refresh the list</string>
+    <string name="multimedia_refresh">Refresh the media</string>
     <string name="back">Back</string>
 
     <!-- Connection -->
@@ -100,11 +101,11 @@
     <!-- Profile media -->
     <string name="ficha_media_title">Available media</string>
     <string name="ficha_camera">Change the profile photo</string>
+    <string name="ficha_view_photo">View the profile photo</string>
     <string name="ficha_take_photo">Take photo</string>
     <string name="ficha_pick_gallery">Choose from gallery</string>
     <string name="ficha_photo_soon">The camera is not available yet</string>
     <string name="ficha_multimedia">Multimedia</string>
-    <string name="multimedia_title_name">Multimedia of %1$s</string>
     <string name="multimedia_tab_images">Images (%1$d)</string>
     <string name="multimedia_tab_videos">Videos (%1$d)</string>
     <string name="multimedia_tab_places">Places (%1$d)</string>

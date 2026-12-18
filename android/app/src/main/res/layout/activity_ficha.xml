@@ -32,10 +32,14 @@
                 android:layout_gravity="center_horizontal">
 
             <FrameLayout
+                android:id="@+id/fotoCaja"
                 android:layout_width="104dp"
                 android:layout_height="104dp"
                 android:background="@drawable/bg_avatar_placeholder"
-                android:clipToOutline="true">
+                android:clickable="true"
+                android:clipToOutline="true"
+                android:contentDescription="@string/ficha_view_photo"
+                android:focusable="true">
 
                 <TextView
                     android:id="@+id/inicial"

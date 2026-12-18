@@ -47,13 +47,13 @@ La app lee la dirección base de `SharedPreferences` (`Ajustes.kt`), así que se
 ### Inicio (`MainActivity`)
 - Portada del anuario con indicador del estado de la API: **Conectado** (verde), **Parcial** (naranja) o **Sin conexión** (rojo).
 - Al entrar o volver a la pantalla se consulta `GET /api/v1/health`; mientras se espera se ven tres puntos en movimiento.
-- Desplegable **Idioma** (Español, Euskara, English) que cambia el idioma de toda la app y se guarda entre sesiones.
+- Desplegable **Idioma** (Español, Euskara, English) en una píldora crema con borde marrón que cambia el idioma de toda la app y se guarda entre sesiones. El título y el selector van sobre una lámina de pergamino para leerse sobre el castillo.
 - Accesos a **Alumnado** y **Conexión**.
 
 ## Idiomas
 
 - Textos en `res/values/strings.xml` (español, por defecto), `res/values-eu/strings.xml` (euskera) y `res/values-en/strings.xml` (inglés). Las tres versiones tienen las mismas claves.
-- El idioma se elige en el desplegable de la pantalla de Inicio; `Idioma.kt` aplica el cambio con `AppCompatDelegate.setApplicationLocales` y la app se recrea con los textos nuevos.
+- El idioma se elige en la píldora crema de Inicio o en la de la barra superior (ES, EU, EN), que aparece en todas las pantallas interiores; `Idioma.kt` aplica el cambio con `AppCompatDelegate.setApplicationLocales` y la app se recrea con los textos nuevos.
 - Android 13 o superior guarda el idioma en el sistema; en Android 11 y 12 lo guarda AppCompat mediante el servicio `AppLocalesMetadataHolderService` del manifiesto (`autoStoreLocales=true`).
 - Sin elección guardada, sigue el idioma del dispositivo si es euskera o inglés; si no, usa el español.
 
@@ -78,12 +78,14 @@ La app lee la dirección base de `SharedPreferences` (`Ajustes.kt`), así que se
 - Dato verificado antes que aproximado: si falta el real, se muestra el provisional con la etiqueta «Nacimiento provisional» o «Nacionalidad provisional».
 - Fecha en formato `dd/MM/yyyy`.
 - Un 404 muestra «Ese identificador no existe en la API» sin botón; un fallo de red muestra el error con **Reintentar**.
+- Al pulsar la **foto de perfil** se abre a pantalla completa; un toque la cierra.
 - **Botón de cámara**: abre un menú con **Hacer foto** y **Elegir de galería**. **Hacer foto** pide permiso de cámara y abre la cámara del sistema; la foto se sube como retrato con `POST /api/v1/personajes/{id}/multimedia/perfil`. **Elegir de galería** abre el selector de imágenes y sube el archivo como retrato. Si se deniega el permiso, se avisa y la app sigue funcionando.
 - Mientras sube una imagen se ve un diálogo con rueda y «Subiendo la imagen…».
 - Botón **Multimedia** para abrir la galería del alumno.
 
 ### Multimedia (`MultimediaActivity`)
 - Galería con pestañas y contador: **Imágenes (n)**, **Vídeos (n)** y **Lugares (n)**.
+- Botón de recarga en la barra superior, como en Alumnado; vuelve a pedir el detalle del alumno.
 - Rejilla de dos columnas con tarjetas cuadradas; cada tarjeta tiene su pie con tipo, tamaño y, en vídeo, duración. En horizontal, la galería tiene dos columnas como la ficha: alumno y pestañas a la izquierda y rejilla a la derecha.
 - Pestaña **Imágenes**: trae las imágenes de la API (`detalle.imagenes`) y muestra el archivo desde `/api/v1/multimedia/{id}/contenido`. Al pulsar una tarjeta se abre la imagen a pantalla completa. El menú «…» de cada imagen permite **Eliminar** (`DELETE /api/v1/multimedia/{id}`, 204). La tarjeta **Añadir imagen** abre la pantalla de subida.
 - Pestaña **Vídeos**: muestra los vídeos que devuelve la API. Al pulsar una tarjeta se abre `ReproductorActivity` a pantalla completa con controles, botón de volver arriba a la izquierda y la pantalla encendida (`FLAG_KEEP_SCREEN_ON`). El vídeo remoto se descarga antes al caché de la app («Cargando vídeo…») y se reproduce desde el archivo local, porque el servidor no atiende peticiones `Range` y entrega siempre el archivo completo con un 200. El menú «…» permite **Eliminar** (`DELETE /api/v1/multimedia/{id}`). **Añadir vídeo** abre el formulario de vídeo.

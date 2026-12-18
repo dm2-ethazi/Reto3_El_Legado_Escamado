@@ -45,6 +45,7 @@
     <string name="alumnado_error_body">Egiaztatu FastAPI %1$s helbidean erantzuten duen</string>
     <string name="alumnado_retry">Saiatu berriro</string>
     <string name="alumnado_refresh">Eguneratu zerrenda</string>
+    <string name="multimedia_refresh">Berritu multimedia</string>
     <string name="back">Itzuli</string>
 
     <!-- Konexioa -->
@@ -100,11 +101,11 @@
     <!-- Fitxaren multimedia -->
     <string name="ficha_media_title">Multimedia eskuragarriak</string>
     <string name="ficha_camera">Aldatu profil-argazkia</string>
+    <string name="ficha_view_photo">Ikusi profil-argazkia</string>
     <string name="ficha_take_photo">Atera argazkia</string>
     <string name="ficha_pick_gallery">Aukeratu galeriatik</string>
     <string name="ficha_photo_soon">Kamera oraindik ez dago erabilgarri</string>
     <string name="ficha_multimedia">Multimedia</string>
-    <string name="multimedia_title_name">%1$s: multimedia</string>
     <string name="multimedia_tab_images">Irudiak (%1$d)</string>
     <string name="multimedia_tab_videos">Bideoak (%1$d)</string>
     <string name="multimedia_tab_places">Lekuak (%1$d)</string>

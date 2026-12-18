@@ -45,6 +45,7 @@
     <string name="alumnado_error_body">Comprueba que FastAPI responde en %1$s</string>
     <string name="alumnado_retry">Reintentar</string>
     <string name="alumnado_refresh">Actualizar el listado</string>
+    <string name="multimedia_refresh">Recargar los medios</string>
     <string name="back">Volver</string>
 
     <!-- Conexión -->
@@ -100,11 +101,11 @@
     <!-- Medios de la ficha -->
     <string name="ficha_media_title">Medios disponibles</string>
     <string name="ficha_camera">Cambiar la foto de perfil</string>
+    <string name="ficha_view_photo">Ver la foto de perfil</string>
     <string name="ficha_take_photo">Hacer foto</string>
     <string name="ficha_pick_gallery">Elegir de galería</string>
     <string name="ficha_photo_soon">La cámara todavía no está disponible</string>
     <string name="ficha_multimedia">Multimedia</string>
-    <string name="multimedia_title_name">Multimedia del %1$s</string>
     <string name="multimedia_tab_images">Imágenes (%1$d)</string>
     <string name="multimedia_tab_videos">Vídeos (%1$d)</string>
     <string name="multimedia_tab_places">Lugares (%1$d)</string>

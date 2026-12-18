@@ -1,12 +1,15 @@
 package com.dm2.anuariomagico
 
 import android.Manifest
+import android.app.Dialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
@@ -102,6 +105,9 @@ class FichaActivity : BaseScreen() {
         nombre = findViewById(R.id.nombreFicha)
         casa = findViewById(R.id.casaFicha)
         foto = findViewById(R.id.foto)
+        // Pulsar la foto de perfil la abre a pantalla completa; la cámara sigue
+        // en su botón, que solo cambia la foto.
+        findViewById<View>(R.id.fotoCaja).setOnClickListener { verFotoPerfil() }
         btnCamara = findViewById(R.id.btnCamara)
         btnCamara.setOnClickListener { abrirMenuFoto() }
 
@@ -231,6 +237,30 @@ class FichaActivity : BaseScreen() {
             fichaDescripcion.text = detalle.descripcion
         }
 
+    }
+
+    /** Foto de perfil a pantalla completa; un toque la cierra. */
+    private fun verFotoPerfil() {
+        val url = imagenActual
+        if (url.isNullOrBlank()) return
+        val vista = ImageView(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.BLACK)
+            contentDescription = getString(R.string.ficha_view_photo)
+        }
+        ImageCache.cargar(url, vista)
+        val dialogo = Dialog(this)
+        dialogo.setContentView(vista)
+        vista.setOnClickListener { dialogo.dismiss() }
+        dialogo.show()
+        dialogo.window?.setLayout(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
     }
 
     /** Menú del botón de cámara: hacer la foto o buscar una en el dispositivo. */

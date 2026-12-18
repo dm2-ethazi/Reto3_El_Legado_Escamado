@@ -68,6 +68,8 @@ class MultimediaActivity : BaseScreen() {
     private lateinit var tabImagenes: TextView
     private lateinit var tabVideos: TextView
     private lateinit var tabLugares: TextView
+    private lateinit var actualizar: ImageButton
+    private var cargando = false
 
     /** Al volver de añadir algo se repinta la rejilla. */
     private val agregar = registerForActivityResult(
@@ -91,8 +93,8 @@ class MultimediaActivity : BaseScreen() {
         scrollPendiente = savedInstanceState?.getInt(ESTADO_SCROLL, 0)?.takeIf { it > 0 }
 
         val nombre = intent.getStringExtra(EXTRA_NOMBRE).orEmpty()
-        findViewById<TextView>(R.id.appBarTitle).text =
-            getString(R.string.multimedia_title_name, nombre)
+        // Título corto y centrado; el nombre del alumno ya se ve en la cabecera.
+        findViewById<TextView>(R.id.appBarTitle).text = getString(R.string.ficha_multimedia)
         findViewById<TextView>(R.id.mmNombre).text = nombre
         findViewById<TextView>(R.id.mmInicial).text = nombre.trim().take(1).uppercase()
         Casas.pintarPildora(findViewById(R.id.mmCasa), intent.getStringExtra(EXTRA_CASA))
@@ -111,6 +113,12 @@ class MultimediaActivity : BaseScreen() {
         tabVideos.setOnClickListener { cambiar(Pestana.VIDEOS) }
         tabLugares.setOnClickListener { cambiar(Pestana.LUGARES) }
 
+        // Botón de recarga de la barra superior, como en el listado de alumnado.
+        actualizar = findViewById(R.id.btnRefresh)
+        actualizar.visibility = View.VISIBLE
+        actualizar.contentDescription = getString(R.string.multimedia_refresh)
+        actualizar.setOnClickListener { cargar() }
+
         repintar()
         cargar()
     }
@@ -124,12 +132,18 @@ class MultimediaActivity : BaseScreen() {
     /** Imágenes y vídeos que trae la API para este alumno. */
     private fun cargar() {
         val id = intent.getStringExtra(EXTRA_ID).orEmpty().trim()
-        if (id.isBlank()) return
+        if (id.isBlank() || cargando) return
+        cargando = true
+        actualizar.isEnabled = false
+        actualizar.alpha = 0.55f
 
         Thread {
             val resultado = runCatching { ApiClient.ficha(this, id) }
             runOnUiThread {
+                cargando = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
+                actualizar.isEnabled = true
+                actualizar.alpha = 1f
                 resultado.onSuccess { detalle ->
                     imagenesApi = detalle.imagenes
                     videosApi = detalle.videos
@@ -140,6 +154,12 @@ class MultimediaActivity : BaseScreen() {
                         ImageCache.cargar(imagenActual, findViewById(R.id.mmFoto))
                     }
                     repintar()
+                }.onFailure { error ->
+                    Toast.makeText(
+                        this,
+                        error.message ?: getString(R.string.alumnado_error_title),
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
         }.start()

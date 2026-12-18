@@ -22,8 +22,8 @@
             android:includeFontPadding="false"
             android:letterSpacing="0.02"
             android:maxLines="1"
-            android:paddingStart="48dp"
-            android:paddingEnd="48dp"
+            android:paddingStart="108dp"
+            android:paddingEnd="108dp"
             android:textColor="@color/magic_parchment"
             android:textSize="19sp"
             android:textFontWeight="500" />
@@ -38,13 +38,26 @@
             android:contentDescription="@string/back"
             android:src="@drawable/ic_back" />
 
-        <!-- Solo aparece en pantallas que recargan datos, como Alumnado. -->
+        <!-- Desplegable de idioma: botón dorado con el código actual, en todas las pantallas. -->
+        <Spinner
+            android:id="@+id/languageSpinner"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end|center_vertical"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_lang_pill"
+            android:contentDescription="@string/home_language_label"
+            android:minHeight="38dp"
+            android:minWidth="44dp"
+            android:spinnerMode="dropdown" />
+
+        <!-- Solo aparece en pantallas que recargan datos, como Alumnado o Multimedia. -->
         <ImageButton
             android:id="@+id/btnRefresh"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:layout_gravity="end|center_vertical"
-            android:layout_marginEnd="2dp"
+            android:layout_marginEnd="58dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/alumnado_refresh"
             android:src="@drawable/ic_sync"

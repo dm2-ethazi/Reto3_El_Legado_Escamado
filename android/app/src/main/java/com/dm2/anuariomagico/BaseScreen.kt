@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.view.View
 import android.widget.ImageView
+import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -44,6 +45,10 @@ abstract class BaseScreen : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.btnBack)?.setOnClickListener { finish() }
+        // Botón de idioma de la barra superior: está en todas las pantallas interiores.
+        findViewById<Spinner>(R.id.languageSpinner)?.let {
+            Idioma.configurarSelector(this, it, compacto = true)
+        }
         conectarNav(navActivo)
     }
 
