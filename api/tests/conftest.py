@@ -23,9 +23,14 @@ from tests.fixtures.servicio_salud import ServicioSaludFalso
 
 
 @pytest.fixture
-def configuracion() -> Configuracion:
+def configuracion(tmp_path: Path) -> Configuracion:
     """Configuración aislada que no lee el .env del proyecto."""
-    return Configuracion(entorno="pruebas", nivel_log="WARNING", _env_file=None)
+    return Configuracion(
+        entorno="pruebas",
+        nivel_log="WARNING",
+        log_archivo=tmp_path / "api.log",
+        _env_file=None,
+    )
 
 
 @pytest.fixture

@@ -52,7 +52,12 @@ def crear_aplicacion(configuracion: Configuracion | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def ciclo_vida(aplicacion: FastAPI) -> AsyncIterator[None]:
-        configurar_logging(configuracion_actual.nivel_log)
+        configurar_logging(
+            configuracion_actual.nivel_log,
+            archivo=configuracion_actual.log_archivo,
+            tamano_maximo_bytes=configuracion_actual.log_tamano_maximo_bytes,
+            copias=configuracion_actual.log_copias,
+        )
         aplicacion.state.configuracion = configuracion_actual
         aplicacion.state.servicio_salud = construir_servicio_salud(configuracion_actual, VERSION)
         aplicacion.state.servicio_personajes = construir_servicio_personajes(configuracion_actual)

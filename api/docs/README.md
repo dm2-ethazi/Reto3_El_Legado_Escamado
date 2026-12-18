@@ -349,10 +349,20 @@ Se lee de variables de entorno o de `api/.env` (ver `.env.example`). Las
 contraseñas se declaran como `SecretStr`, así que no aparecen en logs ni en
 OpenAPI.
 
+Los logs salen por la terminal y, además, se guardan en `api/logs/api.log`
+(ruta relativa a `api/`). Cada línea lleva fecha UTC, nivel, `request_id`,
+operación y lote cuando existen. El archivo rota al llegar a 5 MiB y conserva
+hasta 5 copias (`api.log.1` … `api.log.5`), en UTF-8. El directorio `logs/` se
+crea solo y los `.log` están en `.gitignore`. Los comandos de consola
+(`cli.py`, `recuperar.py`, `limpieza.py`) siguen escribiendo solo por terminal.
+
 | Variable | Por defecto | Uso |
 | --- | --- | --- |
 | `ENTORNO` | `desarrollo` | Etiqueta del despliegue |
 | `NIVEL_LOG` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
+| `LOG_ARCHIVO` | `logs/api.log` | Archivo de log con rotación; una ruta relativa se resuelve desde `api/` |
+| `LOG_TAMANO_MAXIMO_BYTES` | `5242880` | Tamaño (5 MiB) al que rota el archivo de log |
+| `LOG_COPIAS` | `5` | Copias rotadas que se conservan (`api.log.1` … `api.log.5`) |
 | `API_HOST` | `0.0.0.0` | Escucha en todas las interfaces; `127.0.0.1` la deja solo en este equipo |
 | `API_PUERTO` | `8000` | Puerto del servidor |
 | `POSTGRES_HOST` / `POSTGRES_PUERTO` | `localhost` / `5432` | Servidor de base de datos |

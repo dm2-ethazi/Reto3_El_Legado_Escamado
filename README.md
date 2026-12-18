@@ -42,6 +42,8 @@ del catálogo, GPS, medios de imagen y vídeo, y complementos de magia en XML.
   `DELETE /api/v1/multimedia/{id}`, que admite `If-Match` sobre la revisión.
 - La importación se lanza con `POST /api/v1/importaciones` y el CSV
   simplificado se descarga con `GET /api/v1/exportaciones/csv`.
+- Los logs salen por la terminal y también se guardan en `api/logs/api.log`, con
+  rotación a 5 MiB y hasta 5 copias.
 
 ## Metodología de trabajo
 

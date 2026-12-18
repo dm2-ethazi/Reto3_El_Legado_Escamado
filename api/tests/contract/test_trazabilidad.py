@@ -3,11 +3,12 @@
 import logging
 from collections.abc import Iterator
 from io import StringIO
+from pathlib import Path
 from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
-from app.core.logging import FormateadorContextual
+from app.core.logging import FormateadorContextual, configurar_logging
 from fastapi.testclient import TestClient
 
 from tests.fixtures.repositorios import RepositorioPersonajesMemoria
@@ -147,3 +148,31 @@ def test_error_500_saneado(
         f"request_id={identificador}" in linea and "Error no controlado" in linea
         for linea in lineas
     )
+
+
+def test_logs_se_guardan_en_archivo_con_rotacion(tmp_path: Path) -> None:
+    archivo = tmp_path / "logs" / "api.log"
+    raiz = logging.getLogger()
+    manejadores_anteriores = list(raiz.handlers)
+    nivel_anterior = raiz.level
+
+    try:
+        configurar_logging("INFO", archivo=archivo, tamano_maximo_bytes=200, copias=2)
+        logger = logging.getLogger("app.prueba")
+        for numero in range(20):
+            logger.info("Linea de prueba %s con relleno para rotar", numero)
+        for manejador in list(raiz.handlers):
+            manejador.flush()
+
+        contenido = archivo.read_text(encoding="utf-8")
+        rotados = sorted(tmp_path.glob("logs/api.log*"))
+
+        assert "Linea de prueba" in contenido
+        assert len(rotados) >= 2
+    finally:
+        for manejador in list(raiz.handlers):
+            manejador.close()
+        raiz.handlers.clear()
+        for manejador in manejadores_anteriores:
+            raiz.addHandler(manejador)
+        raiz.setLevel(nivel_anterior)
