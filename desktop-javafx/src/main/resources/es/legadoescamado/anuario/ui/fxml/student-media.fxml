@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.layout.BorderPane?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="es.legadoescamado.anuario.ui.StudentMediaController"
+            fx:id="root" minWidth="0" minHeight="0" stylesheets="@../css/student-media.css"/>

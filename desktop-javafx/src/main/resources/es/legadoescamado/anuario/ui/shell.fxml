@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.geometry.Rectangle2D?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.SVGPath?>
+
+<BorderPane fx:id="shell" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="es.legadoescamado.anuario.ui.ShellController" minHeight="0">
+    <left>
+        <VBox fx:id="sidebar" minHeight="0" styleClass="sidebar">
+                <VBox fx:id="brand" alignment="CENTER" styleClass="brand">
+                    <StackPane fx:id="brandMark" minHeight="1">
+                        <ImageView fx:id="brandLogo" managed="false" preserveRatio="true" smooth="true" mouseTransparent="true"
+                                   accessibleText="El Legado Escamado">
+                            <image><Image url="@../../../../images/logos/logo-con-nombre.png"/></image>
+                            <viewport><Rectangle2D minX="100" minY="50" width="824" height="926"/></viewport>
+                        </ImageView>
+                    </StackPane>
+                    <Label fx:id="brandTitle" text="Anuario Digital" styleClass="brand-title"/>
+                    <Label fx:id="brandSubtitle" text="Academia de Magia" styleClass="brand-subtitle"/>
+                </VBox>
+                <VBox fx:id="menu" minHeight="-Infinity" styleClass="menu" accessibleText="Navegación principal"/>
+                <Region VBox.vgrow="ALWAYS"/>
+                <VBox minHeight="-Infinity" styleClass="connection-panel">
+                    <Label fx:id="connectionStatus" text="Conexión con FastAPI" wrapText="true" styleClass="connection-status"/>
+                    <Label fx:id="connectionDetail" wrapText="true" styleClass="connection-detail"/>
+                    <Label fx:id="connectionSecondary" wrapText="true" styleClass="connection-detail"/>
+                    <Button fx:id="refreshConnection" text="Comprobar conexión" onAction="#checkConnection"
+                            maxWidth="Infinity" styleClass="connection-action"/>
+                </VBox>
+        </VBox>
+    </left>
+    <center>
+        <StackPane fx:id="mainArea" minWidth="0" styleClass="main-area">
+            <ImageView fx:id="mainBackground" managed="false" mouseTransparent="true"
+                       preserveRatio="true" smooth="true">
+                <image><Image url="@../../../../images/backgrounds/castillo-pergamino.png"/></image>
+            </ImageView>
+            <ScrollPane fx:id="viewport" fitToWidth="true" hbarPolicy="NEVER" styleClass="content-viewport">
+                <content>
+                    <VBox fx:id="dashboard" alignment="CENTER" styleClass="dashboard">
+                        <StackPane fx:id="hero" minWidth="0"
+                                   VBox.vgrow="ALWAYS" styleClass="hero">
+                            <VBox alignment="CENTER" styleClass="hero-copy">
+                                <Label text="Bienvenido al" styleClass="hero-intro"/>
+                                <Label text="Anuario Digital" wrapText="true" textAlignment="CENTER" styleClass="hero-title"/>
+                                <Label text="Academia de Magia" styleClass="hero-subtitle"/>
+                                <SVGPath styleClass="hero-divider" content="M0 12 Q29 11 129 11 L129 13 Q29 13 0 12 Z
+                                         M169 11 Q269 11 298 12 Q269 13 169 13 Z
+                                         M149 0 Q151 10 161 12 Q151 14 149 24 Q147 14 137 12 Q147 10 149 0 Z"/>
+                            </VBox>
+                        </StackPane>
+                        <GridPane fx:id="shortcuts" styleClass="shortcut-grid" VBox.vgrow="ALWAYS"/>
+                    </VBox>
+                </content>
+            </ScrollPane>
+        </StackPane>
+    </center>
+</BorderPane>

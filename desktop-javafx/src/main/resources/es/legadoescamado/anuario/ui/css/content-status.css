@@ -1,0 +1,56 @@
+.content-status, .content-status > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+.content-status-area {
+    -fx-padding: 0.75em;
+}
+.content-status-card {
+    -fx-max-width: 34em;
+    -fx-spacing: 0.7em;
+    -fx-padding: 1.65em 1.75em;
+    -fx-background-color: -anuario-paper;
+    -fx-background-radius: 0.65em;
+    -fx-border-color: -anuario-taupe;
+    -fx-border-radius: 0.65em;
+}
+.content-status-badge {
+    -fx-padding: 0.72em;
+    -fx-background-color: derive(-anuario-error, 85%);
+    -fx-background-radius: 100em;
+}
+.content-status-warning {
+    -fx-pref-width: 2em;
+    -fx-pref-height: 2em;
+}
+.content-status-warning .line-icon {
+    -fx-stroke: -anuario-error;
+    -fx-stroke-width: 1.7;
+}
+.content-status-progress {
+    -fx-pref-width: 2em;
+    -fx-pref-height: 2em;
+    -fx-max-width: 2em;
+    -fx-max-height: 2em;
+    -fx-progress-color: -anuario-brown;
+}
+.content-status-title {
+    -fx-font-size: 1.5em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -anuario-brown;
+}
+.content-status-message {
+    -fx-text-fill: -anuario-ink;
+}
+.content-status-secondary {
+    -fx-font-size: 0.9em;
+    -fx-text-fill: -anuario-brown;
+}
+.content-status-card .button {
+    -fx-font-weight: normal;
+}
+.root:short-window .content-status-card {
+    -fx-padding: 0.85em 1.1em;
+    -fx-spacing: 0.5em;
+}

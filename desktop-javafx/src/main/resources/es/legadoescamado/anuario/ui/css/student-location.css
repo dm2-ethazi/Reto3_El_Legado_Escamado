@@ -1,0 +1,19 @@
+.location-actions { -fx-hgap: 0.55em; -fx-vgap: 0.45em; }
+.location-form-actions { -fx-padding: 0.5em 0.714em; }
+.location-empty { -fx-spacing: 0.75em; -fx-padding: 1em; }
+.location-empty .label { -fx-text-alignment: center; }
+.location-map-card { -fx-spacing: 0.45em; }
+.location-map-expanded {
+    -fx-padding: 0.75em;
+    -fx-background-color: -anuario-paper;
+}
+.location-map {
+    -fx-min-height: 12em;
+    -fx-background-color: -anuario-paper;
+    -fx-border-color: -anuario-control-border;
+    -fx-border-radius: 0.35em;
+    -fx-background-radius: 0.35em;
+}
+.location-map:focused { -fx-border-color: -anuario-blue; }
+.location-map-status { -fx-padding: 0.45em; -fx-background-color: -anuario-paper; }
+.location-attribution { -fx-translate-x: -0.3em; -fx-translate-y: -0.3em; }

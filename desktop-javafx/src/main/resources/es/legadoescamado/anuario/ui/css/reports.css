@@ -1,0 +1,92 @@
+.reports-page {
+    -fx-padding: 1em;
+    -fx-background-color: -anuario-paper;
+}
+.reports-header {
+    -fx-spacing: 0.3em;
+    -fx-padding: 0 0 0.85em;
+}
+.reports-heading { -fx-hgap: 0.85em; -fx-vgap: 0.35em; }
+.reports-header .page-title { -fx-font-size: 2em; }
+.reports-progress { -fx-pref-width: 1.4em; -fx-pref-height: 1.4em; }
+.reports-configuration, .reports-configuration > .viewport,
+.reports-preview, .reports-preview > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+.reports-options, .reports-preview-panel {
+    -fx-background-color: derive(-anuario-paper, 24%);
+    -fx-background-radius: 0.65em;
+    -fx-border-color: derive(-anuario-taupe, 24%);
+    -fx-border-radius: 0.65em;
+    -fx-padding: 0.85em;
+}
+.reports-options, .reports-selection { -fx-spacing: 0.72em; }
+.reports-panel-title {
+    -fx-font-family: "Georgia";
+    -fx-font-size: 1.28em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -anuario-brown;
+}
+.reports-caption { -fx-font-weight: bold; -fx-text-fill: -anuario-brown; }
+.reports-field { -fx-spacing: 0.25em; }
+.reports-note, .reports-empty-note { -fx-font-size: 0.93em; -fx-text-fill: -anuario-brown; }
+.reports-types { -fx-spacing: 0.36em; }
+.reports-types .reports-type {
+    -fx-padding: 0.5em 0.45em;
+    -fx-graphic-text-gap: 0.35em;
+    -fx-text-alignment: center;
+}
+.reports-action-icon { -fx-pref-width: 1em; -fx-pref-height: 1em; }
+.reports-filter-grid { -fx-hgap: 0.55em; -fx-vgap: 0.5em; }
+.reports-filter-summary {
+    -fx-background-color: derive(-anuario-paper, -3%);
+    -fx-background-radius: 0.4em;
+    -fx-padding: 0.52em 0.65em;
+    -fx-text-fill: -anuario-brown;
+    -fx-font-size: 0.93em;
+}
+.reports-actions { -fx-hgap: 0.55em; -fx-vgap: 0.4em; }
+.reports-inline { -fx-spacing: 0.35em; }
+.reports-page .reports-step { -fx-min-width: 2.15em; -fx-padding: 0.43em; }
+.reports-member {
+    -fx-background-color: derive(-anuario-paper, -4%);
+    -fx-background-radius: 0.45em;
+    -fx-padding: 0.55em 0.7em;
+    -fx-spacing: 0.65em;
+    -fx-max-width: 24em;
+}
+.reports-portrait { -fx-pref-width: 3.2em; -fx-pref-height: 3.2em; }
+.reports-status { -fx-padding: 0.2em 0; -fx-text-fill: -anuario-brown; }
+.reports-preview-header { -fx-padding: 0 0 0.55em; }
+.reports-toolbar { -fx-padding: 0.55em 0 0; }
+.reports-format {
+    -fx-background-color: derive(-anuario-paper, -5%);
+    -fx-background-radius: 0.35em;
+    -fx-padding: 0.24em 0.55em;
+    -fx-text-fill: -anuario-brown;
+    -fx-font-size: 0.9em;
+}
+.reports-preview-header .reports-export { -fx-background-color: derive(-anuario-sand, 50%); }
+.reports-preview-header .reports-export:hover { -fx-background-color: derive(-anuario-sand, 25%); }
+.reports-preview-surface {
+    -fx-background-color: #efebe5;
+    -fx-background-radius: 0.42em;
+    -fx-border-color: derive(-anuario-taupe, 42%);
+    -fx-border-radius: 0.42em;
+}
+.reports-paper-area { -fx-padding: 0.9em; }
+.reports-empty { -fx-padding: 0.75em; -fx-spacing: 0.45em; }
+.reports-empty-note { -fx-max-width: 26em; }
+.reports-empty-icon {
+    -fx-max-width: 3.1em;
+    -fx-max-height: 3.1em;
+    -fx-padding: 0.65em;
+    -fx-background-color: derive(-anuario-paper, 23%);
+    -fx-background-radius: 50%;
+}
+.reports-document-icon { -fx-pref-width: 1.7em; -fx-pref-height: 1.7em; }
+.reports-paper-area > .image-view {
+    -fx-effect: dropshadow(gaussian, rgba(49, 38, 31, 0.22), 6, 0, 0, 2);
+}

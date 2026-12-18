@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="es.legadoescamado.anuario.ui.StudentDetailController"
+      minWidth="0" minHeight="0" styleClass="students-page, student-detail" stylesheets="@student-detail.css">
+    <center>
+        <StackPane minWidth="0" minHeight="0">
+            <VBox minWidth="0" minHeight="0" styleClass="detail-body">
+                <Label fx:id="demo" text="Modo demostración — Datos locales de prueba" styleClass="students-demo" wrapText="true"/>
+                <Label fx:id="feedback" styleClass="students-demo" wrapText="true" visible="false" managed="false"/>
+                <HBox fx:id="summary" alignment="CENTER_LEFT" minWidth="0" styleClass="detail-summary">
+                    <StackPane fx:id="portraitSlot"/>
+                    <VBox minWidth="0" styleClass="detail-summary-text" HBox.hgrow="ALWAYS">
+                        <Label fx:id="detailName" wrapText="true" styleClass="page-title"/>
+                        <FlowPane styleClass="detail-summary-tags" alignment="CENTER_LEFT">
+                            <Label fx:id="house"/>
+                            <Label fx:id="role" styleClass="students-subtitle"/>
+                        </FlowPane>
+                        <Label fx:id="description" textOverrun="ELLIPSIS" styleClass="students-subtitle"/>
+                    </VBox>
+                </HBox>
+                <TabPane fx:id="detailTabs" minWidth="0" minHeight="0" VBox.vgrow="ALWAYS" tabClosingPolicy="UNAVAILABLE"
+                         accessibleText="Información del miembro">
+                    <Tab fx:id="personalTab" text="Datos personales">
+                        <ScrollPane fx:id="personalScroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="anuario-scroll, detail-scroll">
+                            <GridPane fx:id="personal" minWidth="0" styleClass="detail-tab-content, detail-personal"/>
+                        </ScrollPane>
+                    </Tab>
+                    <Tab text="Magia (XML)">
+                        <fx:include fx:id="magicView" source="student-magic.fxml"/>
+                    </Tab>
+                </TabPane>
+            </VBox>
+            <fx:include fx:id="loadStatus" source="content-status.fxml"/>
+        </StackPane>
+    </center>
+    <bottom>
+        <VBox styleClass="detail-actions">
+            <HBox alignment="CENTER_LEFT" styleClass="detail-footer-row">
+                <Button fx:id="back" text="Volver al listado" onAction="#goBack" minWidth="-Infinity"
+                        styleClass="students-action, students-footer-action"/>
+                <FlowPane alignment="CENTER_RIGHT" minWidth="0" HBox.hgrow="ALWAYS" styleClass="detail-footer-controls">
+                    <Button fx:id="deleteMember" text="Eliminar miembro" onAction="#deleteMember"
+                            styleClass="students-action, students-footer-action, magic-action, magic-danger"/>
+                    <Button fx:id="edit" text="Editar miembro" onAction="#editStudent"
+                            styleClass="students-action, students-primary, students-footer-action"/>
+                </FlowPane>
+            </HBox>
+        </VBox>
+    </bottom>
+</BorderPane>

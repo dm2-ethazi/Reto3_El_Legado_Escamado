@@ -1,0 +1,45 @@
+.media-layout { -fx-spacing: 0.8em; -fx-padding: 0.8em; }
+.media-toolbar { -fx-hgap: 0.45em; -fx-vgap: 0.45em; }
+.media-card { -fx-spacing: 0.5em; }
+.media-frame { -fx-background-color: -anuario-paper; -fx-background-radius: 0.4em; }
+.media-viewer { -fx-padding: 0.65em; -fx-spacing: 0.55em; }
+.media-controls { -fx-padding: 0.55em; -fx-spacing: 0.45em; }
+.media-tiles { -fx-hgap: 0.65em; -fx-vgap: 0.65em; }
+.media-portrait { -fx-pref-width: 5.2em; -fx-pref-height: 5.2em; }
+.media-portrait .students-avatar { -fx-font-size: 1.65em; }
+.media-video-mark { -fx-min-height: 6.4em; -fx-padding: 0.7em; -fx-background-color: -anuario-paper; -fx-background-radius: 0.35em; -fx-border-color: -anuario-taupe; -fx-border-radius: 0.35em; }
+.media-video-mark .detail-action-icon { -fx-pref-width: 2.4em; -fx-pref-height: 2.4em; }
+.media-video-mark .line-icon { -fx-stroke: -anuario-brown; -fx-stroke-width: 1.6; }
+
+/* A single stable, dark player surface, with controls grouped like a media player. */
+.video-deck { -fx-background-color: #181513; -fx-background-radius: 0.6em; -fx-border-color: #493a31; -fx-border-radius: 0.6em; -fx-padding: 0.35em; }
+.video-viewport { -fx-background-color: #100e0d; -fx-background-radius: 0.35em; }
+.video-controls { -fx-background-color: #211b17; -fx-background-radius: 0 0 0.35em 0.35em; -fx-padding: 0.65em 0.85em 0.55em; -fx-spacing: 0.45em; }
+.video-timeline { -fx-spacing: 0.75em; }
+.video-button-row { -fx-spacing: 0.35em; }
+.video-controls .label { -fx-text-fill: #f7efe4; }
+.video-controls .video-time { -fx-font-size: 0.9em; -fx-font-family: monospace; }
+.video-icon-button, .video-back { -fx-background-color: transparent; -fx-background-radius: 0.35em; -fx-border-color: transparent; -fx-border-radius: 0.35em; -fx-text-fill: #f7efe4; -fx-padding: 0.45em; -fx-font-weight: normal; }
+.video-icon-button { -fx-min-width: 2.45em; -fx-min-height: 2.45em; }
+.video-icon { -fx-pref-width: 1.4em; -fx-pref-height: 1.4em; }
+.video-icon .line-icon { -fx-stroke: #f7efe4; -fx-stroke-width: 1.8; -fx-fill: transparent; -fx-stroke-line-cap: round; -fx-stroke-line-join: round; }
+.video-icon-button:hover, .video-back:hover { -fx-background-color: #49382e; }
+.video-icon-button:focused, .video-back:focused { -fx-border-color: #e8b64d; }
+.video-controls .video-primary { -fx-background-color: #e8b64d; }
+.video-controls .video-primary .line-icon { -fx-stroke: #31261f; }
+.video-controls .video-primary:hover { -fx-background-color: #f0c978; }
+.video-controls .slider .track { -fx-background-color: #746459; -fx-background-insets: 0; -fx-background-radius: 1em; -fx-pref-height: 0.33em; }
+/* The first fill defines the skin's layout radius. Round only the painted track. */
+.video-controls .video-seek .track { -fx-background-color: transparent, -video-track; -fx-background-radius: 0, 1em; }
+.video-controls .slider .thumb { -fx-background-color: #e8b64d; -fx-background-insets: 0; -fx-background-radius: 1em; -fx-padding: 0.40em; }
+.video-controls .slider:focused .thumb { -fx-effect: dropshadow(gaussian, #e8b64d, 5, 0.25, 0, 0); }
+.video-status { -fx-text-fill: #c9b8a8; -fx-font-size: 0.83em; -fx-padding: 0.25em 0.9em 0.3em; }
+.video-presentation { -fx-background-color: #100e0d; -fx-padding: 0; }
+.video-presentation-header { -fx-spacing: 0.8em; -fx-padding: 0.45em 0.8em; -fx-background-color: #211b17; }
+.video-presentation-title { -fx-text-fill: #f7efe4; -fx-font-weight: bold; -fx-font-size: 1.05em; }
+.video-presentation .video-deck { -fx-background-radius: 0; -fx-border-radius: 0; -fx-border-color: transparent; -fx-padding: 0; }
+
+/* Focus is distinct from the golden play button and from the progress fill. */
+.video-deck:focus-visible, .video-presentation .video-deck:focus-visible { -fx-border-color: #e8b64d; }
+.video-controls .video-primary:focused { -fx-border-color: #31261f; -fx-effect: innershadow(gaussian, #31261f, 3, 0.85, 0, 0); }
+.video-controls .slider:focus-visible { -fx-effect: innershadow(gaussian, #f7efe4, 2, 0.75, 0, 0); }
