@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      styleClass="section-page, sync-page" stylesheets="@../css/sync.css" minWidth="0">
+    <Label text="%acerca_de" styleClass="page-title"/>
+    <VBox styleClass="sync-panel, sync-source">
+        <Label fx:id="book" text="%anuario_digital_de_hogwarts" styleClass="sync-title" wrapText="true"/>
+        <Label text="%reto_03_desarrollo_de_interfaces" styleClass="settings-caption"/>
+        <Label text="%consulta_y_edita_las_fichas_de_la" wrapText="true"/>
+    </VBox>
+    <GridPane hgap="14" vgap="14" minWidth="0">
+        <columnConstraints>
+            <ColumnConstraints percentWidth="50"/>
+            <ColumnConstraints percentWidth="50"/>
+        </columnConstraints>
+        <VBox styleClass="sync-panel" minWidth="0">
+            <Label fx:id="wand" text="%que_puedes_hacer" styleClass="sync-title" wrapText="true"/>
+            <Label text="%busca_por_nombre_y_filtra_por_casa" wrapText="true"/>
+            <Label text="%genera_una_ficha_individual_o_un_listado" wrapText="true"/>
+            <Label text="%con_fastapi_tambien_puedes_exportar_el_anuario" wrapText="true"/>
+        </VBox>
+        <VBox styleClass="sync-panel" minWidth="0" GridPane.columnIndex="1">
+            <Label fx:id="settings" text="%tecnologias_y_fuentes" styleClass="sync-title" wrapText="true"/>
+            <Label text="%java_21_y_javafx_forman_la_aplicacion" wrapText="true"/>
+            <Label text="%jasperreports_genera_los_pdf_y_apache_pdfbox" wrapText="true"/>
+            <Label text="%datos_externos_de_potterdb_cartografia_openstreetmap_contributors" wrapText="true"/>
+        </VBox>
+        <VBox styleClass="sync-panel" minWidth="0" GridPane.rowIndex="1">
+            <Label fx:id="students" text="%equipo" styleClass="sync-title"/>
+            <Label text="El Legado Escamado" styleClass="settings-caption"/>
+            <Label text="%ivan_alonso_kenneth_alvarez_y_henri_tejada" wrapText="true"/>
+        </VBox>
+        <VBox styleClass="sync-panel" minWidth="0" GridPane.rowIndex="1" GridPane.columnIndex="1">
+            <Label fx:id="keyboard" text="%ayuda_de_teclado" styleClass="sync-title" wrapText="true"/>
+            <Label text="%pulsa_f1_para_abrir_la_ayuda_o" wrapText="true"/>
+            <Label text="%tab_avanza_entre_controles_y_mayus_tab" wrapText="true"/>
+        </VBox>
+    </GridPane>
+</VBox>

@@ -1,0 +1,25 @@
+.anuario-scroll .scroll-bar:vertical {
+    -fx-background-color: -anuario-paper;
+    -fx-pref-width: 0.929em;
+    -fx-padding: 0.071em;
+}
+.anuario-scroll .scroll-bar:vertical .track {
+    -fx-background-color: -anuario-paper;
+    -fx-background-radius: 0.571em;
+}
+.anuario-scroll .scroll-bar:vertical .thumb {
+    -fx-background-color: -anuario-taupe;
+    -fx-background-radius: 0.571em;
+    -fx-background-insets: 1;
+}
+.anuario-scroll .scroll-bar:vertical .thumb:hover { -fx-background-color: -anuario-brown; }
+.anuario-scroll .scroll-bar:vertical .thumb:pressed { -fx-background-color: -anuario-blue; }
+.anuario-scroll .scroll-bar:vertical .increment-button,
+.anuario-scroll .scroll-bar:vertical .decrement-button {
+    -fx-background-color: -anuario-paper;
+    -fx-background-radius: 0.357em;
+}
+.anuario-scroll .scroll-bar:vertical .increment-button:hover,
+.anuario-scroll .scroll-bar:vertical .decrement-button:hover { -fx-background-color: -anuario-sand; }
+.anuario-scroll .scroll-bar:vertical .increment-arrow,
+.anuario-scroll .scroll-bar:vertical .decrement-arrow { -fx-background-color: -anuario-brown; }

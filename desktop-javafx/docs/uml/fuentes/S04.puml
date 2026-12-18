@@ -1,0 +1,57 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #465E63
+skinparam ArrowFontColor #304B51
+skinparam DefaultFontColor #302925
+skinparam classAttributeIconSize 0
+skinparam roundcorner 8
+skinparam Padding 3
+skinparam nodesep 35
+skinparam ranksep 38
+skinparam ClassBackgroundColor #FBF6ED
+skinparam ClassBorderColor #715649
+skinparam InterfaceBackgroundColor #E1EFEE
+skinparam InterfaceBorderColor #235A61
+skinparam ParticipantBackgroundColor #F9EDDB
+skinparam ParticipantBorderColor #755D48
+skinparam SequenceLifeLineBorderColor #9E958C
+skinparam UsecaseBackgroundColor #F8EFE2
+skinparam UsecaseBorderColor #785739
+skinparam ComponentBackgroundColor #E8F0F0
+skinparam ComponentBorderColor #335459
+skinparam NoteBackgroundColor #FFF6D8
+skinparam NoteBorderColor #B89955
+autonumber
+hide footbox
+title S04   ·   Edición parcial
+actor Usuario as U
+participant "StudentForm" as F
+participant "ConfirmationDialog" as Z
+participant "StudentsController" as L
+participant "HttpCharacter\nRepository" as R
+participant "ApiClient" as C
+participant "FastAPI" as E <<externo>> #D6EBE8
+U -> L : editar desde la lista
+L -> R : findById()
+R -> C : read()
+C -> E : GET /personajes/{id}
+E --> C : perfil y ETag
+C --> R : perfil
+R --> L : detalle
+L -> F : abrir formulario
+U -> F : guardar edición
+F -> Z : ask()
+U -> Z : confirmar
+F -> L : entregar cambios
+L -> R : update(original, edited)
+R -> C : writeJson()
+C -> E : PATCH /personajes/{id} + If-Match
+E --> C : 200 y nuevo ETag
+C --> R : perfil actualizado
+R --> L : CharacterProfile
+L -> L : loadPage()
+
+@enduml

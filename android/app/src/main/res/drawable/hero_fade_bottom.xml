@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tres paradas: el valle se lee hasta media altura y el pie se asienta en pergamino,
+     que es donde vive el texto de Acerca de y el estado de conexión. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:centerColor="#CFF7EFE4"
+        android:endColor="#F7F7EFE4"
+        android:startColor="#00F7EFE4" />
+</shape>

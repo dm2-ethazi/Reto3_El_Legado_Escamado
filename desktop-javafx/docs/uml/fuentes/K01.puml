@@ -1,0 +1,55 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #465E63
+skinparam ArrowFontColor #304B51
+skinparam DefaultFontColor #302925
+skinparam classAttributeIconSize 0
+skinparam roundcorner 8
+skinparam Padding 3
+skinparam nodesep 35
+skinparam ranksep 38
+skinparam ClassBackgroundColor #FBF6ED
+skinparam ClassBorderColor #715649
+skinparam InterfaceBackgroundColor #E1EFEE
+skinparam InterfaceBorderColor #235A61
+skinparam ParticipantBackgroundColor #F9EDDB
+skinparam ParticipantBorderColor #755D48
+skinparam SequenceLifeLineBorderColor #9E958C
+skinparam UsecaseBackgroundColor #F8EFE2
+skinparam UsecaseBorderColor #785739
+skinparam ComponentBackgroundColor #E8F0F0
+skinparam ComponentBorderColor #335459
+skinparam NoteBackgroundColor #FFF6D8
+skinparam NoteBorderColor #B89955
+!pragma layout smetana
+title K01   ·   Componentes del cliente
+
+package "Escritorio JavaFX" {
+ [Vistas FXML y CSS] as Ui
+ [Controladores] as C
+ [Modelos y repositorios] as R
+ [Informes y PDF] as I
+ [Multimedia] as M
+ [Configuración e idiomas] as P
+ [Comunicación HTTP] as H
+ [Registro local] as L
+}
+[FastAPI] as F <<externo>>
+[OpenStreetMap] as O <<externo>>
+Ui --> C : eventos
+C --> I
+C --> M
+C --> P
+C --> R
+I --> R
+M --> R
+R --> H
+C --> H : salud y transferencias
+H --> L
+H --> F : JSON y archivos
+C ..> O : teselas vía MapTiles
+
+@enduml

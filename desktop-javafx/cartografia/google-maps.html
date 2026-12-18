@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src https://www.google.com; base-uri 'none'; form-action 'none'">
+    <title>Ubicación · El Legado Escamado</title>
+    <link rel="stylesheet" href="google-maps.css">
+    <script defer src="google-maps.js"></script>
+</head>
+<body>
+    <main>
+        <h1>Ubicación en Google Maps</h1>
+        <div class="actions">
+            <label id="view-controls" hidden>Vista
+                <select id="map-type">
+                    <option value="satellite">Satélite</option>
+                    <option value="roadmap">Mapa</option>
+                </select>
+            </label>
+            <button type="button" id="recenter" hidden>Centrar</button>
+            <a id="exact-pin" hidden>Ver marcador en Google Maps</a>
+        </div>
+        <p id="status" role="status">Comprobando la configuración del mapa…</p>
+        <iframe id="map" title="Vista de Google Maps centrada en las coordenadas" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen hidden></iframe>
+    </main>
+</body>
+</html>

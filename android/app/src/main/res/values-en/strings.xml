@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Digital Yearbook</string>
+
+    <!-- Header -->
+    <string name="home_title">Digital Yearbook</string>
+    <string name="home_subtitle">Magic Academy</string>
+    <string name="home_book_desc">Open yearbook book</string>
+
+    <!-- About -->
+    <string name="about_label">About</string>
+    <string name="about_text">Search characters, filter by house and view their profile. Change the profile photo from the camera or gallery, add images and videos of up to 60 seconds and save your favourite place by GPS.</string>
+
+    <!-- Language -->
+    <string name="home_language_label">Language</string>
+    <string name="lang_es">Español</string>
+    <string name="lang_eu">Euskara</string>
+    <string name="lang_en">English</string>
+
+    <!-- Connection state -->
+    <string name="connection_label">Connection</string>
+    <string name="connection_status">Not checked</string>
+    <string name="connection_checking">Checking…</string>
+    <string name="connection_online">Connected</string>
+    <string name="connection_offline">No connection</string>
+    <string name="connection_partial">Partial</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_students">Students</string>
+    <string name="nav_connection">Connection</string>
+
+    <!-- Student list -->
+    <string name="alumnado_title">Students</string>
+    <string name="alumnado_search_hint">Search by name or alias</string>
+    <string name="alumnado_all">All</string>
+    <string name="alumnado_no_house">No house</string>
+    <string name="alumnado_loading">Checking the API…</string>
+    <string name="alumnado_loading_body">GET /api/v1/personajes</string>
+    <string name="alumnado_empty_title">The API returned no students</string>
+    <string name="alumnado_empty_body">The request succeeded, but the list came back empty.</string>
+    <string name="alumnado_no_match_title">No student matches</string>
+    <string name="alumnado_no_match_body">Try another name or remove the house filter.</string>
+    <string name="alumnado_error_title">Could not check the API</string>
+    <string name="alumnado_error_body">Check that FastAPI responds at %1$s</string>
+    <string name="alumnado_retry">Retry</string>
+    <string name="alumnado_refresh">Refresh the list</string>
+    <string name="multimedia_refresh">Refresh the media</string>
+    <string name="back">Back</string>
+
+    <!-- Connection -->
+    <string name="conexion_title">Connection</string>
+    <string name="conexion_server">Server</string>
+    <string name="conexion_server_label">API address</string>
+    <string name="conexion_url_hint">https://uncivil-kindred-clock.ngrok-free.dev</string>
+    <string name="conexion_url_invalid">Invalid address. Use http(s)://host, for example https://uncivil-kindred-clock.ngrok-free.dev</string>
+    <string name="conexion_health">API health</string>
+    <string name="conexion_endpoint">Endpoint</string>
+    <string name="conexion_version">Version</string>
+    <string name="conexion_environment">Environment</string>
+    <string name="conexion_services">Services</string>
+    <string name="conexion_services_value">%1$d of %2$d available</string>
+    <string name="conexion_latency">Latency</string>
+    <string name="conexion_state_degraded">The API responded «%1$s»</string>
+    <string name="conexion_error_hint">Check the address and that FastAPI is still running; you can retry without closing the app.</string>
+    <string name="conexion_state_unknown">Not checked</string>
+    <string name="conexion_state_checking">Checking…</string>
+    <string name="conexion_state_ok">Connected</string>
+    <string name="conexion_state_partial">Partial</string>
+    <string name="conexion_state_error">Error</string>
+    <string name="conexion_services_down">Services not responding: %1$s</string>
+    <string name="conexion_check">Save and check</string>
+    <string name="conexion_ms">%1$d ms</string>
+    <string name="conexion_no_value">—</string>
+    <string name="conexion_note">Each check calls GET /api/v1/health at the saved address. The app does not store local copies or send device data.</string>
+
+    <!-- Profile -->
+    <string name="ficha_title">Profile</string>
+    <string name="ficha_role">Role</string>
+    <string name="ficha_species">Species</string>
+    <string name="ficha_gender">Gender</string>
+    <string name="ficha_birth">Birth</string>
+    <string name="ficha_birth_provisional">Provisional birth</string>
+    <string name="ficha_nationality">Nationality</string>
+    <string name="ficha_nationality_provisional">Provisional nationality</string>
+    <string name="ficha_alias">Alias</string>
+    <string name="ficha_description">Description</string>
+    <string name="ficha_loading">Loading the full profile…</string>
+    <string name="ficha_error_body">Could not load the profile. Check that FastAPI responds at %1$s</string>
+    <string name="ficha_retry">Retry</string>
+    <string name="ficha_not_found_body">That identifier does not exist in the API. Go back to the list and choose another student.</string>
+    <string name="ficha_source">Full profile obtained from GET /api/v1/personajes/{identificador}.</string>
+    <!-- Paged list -->
+    <string name="alumnado_count_all">%1$d characters</string>
+    <string name="alumnado_matches">%1$d matches</string>
+    <string name="alumnado_page_prev">Previous</string>
+    <string name="alumnado_page_next">Next</string>
+    <string name="alumnado_page_count">Page %1$d of %2$d</string>
+    <string name="alumnado_page_single">Page %1$d</string>
+
+    <!-- Profile media -->
+    <string name="ficha_media_title">Available media</string>
+    <string name="ficha_camera">Change the profile photo</string>
+    <string name="ficha_view_photo">View the profile photo</string>
+    <string name="ficha_take_photo">Take photo</string>
+    <string name="ficha_pick_gallery">Choose from gallery</string>
+    <string name="ficha_photo_soon">The camera is not available yet</string>
+    <string name="ficha_multimedia">Multimedia</string>
+    <string name="multimedia_tab_images">Images (%1$d)</string>
+    <string name="multimedia_tab_videos">Videos (%1$d)</string>
+    <string name="multimedia_tab_places">Places (%1$d)</string>
+    <string name="multimedia_add_image">Add image</string>
+    <string name="multimedia_add_video">Add video</string>
+    <string name="multimedia_add_place">Add place</string>
+    <string name="multimedia_edit">Edit</string>
+    <string name="multimedia_empty_images">There are no images yet</string>
+    <string name="multimedia_empty_videos">There are no videos yet</string>
+    <string name="multimedia_empty_places">There are no saved places yet</string>
+    <string name="multimedia_menu">Media options</string>
+    <string name="multimedia_delete">Delete</string>
+    <string name="multimedia_removed">Media deleted</string>
+    <string name="multimedia_api_locked">This media comes from the API and cannot be removed from the app.</string>
+    <string name="multimedia_place_removed">Location deleted</string>
+    <string name="multimedia_video_error">Could not play the video</string>
+    <string name="video_cargando">Loading video…</string>
+    <string name="multimedia_close">Close</string>
+
+    <!-- Add image -->
+    <string name="agregar_imagen_title">Add image</string>
+    <string name="agregar_select_image">Select an image</string>
+    <string name="agregar_select_image_hint">JPG, PNG (max. 25 MB)</string>
+    <string name="agregar_gallery">Choose from gallery</string>
+    <string name="agregar_camera">Take photo</string>
+    <string name="agregar_save_image">Save to storage</string>
+    <string name="agregar_no_image">Choose an image first</string>
+    <string name="agregar_imagen_guardada">Image added to the gallery</string>
+    <string name="subida_en_curso">Uploading the image…</string>
+    <string name="subida_perfil_ok">Profile photo updated</string>
+    <string name="subida_error">Could not upload the image</string>
+
+    <!-- Add video -->
+    <string name="agregar_video_title">Add video</string>
+    <string name="agregar_select_video">Select a video</string>
+    <string name="agregar_select_video_hint">MP4 (max. 60 s)</string>
+    <string name="agregar_video_selected">Selected video: %1$s</string>
+    <string name="agregar_duration">Duration</string>
+    <string name="agregar_size">Size</string>
+    <string name="agregar_valid">Valid</string>
+    <string name="agregar_too_long">Too long</string>
+    <string name="agregar_video_rule">The video must be 60 seconds long at most.</string>
+    <string name="agregar_save_video">Save to storage</string>
+    <string name="agregar_no_video">Choose a video first</string>
+    <string name="agregar_video_largo">The video is longer than 60 seconds</string>
+    <string name="agregar_video_guardado">Video saved to storage</string>
+    <string name="agregar_play">Play the video</string>
+
+    <!-- Add location -->
+    <string name="agregar_ubicacion_title">Add location</string>
+    <string name="agregar_ubicacion_edit_title">Edit location</string>
+    <string name="agregar_place_updated">Location updated: %1$s</string>
+    <string name="agregar_place_saving">Saving location…</string>
+    <string name="agregar_place_error">Could not save the location</string>
+    <string name="agregar_place_name">Place name</string>
+    <string name="agregar_place_hint">E.g.: Emerald Lake</string>
+    <string name="agregar_lat_hint">41.380881</string>
+    <string name="agregar_lng_hint">2.122818</string>
+    <string name="agregar_place_bad_coords">Latitude between -90 and 90 and longitude between -180 and 180</string>
+    <string name="agregar_lat">Latitude</string>
+    <string name="agregar_lng">Longitude</string>
+    <string name="agregar_save_place">Save location</string>
+    <string name="agregar_place_no_name">Enter the place name</string>
+    <string name="agregar_place_no_point">Tap the map to mark the place</string>
+    <string name="agregar_place_saved">Location saved: %1$s</string>
+    <string name="agregar_place_here">Centre on my location</string>
+    <string name="agregar_map">Place map</string>
+    <string name="gps_permiso_denegado">No location permission. You can mark the place on the map or type the coordinates.</string>
+    <string name="gps_sin_senal">No location available. Turn on GPS or mark the place on the map.</string>
+
+    <!-- Camera, permissions and video upload -->
+    <string name="camara_permiso_denegado">No camera permission. You can choose an image from the gallery.</string>
+    <string name="camara_error">Could not open the camera</string>
+    <string name="agregar_record_video">Record video</string>
+    <string name="agregar_video_permiso">No camera or microphone permission. You can choose a video from the gallery.</string>
+    <string name="agregar_too_short">Too short</string>
+    <string name="agregar_bad_type">Invalid format</string>
+    <string name="agregar_too_big">Too big</string>
+    <string name="agregar_not_valid">Not valid</string>
+    <string name="agregar_video_mime">Only MP4 or WebM videos are allowed</string>
+    <string name="agregar_video_grande">The video is over 50 MB</string>
+    <string name="agregar_video_corto">The video is too short</string>
+    <string name="subiendo_video">Uploading the video…</string>
+    <string name="agregar_video_subido">Video added to the gallery</string>
+    <string name="agregar_video_api_error">Could not upload the video</string>
+    <string name="agregar_video_saving">Saving video…</string>
+
+    <string name="ficha_video_local">Device video</string>
+    <string name="ficha_media_image">Image · %1$s · %2$s</string>
+    <string name="ficha_media_video">Video · %1$s · %2$s · %3$s</string>
+</resources>

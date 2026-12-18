@@ -1,0 +1,56 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #465E63
+skinparam ArrowFontColor #304B51
+skinparam DefaultFontColor #302925
+skinparam classAttributeIconSize 0
+skinparam roundcorner 8
+skinparam Padding 3
+skinparam nodesep 35
+skinparam ranksep 38
+skinparam ClassBackgroundColor #FBF6ED
+skinparam ClassBorderColor #715649
+skinparam InterfaceBackgroundColor #E1EFEE
+skinparam InterfaceBorderColor #235A61
+skinparam ParticipantBackgroundColor #F9EDDB
+skinparam ParticipantBorderColor #755D48
+skinparam SequenceLifeLineBorderColor #9E958C
+skinparam UsecaseBackgroundColor #F8EFE2
+skinparam UsecaseBorderColor #785739
+skinparam ComponentBackgroundColor #E8F0F0
+skinparam ComponentBorderColor #335459
+skinparam NoteBackgroundColor #FFF6D8
+skinparam NoteBorderColor #B89955
+autonumber
+hide footbox
+title S12   ·   Sincronizar con PotterDB
+actor Usuario as U
+participant "ShellController" as S
+participant "ConfirmationDialog" as Z
+participant "SyncView" as V
+participant "Transfers" as T
+participant "FastAPI" as E <<externo>> #D6EBE8
+U -> S : sincronizar
+S -> Z : ask()
+U -> Z : confirmar
+Z -> S : ejecutar acción aceptada
+S -> S : startImport() y bloquear envío
+S -> V : clearBatch()
+S -> T : start()
+T -> E : POST /api/v1/importaciones
+alt lote completado
+E --> T : 201 y lote
+T --> S : Batch
+S -> V : showBatch()
+S -> S : reloadYearbook()
+else error de petición
+E --> T : error HTTP
+T --> S : error
+S -> V : mostrar aviso sin cifras anteriores
+end
+S -> S : comprobar disponibilidad
+
+@enduml

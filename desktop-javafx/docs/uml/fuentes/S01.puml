@@ -1,0 +1,51 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #465E63
+skinparam ArrowFontColor #304B51
+skinparam DefaultFontColor #302925
+skinparam classAttributeIconSize 0
+skinparam roundcorner 8
+skinparam Padding 3
+skinparam nodesep 35
+skinparam ranksep 38
+skinparam ClassBackgroundColor #FBF6ED
+skinparam ClassBorderColor #715649
+skinparam InterfaceBackgroundColor #E1EFEE
+skinparam InterfaceBorderColor #235A61
+skinparam ParticipantBackgroundColor #F9EDDB
+skinparam ParticipantBorderColor #755D48
+skinparam SequenceLifeLineBorderColor #9E958C
+skinparam UsecaseBackgroundColor #F8EFE2
+skinparam UsecaseBorderColor #785739
+skinparam ComponentBackgroundColor #E8F0F0
+skinparam ComponentBorderColor #335459
+skinparam NoteBackgroundColor #FFF6D8
+skinparam NoteBorderColor #B89955
+autonumber
+hide footbox
+title S01   ·   Inicio y conexión
+actor Usuario as U
+participant "AnuarioApp" as A
+participant "Texts" as X
+participant "ShellController" as S
+participant "ApiClient" as C
+participant "FastAPI" as E <<externo>> #D6EBE8
+U -> A : ejecutar
+A -> X : bundle()
+A -> S : initialize() vía FXML
+A -> A : mostrar ventana
+A -> S : startMonitoring()
+S -> C : checkHealth()
+C -> E : GET /api/v1/health
+E --> C : estado y servicios
+C --> S : HealthCheck
+S -> S : showStatus()
+loop cada 30 segundos
+S -> C : checkHealth()
+C -> E : GET /api/v1/health
+end
+
+@enduml

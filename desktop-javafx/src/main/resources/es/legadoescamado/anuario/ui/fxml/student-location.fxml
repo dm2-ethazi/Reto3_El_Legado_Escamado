@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="es.legadoescamado.anuario.ui.StudentLocationController" minHeight="0" minWidth="0"
+            stylesheets="@../css/student-location.css">
+    <center>
+        <ScrollPane fx:id="scroll" fitToWidth="true" hbarPolicy="NEVER"
+                    styleClass="anuario-scroll, detail-scroll">
+            <VBox fx:id="content" minWidth="0" styleClass="detail-tab-content"/>
+        </ScrollPane>
+    </center>
+    <bottom>
+        <FlowPane fx:id="formActions" alignment="CENTER_RIGHT" styleClass="location-actions, location-form-actions"
+                  visible="false" managed="false"/>
+    </bottom>
+</BorderPane>

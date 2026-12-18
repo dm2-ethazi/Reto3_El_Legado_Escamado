@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="screen_margin">22dp</dimen>
+    <dimen name="app_bar_height">48dp</dimen>
+    <dimen name="nav_height">70dp</dimen>
+    <dimen name="hero_header_padding_top">0dp</dimen>
+    <dimen name="row_alumno_height">58dp</dimen>
+</resources>

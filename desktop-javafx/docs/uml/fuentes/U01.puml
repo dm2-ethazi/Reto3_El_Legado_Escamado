@@ -1,0 +1,52 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #465E63
+skinparam ArrowFontColor #304B51
+skinparam DefaultFontColor #302925
+skinparam classAttributeIconSize 0
+skinparam roundcorner 8
+skinparam Padding 3
+skinparam nodesep 35
+skinparam ranksep 38
+skinparam ClassBackgroundColor #FBF6ED
+skinparam ClassBorderColor #715649
+skinparam InterfaceBackgroundColor #E1EFEE
+skinparam InterfaceBorderColor #235A61
+skinparam ParticipantBackgroundColor #F9EDDB
+skinparam ParticipantBorderColor #755D48
+skinparam SequenceLifeLineBorderColor #9E958C
+skinparam UsecaseBackgroundColor #F8EFE2
+skinparam UsecaseBorderColor #785739
+skinparam ComponentBackgroundColor #E8F0F0
+skinparam ComponentBorderColor #335459
+skinparam NoteBackgroundColor #FFF6D8
+skinparam NoteBorderColor #B89955
+!pragma layout smetana
+title U01   ·   Comunidad educativa
+left to right direction
+actor Usuario as U
+rectangle "Anuario digital · JavaFX" {
+usecase "Consultar ficha" as A0
+usecase "Buscar y filtrar" as A1
+usecase "Dar de alta" as A2
+usecase "Modificar miembro" as A3
+usecase "Eliminar miembro" as A4
+usecase "Gestionar retrato y galería" as A5
+usecase "Gestionar y reproducir vídeos" as A6
+usecase "Gestionar Magia" as A7
+usecase "Gestionar ubicación GPS" as A8
+}
+U -- A0
+U -- A1
+U -- A2
+U -- A3
+U -- A4
+U -- A5
+U -- A6
+U -- A7
+U -- A8
+
+@enduml

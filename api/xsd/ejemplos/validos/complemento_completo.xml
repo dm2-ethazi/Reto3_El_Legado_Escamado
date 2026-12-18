@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<personaje id="6b1f0d2a-0005-4a1e-9c3d-000000000005"
+          revision="1"
+          operacion="6b1f0d2a-9005-4a1e-9c3d-000000000005">
+    <patronus>Ciervo</patronus>
+    <varitas>
+        <varita>Acebo y pluma de fénix</varita>
+        <varita>Espino y fibra de unicornio</varita>
+    </varitas>
+    <historia>Nació el 31 de julio de 1980 y sobrevivió a la maldición asesina.
+Su historia ampliada ocupa varias líneas.</historia>
+</personaje>

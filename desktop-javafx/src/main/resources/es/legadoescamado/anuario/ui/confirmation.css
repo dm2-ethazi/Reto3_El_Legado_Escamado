@@ -1,0 +1,38 @@
+.confirmation-overlay { -fx-background-color: rgba(49, 38, 31, 0.38); -fx-padding: 1.4em; }
+.confirmation-panel {
+    -fx-pref-width: 34em;
+    -fx-max-width: 34em;
+    -fx-spacing: 0.75em;
+    -fx-padding: 1.2em;
+    -fx-background-color: -anuario-paper;
+    -fx-border-color: -anuario-taupe;
+    -fx-border-radius: 0.7em;
+    -fx-background-radius: 0.7em;
+    -fx-effect: dropshadow(gaussian, rgba(49, 38, 31, 0.30), 14, 0.12, 0, 3);
+}
+.confirmation-title { -fx-font-size: 1.35em; -fx-font-weight: bold; -fx-text-fill: -anuario-brown; }
+.confirmation-body { -fx-spacing: 0.55em; }
+.confirmation-identity { -fx-spacing: 0.75em; }
+.confirmation-member { -fx-font-weight: bold; }
+.confirmation-portrait { -fx-pref-width: 3em; -fx-pref-height: 3em; }
+.confirmation-icon { -fx-pref-width: 1.15em; -fx-pref-height: 1.15em; }
+.confirmation-icon .line-icon { -fx-stroke: -anuario-brown; -fx-stroke-width: 2; }
+.confirmation-actions { -fx-hgap: 0.55em; -fx-vgap: 0.55em; }
+.confirmation-scroll, .confirmation-scroll > .viewport {
+    -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0;
+}
+.confirmation-button {
+    -fx-font-weight: normal;
+    -fx-background-color: -anuario-paper;
+    -fx-text-fill: -anuario-ink;
+    -fx-border-color: -anuario-taupe;
+    -fx-border-radius: 0.35em;
+    -fx-background-radius: 0.35em;
+    -fx-padding: 0.45em 0.8em;
+}
+.confirmation-button:hover { -fx-background-color: derive(-anuario-sand, 38%); }
+.confirmation-button:focused { -fx-border-color: -anuario-blue; }
+.confirmation-normal, .confirmation-normal:hover { -fx-background-color: -anuario-gold; }
+.confirmation-info, .confirmation-info:hover { -fx-background-color: -anuario-blue; -fx-text-fill: white; }
+.confirmation-warning, .confirmation-warning:hover { -fx-background-color: -anuario-sand; }
+.confirmation-destructive, .confirmation-destructive:hover { -fx-background-color: -anuario-error; -fx-text-fill: white; }

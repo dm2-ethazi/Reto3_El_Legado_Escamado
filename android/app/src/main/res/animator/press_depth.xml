@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Pulsada: la tarjeta se hunde en el pergamino (pierde altura y encoge). -->
+    <item android:state_pressed="true">
+        <set android:ordering="together">
+            <objectAnimator
+                android:duration="110"
+                android:interpolator="@android:interpolator/fast_out_linear_in"
+                android:propertyName="scaleX"
+                android:valueTo="0.95"
+                android:valueType="floatType" />
+            <objectAnimator
+                android:duration="110"
+                android:interpolator="@android:interpolator/fast_out_linear_in"
+                android:propertyName="scaleY"
+                android:valueTo="0.95"
+                android:valueType="floatType" />
+            <objectAnimator
+                android:duration="110"
+                android:interpolator="@android:interpolator/fast_out_linear_in"
+                android:propertyName="translationZ"
+                android:valueTo="0dp"
+                android:valueType="floatType" />
+            <objectAnimator
+                android:duration="110"
+                android:interpolator="@android:interpolator/fast_out_linear_in"
+                android:propertyName="alpha"
+                android:valueTo="0.94"
+                android:valueType="floatType" />
+        </set>
+    </item>
+
+    <!-- En reposo: vuelve a flotar sobre el papel. -->
+    <item>
+        <set android:ordering="together">
+            <objectAnimator
+                android:duration="260"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="scaleX"
+                android:valueTo="1"
+                android:valueType="floatType" />
+            <objectAnimator
+                android:duration="260"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="scaleY"
+                android:valueTo="1"
+                android:valueType="floatType" />
+            <objectAnimator
+                android:duration="260"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="translationZ"
+                android:valueTo="7dp"
+                android:valueType="floatType" />
+            <objectAnimator
+                android:duration="260"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="alpha"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </set>
+    </item>
+</selector>

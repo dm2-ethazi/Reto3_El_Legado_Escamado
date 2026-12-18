@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport name="listado_personajes" language="java" pageWidth="842" pageHeight="595" orientation="Landscape" columnWidth="770" leftMargin="36" rightMargin="36" topMargin="30" bottomMargin="28">
+    <style name="Body" default="true" fontName="DejaVu Sans" fontSize="10.0" forecolor="#31261F"/>
+    <style name="Heading" fontName="DejaVu Serif" fontSize="22.0" bold="true" forecolor="#5A4438"/>
+    <parameter name="DATE" class="java.lang.String"/>
+    <parameter name="DEMO" class="java.lang.Boolean"/>
+    <parameter name="LOGO" class="java.net.URL"/>
+    <parameter name="WATERMARK" class="java.awt.Image"/>
+    <parameter name="FILTERS" class="java.lang.String"/>
+    <parameter name="TOTAL" class="java.lang.Integer"/>
+    <field name="name" class="java.lang.String"/>
+    <field name="house" class="java.lang.String"/>
+    <field name="role" class="java.lang.String"/>
+    <field name="species" class="java.lang.String"/>
+    <field name="description" class="java.lang.String"/>
+    <background height="535">
+        <element kind="image" x="209" y="81" width="352" height="375" scaleImage="RetainShape" hImageAlign="Center" vImageAlign="Middle">
+            <expression>$P{WATERMARK}</expression>
+        </element>
+    </background>
+    <title height="130" splitType="Stretch">
+        <element kind="rectangle" x="0" y="0" width="770" height="66" mode="Opaque" forecolor="#F7EFE4" backcolor="#F7EFE4"><pen lineWidth="0.0"/></element>
+        <element kind="image" x="8" y="9" width="47" height="46" scaleImage="RetainShape" hImageAlign="Center" vImageAlign="Middle">
+            <expression>$P{LOGO}</expression>
+        </element>
+        <element kind="staticText" x="66" y="9" width="692" height="17" fontSize="11.0" bold="true" forecolor="#5A4438">
+            <text>Anuario Digital de Hogwarts</text>
+        </element>
+        <element kind="staticText" x="66" y="29" width="692" height="32" style="Heading">
+            <text>Listado de personajes</text>
+        </element>
+        <element kind="rectangle" x="0" y="65" width="770" height="2" mode="Opaque" forecolor="#E8B64D" backcolor="#E8B64D"><pen lineWidth="0.0"/></element>
+        <element kind="textField" x="0" y="77" width="560" height="16" bold="true" forecolor="#5A4438">
+            <expression><![CDATA["Generado: " + $P{DATE} + "   ·   Resultados: " + $P{TOTAL}]]></expression>
+        </element>
+        <element kind="staticText" x="580" y="77" width="190" height="16" hTextAlign="Right" bold="true" forecolor="#5A4438" fontSize="9.0">
+            <printWhenExpression>$P{DEMO}</printWhenExpression>
+            <text>Datos de demostración</text>
+        </element>
+        <element kind="textField" x="0" y="99" width="770" height="27" textAdjust="StretchHeight">
+            <expression><![CDATA["Filtros activos: " + $P{FILTERS}]]></expression>
+        </element>
+    </title>
+    <columnHeader height="25">
+        <element kind="rectangle" x="0" y="0" width="770" height="24" mode="Opaque" forecolor="#D4B58E" backcolor="#D4B58E"><pen lineWidth="0.0"/></element>
+        <element kind="staticText" x="7" y="5" width="142" height="16" bold="true" fontSize="10.0">
+            <text>Nombre</text>
+        </element>
+        <element kind="staticText" x="163" y="5" width="75" height="16" bold="true" fontSize="10.0">
+            <text>Casa</text>
+        </element>
+        <element kind="staticText" x="252" y="5" width="76" height="16" bold="true" fontSize="10.0">
+            <text>Rol</text>
+        </element>
+        <element kind="staticText" x="342" y="5" width="118" height="16" bold="true" fontSize="10.0">
+            <text>Especie</text>
+        </element>
+        <element kind="staticText" x="474" y="5" width="289" height="16" bold="true" fontSize="10.0">
+            <text>Descripción breve</text>
+        </element>
+        <element kind="rectangle" x="0" y="24" width="770" height="1" mode="Opaque" forecolor="#9D8773" backcolor="#9D8773"><pen lineWidth="0.0"/></element>
+    </columnHeader>
+    <detail>
+        <band height="58" splitType="Prevent">
+            <element kind="textField" x="7" y="5" width="142" height="16" fontSize="9.0" textAdjust="StretchHeight">
+                <expression><![CDATA[$F{name}]]></expression>
+            </element>
+            <element kind="textField" x="163" y="5" width="75" height="16" fontSize="9.0" textAdjust="StretchHeight">
+                <expression><![CDATA[$F{house}]]></expression>
+            </element>
+            <element kind="textField" x="252" y="5" width="76" height="16" fontSize="9.0" textAdjust="StretchHeight">
+                <expression><![CDATA[$F{role}]]></expression>
+            </element>
+            <element kind="textField" x="342" y="5" width="118" height="16" fontSize="9.0" textAdjust="StretchHeight">
+                <expression><![CDATA[$F{species}]]></expression>
+            </element>
+            <element kind="textField" x="474" y="5" width="289" height="48" fontSize="9.0">
+                <property name="net.sf.jasperreports.text.truncate.at.char" value="true"/>
+                <property name="net.sf.jasperreports.text.truncate.suffix" value="…"/>
+                <expression><![CDATA[$F{description}]]></expression>
+            </element>
+            <element kind="line" x="0" y="57" width="770" height="1" positionType="FixRelativeToBottom" forecolor="#9D8773"><pen lineWidth="0.35"/></element>
+        </band>
+    </detail>
+    <pageFooter height="26">
+        <element kind="rectangle" x="0" y="0" width="770" height="1" mode="Opaque" forecolor="#9D8773" backcolor="#9D8773"><pen lineWidth="0.0"/></element>
+        <element kind="textField" x="0" y="8" width="680" height="15" fontSize="9.0" forecolor="#5A4438">
+            <expression><![CDATA["El Legado Escamado"]]></expression>
+        </element>
+        <element kind="textField" x="682" y="8" width="88" height="15" fontSize="9.0" hTextAlign="Right" forecolor="#5A4438" evaluationTime="Master">
+            <expression><![CDATA["Página " + $V{MASTER_CURRENT_PAGE} + ($V{MASTER_TOTAL_PAGES} > 1 ? "/" + $V{MASTER_TOTAL_PAGES} : "")]]></expression>
+        </element>
+    </pageFooter>
+</jasperReport>
