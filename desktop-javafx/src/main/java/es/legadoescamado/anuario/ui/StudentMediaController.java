@@ -777,6 +777,7 @@ public final class StudentMediaController {
             if (presentation != null) presentation.toggleFullscreen();
         });
         private boolean ended;
+        private boolean initialPositionPending = true;
 
         VideoControls() {
             panel.getStyleClass().add("video-controls");
@@ -868,6 +869,9 @@ public final class StudentMediaController {
             else {
                 if (ended) seekTo(Duration.ZERO);
                 player.play();
+                // En el primer arranque, posiciona el flujo igual que el botón Reiniciar.
+                // No reinicia las reanudaciones ni una posición elegida previamente.
+                if (initialPositionPending) seekTo(Duration.ZERO);
                 refreshPlaybackIcon(player.getStatus());
             }
         }
@@ -878,6 +882,7 @@ public final class StudentMediaController {
         }
 
         private void seekTo(Duration position) {
+            initialPositionPending = false;
             ended = false;
             player.seek(position);
             showPosition(position);
