@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Barra superior de las pantallas interiores: marrón, título centrado y vuelta. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/appBar"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_app_bar">
+
+    <!-- La franja mide siempre lo mismo; el padding de arriba lo añade el código. -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/app_bar_height">
+
+        <!-- El título ocupa toda la franja: así queda centrado aunque falte un lado. -->
+        <TextView
+            android:id="@+id/appBarTitle"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:ellipsize="end"
+            android:fontFamily="@font/cormorant"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.02"
+            android:maxLines="1"
+            android:paddingStart="108dp"
+            android:paddingEnd="108dp"
+            android:textColor="@color/magic_parchment"
+            android:textSize="19sp"
+            android:textFontWeight="500" />
+
+        <ImageButton
+            android:id="@+id/btnBack"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="start|center_vertical"
+            android:layout_marginStart="2dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/back"
+            android:src="@drawable/ic_back" />
+
+        <!-- Desplegable de idioma: botón dorado con el código actual, en todas las pantallas. -->
+        <Spinner
+            android:id="@+id/languageSpinner"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end|center_vertical"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_lang_pill"
+            android:contentDescription="@string/home_language_label"
+            android:minHeight="38dp"
+            android:minWidth="44dp"
+            android:spinnerMode="dropdown" />
+
+        <!-- Solo aparece en pantallas que recargan datos, como Alumnado o Multimedia. -->
+        <ImageButton
+            android:id="@+id/btnRefresh"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="end|center_vertical"
+            android:layout_marginEnd="58dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/alumnado_refresh"
+            android:src="@drawable/ic_sync"
+            android:visibility="gone" />
+    </FrameLayout>
+</FrameLayout>

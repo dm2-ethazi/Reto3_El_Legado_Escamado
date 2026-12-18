@@ -29,21 +29,23 @@ El proyecto plantea un anuario digital para consultar y gestionar fichas de pers
 | `README.md` | Presentación del proyecto |
 | `.gitignore` | Exclusiones del control de versiones |
 
-## Estado del backend
+## Aplicación Android
 
-La API de `api/` es la pieza común ya implementada: fichas de personajes, importación
-del catálogo, GPS, medios de imagen y vídeo, y complementos de magia en XML.
+La app nativa (`android/`, paquete `com.dm2.anuariomagico`) consume la API común y ya incluye:
 
-- Todas las rutas funcionales van bajo `/api/v1`; la guía completa está en
-  [`api/docs/README.md`](api/docs/README.md).
-- Cada imagen admite 25 MiB (`MAXIMO_SUBIDA_BYTES`) y cada vídeo 50 MiB
-  (`MAXIMO_SUBIDA_VIDEO_BYTES`), con una duración máxima de 60 segundos.
-- Las imágenes y los vídeos se eliminan por su identificador con
-  `DELETE /api/v1/multimedia/{id}`, que admite `If-Match` sobre la revisión.
-- La importación se lanza con `POST /api/v1/importaciones` y el CSV
-  simplificado se descarga con `GET /api/v1/exportaciones/csv`.
-- Los logs salen por la terminal y también se guardan en `api/logs/api.log`, con
-  rotación a 5 MiB y hasta 5 copias.
+- Listado de alumnado paginado por páginas de 20, con **Anterior**/**Siguiente**, búsqueda por nombre o alias y filtro por casa.
+- Ficha completa con sus datos y su galería multimedia en pestañas (imágenes, vídeos y lugares).
+- Subida de imágenes a la API (retrato y galería) con un indicador de carga mientras se envía el archivo.
+- Borrado de imágenes de la API desde el menú de cada imagen.
+- Pantalla de conexión con la dirección de la API y el estado de salud.
+- Área táctil de 48 dp en los botones, como recomienda Android.
+
+Para compilar el APK de depuración:
+
+```bash
+cd android
+./gradlew assembleDebug
+```
 
 ## Metodología de trabajo
 
